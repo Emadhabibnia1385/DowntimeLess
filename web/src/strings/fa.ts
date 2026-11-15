@@ -351,6 +351,9 @@ export const fa = {
 			drift_sysctl: "sysctl زنده با فایل یکی نیست",
 			path_quality_low: "کیفیت پایین کاربران واقعی از یک رله",
 			tunnel_unhealthy: "تانل فعال ولی مسیر مرده",
+			relay_path_matrix: "مسیر رله به لوکیشن رلهٔ دیگر خراب",
+			tunnel_network_event: "چند تانل هم‌زمان خراب شدند",
+			reboot_preflight: "پیش از ریبوت: پورت رزرو نشده",
 		},
 		values: {
 			expired: "منقضی شده",
@@ -1677,6 +1680,18 @@ export const fa = {
 			tunnel_unhealthy: {
 				title: "تانل فعال ولی مرده",
 				hint: "خطاهای handshake در لاگ BackPack، یا رابط تانلی که فقط می‌فرستد.",
+			},
+			relay_path_matrix: {
+				title: "ماتریس مسیر رله به لوکیشن",
+				hint: "هر رله با اتصال و دست‌دادن TLS به پورت لوکیشن رله‌های دیگر وصل می‌شود؛ ۶ نمونه (۲۰ برای لوکیشن دو خروجی). صفر درصد بحرانی است و کمتر از صددرصد هشدار.",
+			},
+			tunnel_network_event: {
+				title: "چند تانل هم‌زمان",
+				hint: "تانل‌هایی که با هم خراب می‌شوند یک رویداد شبکه‌اند، نه چند هشدار جدا.",
+			},
+			reboot_preflight: {
+				title: "پورت رزرو نشده پیش از ریبوت",
+				hint: "وقتی ریبوتی منتظر است و پورت ثابت یک سرویس در ip_local_reserved_ports نیست.",
 			},
 		},
 	},

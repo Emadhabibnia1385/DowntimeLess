@@ -50,7 +50,10 @@ export type RuleId =
 	| "drift_dnat"
 	| "drift_sysctl"
 	| "path_quality_low"
-	| "tunnel_unhealthy";
+	| "tunnel_unhealthy"
+	| "relay_path_matrix"
+	| "tunnel_network_event"
+	| "reboot_preflight";
 
 export type RuleUnit = "percent" | "days" | "minutes" | "count" | "mb";
 export type RuleGroup = "host" | "paths" | "services" | "kernel" | "panel";
@@ -97,6 +100,7 @@ export const RULES: readonly Rule[] = [
 	{ id: "relay_egress", group: "paths", unit: null },
 	{ id: "relay_filtered", group: "paths", unit: null },
 	{ id: "relay_forward_broken", group: "paths", unit: null },
+	{ id: "relay_path_matrix", group: "paths", unit: null },
 	{ id: "path_quality_low", group: "paths", unit: null },
 	{ id: "quota", group: "paths", unit: null },
 	{ id: "quota_pair", group: "paths", unit: null },
@@ -105,6 +109,7 @@ export const RULES: readonly Rule[] = [
 	{ id: "unit_stopped", group: "services", unit: null },
 	{ id: "unit_crashloop", group: "services", unit: null },
 	{ id: "tunnel_unhealthy", group: "services", unit: null },
+	{ id: "tunnel_network_event", group: "services", unit: null },
 	{ id: "container_down", group: "services", unit: null },
 	{ id: "container_restarting", group: "services", unit: null },
 	{ id: "container_unhealthy", group: "services", unit: null },
@@ -130,6 +135,7 @@ export const RULES: readonly Rule[] = [
 	{ id: "journal_big", group: "kernel", warn: "journal_warn_mb", unit: "mb" },
 	{ id: "time_unsynced", group: "kernel", warn: "ntp_unsynced_min", unit: "minutes" },
 	{ id: "reboot_pending_pkgs", group: "kernel", unit: null },
+	{ id: "reboot_preflight", group: "kernel", unit: null },
 	{ id: "node_down", group: "panel", crit: "node_down_min", unit: "minutes" },
 	{ id: "node_silent", group: "panel", crit: "node_unavailable", unit: "count" },
 	{
