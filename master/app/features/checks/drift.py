@@ -12,6 +12,7 @@ from ..overview.detectors import make
 from . import memory as m
 
 DRIFT_HOLD_S = 600  # two runs of the 5-minute collector
+PORT_SET_KEYS = ("net.ipv4.ip_local_reserved_ports",)  # the kernel merges the ranges: the same ports are the same setting
 
 
 def _rows(drift: Dict[str, Any], key: str) -> List[Dict[str, Any]]:
@@ -49,7 +50,8 @@ def findings(checks: Optional[Dict[str, Any]]) -> Dict[str, Dict[str, Any]]:
     keys = []
     for r in _rows(sc, "mismatch"):
         key, live, want = m.text(r.get("key"), 100), m.text(r.get("live"), 64), m.text(r.get("file"), 64)
-        if key and live is not None and want is not None:
+        if key and live is not None and want is not None and not (key in PORT_SET_KEYS and m.port_set(live) is not None
+                                                                 and m.port_set(live) == m.port_set(want)):
             keys.append({"key": key, "live": live, "file": want, "source": m.text(r.get("source"), 200)})
     if keys:
         out["drift_sysctl"] = {"keys": keys[:50], "checked": m.num(sc.get("checked"))}

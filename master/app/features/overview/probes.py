@@ -14,13 +14,14 @@ import sqlite3
 from typing import Any, Dict, List, Optional, Set, Tuple
 
 from ..checks import memory as m
+from . import locations
 
 PROBE_KEEP_S = 2 * 86400
 PROVEN_S = 30 * 86400
 PER_SERVER = 2  # ports probed per foreign server and cycle
 MAX_TARGETS = 24  # exit ports one relay probes per cycle
 OWN_DNAT_MAX = 8  # the relay's own DNAT destinations per cycle
-PEER_FORWARD_MAX = 8  # forwarded ports of the other relays per cycle (agent 0.3.3 takes 48 in all, 0.3.2 only 32)
+PEER_FORWARD_MAX = 16  # location ports of the other relays per cycle (24 + 8 + 16 = the 48 an agent 0.3.3 takes; 0.3.2 only 32)
 ROTATE_S = 300  # unproven candidates take turns, one set per five minutes
 # processes that carry user traffic; sshd and panels' admin ports are often restricted to a few addresses
 DATA_PROC = re.compile(r"xray|sing-box|haproxy|nginx|caddy|hysteria|x-ui|pasarguard|marzban|backhaul|backpack|gost|realm|"
@@ -109,12 +110,14 @@ def targets_for_relay(db: sqlite3.Connection, ws: int, now: int, relay_id: Optio
                 own.append((r["to"], r["to_port"]))
             elif ip and ":" not in ip:
                 peers.append((ip, r["port"]))  # through the peer's DNAT: completes only when its whole path works
+        if s["id"] != relay_id and ip and ":" not in ip:  # numgen pools and the listening side of tunnels are location ports too
+            peers.extend((ip, port) for port in locations.served_ports(m.report_of(s), ip))
     known = proven_ports(db, ws, now)
-    for items, cap in ((own, OWN_DNAT_MAX), (peers, PEER_FORWARD_MAX)):
-        items = [k for k in dict.fromkeys(items) if k not in seen]
+    for items, cap, tls in ((own, OWN_DNAT_MAX, False), (peers, PEER_FORWARD_MAX, True)):
+        items = [k for k in dict.fromkeys(items) if k not in seen]  # a peer's port gets a TLS handshake: a wedged tunnel server still accepts the connect
         for target, port in _pick(items, known, cap, turn):
             seen.add((target, port))
-            out.append({"target": target, "port": port, "tls": False})
+            out.append({"target": target, "port": port, "tls": tls})
     return out
 
 

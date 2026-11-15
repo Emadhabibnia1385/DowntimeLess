@@ -7,7 +7,7 @@ from ..issues import acks
 from ..servers.service import latest_of, status_of
 from ..settings.router import thresholds
 from ..ssl import service as ssl_svc
-from . import detectors, forwards, probes
+from . import detectors, forwards, matrix, probes, tunnel_events
 from .detectors import make as _issue
 
 
@@ -112,13 +112,19 @@ def issues(db: sqlite3.Connection, ws: int) -> List[Dict[str, Any]]:
         by_target.setdefault(w["to_id"], []).append(w)
     classified, replaced = detectors.classify_paths(th, names, by_target)
     out.extend(classified)
-    out.extend(forwards.issues(db, ws, th, servers, now, PING_MIN_SAMPLES))
+    grid = matrix.issues(db, ws, th, servers, now)
+    covered = {(i["server_id"], p) for i in grid for p in i["evidence"]["ports"]}
+    # the matrix sees the same dead forward with TLS and names the tunnel: its issue replaces the plainer one for that port
+    out.extend(i for i in forwards.issues(db, ws, th, servers, now, PING_MIN_SAMPLES)
+               if not (i["code"].startswith("relay_forward_broken") and all((i["server_id"], p) in covered for p in i["evidence"]["ports"])))
+    out.extend(grid)
     if th["on_quota_pair"]:
         out.extend(detectors.quota_pairs(forecasts))
     if th["on_ping"]:
         out.extend(detectors.path_issues(th, names, by_target, replaced))
     if th["on_ssl"]:
         out.extend(ssl_svc.issues(db, ws))
+    out = tunnel_events.group(db, ws, th, out, now)
     order = {"critical": 0, "warning": 1, "info": 2}
     return acks.annotate(db, ws, sorted(out, key=lambda i: (order[i["severity"]], i["server_name"] or "")))
 

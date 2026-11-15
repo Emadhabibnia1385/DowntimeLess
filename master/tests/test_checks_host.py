@@ -75,6 +75,37 @@ def test_loopback_only_listeners_never_join_the_baseline(owner, clock):
     db.close()
 
 
+def test_random_high_ports_of_xray_and_containerd_never_join_the_baseline(owner, clock):
+    sid, key = make_server(owner, "ir-1", "relay")
+    extra = [{"proto": "tcp", "port": 54321, "proc": "xray", "addr": "0.0.0.0"}, {"proto": "tcp", "port": 38001, "proc": "containerd", "addr": "*"},
+             {"proto": "tcp", "port": 45000, "proc": "nginx", "addr": "0.0.0.0"}]
+    send(owner, key, clock, checks=checks(listeners=checks()["listeners"] + extra))
+    db = connect()
+    ports = {r["port"] for r in db.execute("SELECT port FROM listener_baseline WHERE server_id=?", (sid,))}
+    db.close()
+    assert 54321 not in ports and 38001 not in ports  # a fresh port on every start
+    assert {443, 8443, 45000} <= ports  # a fixed port is baselined whatever its number, and so is any other process
+
+
+def test_stale_baseline_rows_of_random_ports_and_loopback_sockets_are_dropped_not_alarmed(owner, clock):
+    sid, key = make_server(owner, "ir-1", "relay")
+    learn(owner, key, clock, sid)
+    db = connect()
+    old = int(clock[0]) - 3 * DAY
+    for port, proc in ((54321, "xray"), (40123, "xray"), (39000, "containerd")):  # learned before loopback and random ports were skipped
+        db.execute("INSERT INTO listener_baseline (workspace_id, server_id, proto, port, proc, first_seen, last_seen, missing) VALUES (1,?,?,?,?,?,?,?)",
+                   (sid, "tcp", port, proc, old, int(clock[0]), 0))
+    db.close()
+    inner = {"proto": "tcp", "port": 40123, "proc": "xray", "addr": "127.0.0.1"}  # now listening on loopback only
+    for _ in range(4):
+        send(owner, key, clock, checks=checks(listeners=checks()["listeners"] + [inner]))
+    assert "listener_missing" not in found(owner)
+    db = connect()
+    ports = {r["port"] for r in db.execute("SELECT port FROM listener_baseline WHERE server_id=?", (sid,))}
+    db.close()
+    assert not ports & {54321, 40123, 39000} and 443 in ports
+
+
 def test_a_young_port_that_disappears_is_forgotten_not_alarmed(owner, clock):
     sid, key = make_server(owner, "ir-1", "relay")
     send(owner, key, clock)

@@ -174,6 +174,37 @@ Health: `path_quality_low` takes 50% of the exit's `relay_reachability` weight, 
 it sends `checks.paths`, or another server names it as a peer there. Switches: `on_path_quality_low`,
 `on_tunnel_unhealthy`.
 
+## Relay x location path matrix and the 2026-11-14 follow-ups
+
+On 2026-11-14 at about 04:48 UTC a short cross-border blip wedged two relay-side BackPack tunnel servers (a reverse NL tunnel on one
+relay, the DE3 tunnel on another). The units stayed `active`, the panel nodes stayed `connected`, clients that already held a
+connection saw nothing, and the panel raised nothing while one relay x location path failed 100% and another about 30%. It was
+found only by probing every relay's public location port from another relay, 6 to 20 times. These detectors close that gap.
+
+| Code | Severity | When |
+|---|---|---|
+| `relay_path_matrix:<relay id>:<port>` | critical / warning | `overview/matrix.py`. Each relay probes the location ports of the other relays (DNAT forwards, nft `numgen` pools, the listening side of tunnel servers; `locations.py`) with a TCP connect **and a TLS handshake** (a wedged server still accepts the connect). The newest 6 samples per pair (20 behind `numgen`, where one broken exit is only a share) decide: every sample failed = critical; at least 2 failed with the full sample count = warning (one lost SYN is not a wedge). A refused or timed-out connect fails; so does an accepted connect without TLS completion, but only on a port that completed TLS for some relay in 2 days. Any TLS completion is reachable, so a Reality fallback answering 503 passes. A port counts once it answered before (proven). The issue names the relay, the location (the DNAT destination server, the exit-side client, or `tcp/<port>`), `ok`/`n` and every prober's `ok`/`n`, the error mix, and the tunnel behind the port: unit, interface, the exit-side client (same tunnel name, or any client that dials this relay) and the last `control channel` / `dial ... canceled` / `i/o timeout` lines of both sides. The suggestion (Persian) is: restart the exit client of that one tunnel first, then the relay-side server unit. It replaces `relay_forward_broken` for the same port. |
+| `tunnel_network_event` | worst of its members | `overview/tunnel_events.py`. Two or more `tunnel_unhealthy` issues that open together become one incident ("network event at HH:MM UTC, N tunnels") with the time, the tunnels, their servers and counts. A tunnel that starts failing more than 10 minutes after the event began stays its own issue; a member stays in the event until it heals. |
+| `reboot_preflight` | warning | `apt.reboot_required_pkgs` > 0 and a public TCP listener inside the ephemeral range (the agent's `kernel.port_range`, default 32768-60999) that `kernel.reserved_ports` does not cover. After a reboot that gap let a tunnel client pick an Xray port as its source port and connect to itself, and Xray exited 255. Loopback listeners are never listed. |
+
+Agent changes (read-only, no secrets; they reach a server only when its agent is updated): `checks.nft.numgen` (`[{table, proto, port, dests}]`,
+ports of nft `numgen` pools, never the destinations), `checks.tunnel_logs[]` gains `control_channel`, `dial_canceled`, `io_timeout`
+counts and `last` (at most 3 cause lines, with addresses replaced by `ip`, token-like strings by `...`, 160 characters at most),
+`checks.kernel.port_range`, and `drift.sysctl` compares `net.ipv4.ip_local_reserved_ports` as a set of ports. Until a relay's agent
+is updated the matrix still works from DNAT forwards and the TLS probes; the tunnel names and log lines appear with the new agent.
+Switches: `on_relay_path_matrix`, `on_tunnel_network_event`, `on_reboot_preflight`.
+
+Noise removed in the same change:
+
+- **Listener baseline.** Loopback listeners were already skipped for new baseline rows; now also random high TCP ports (>= 32768) owned by
+  `xray` or `containerd` never join the baseline, and rows learned earlier for such ports (or for a port that is now loopback-only) are
+  deleted instead of raising "port stopped listening" after a reboot.
+- **Idle standby tunnels.** `tunnel_unhealthy` for "interface sends but does not receive" is skipped for a tunnel with positive
+  evidence of being unused: the host has DNAT rules or the tunnel has ports, no DNAT rule names its peer or ports, and no connection lands on
+  its ports (`checks.paths`). Without `paths` data, or on an exit-side client, it still warns. Handshake-failure log counts always count.
+- **Cosmetic sysctl.** `net.ipv4.ip_local_reserved_ports` live versus file is compared as a set of ports (the kernel sorts and merges ranges),
+  in the agent and, for values short enough to arrive, in the master. Real differences (`ip_local_port_range`, `rmem_default`, a missing port) stay.
+
 ## Health scores (proposal)
 
 **Relay.** Hard gates (any one means failing): agent offline; a configured forward port not listening or

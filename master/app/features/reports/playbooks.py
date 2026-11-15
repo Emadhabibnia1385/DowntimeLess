@@ -25,7 +25,7 @@ def _issue_sources() -> str:
     """The text of the files that raise issues, so a detector counts as live only when its code is really there."""
     text = ""
     for rel in ("overview/service.py", "overview/detectors.py", "overview/forwards.py", "ssl/service.py", "checks/host.py",
-                "checks/panel.py", "checks/drift.py", "checks/quality.py"):
+                "checks/panel.py", "checks/drift.py", "checks/quality.py", "overview/matrix.py", "overview/tunnel_events.py"):
         try:
             text += (_FEATURES / rel).read_text(encoding="utf-8")
         except OSError:
@@ -621,6 +621,45 @@ _ENTRIES: List[Dict[str, Any]] = [
        ["Do not judge one relay by one vantage point: two in-country relays must agree",
         "Never leave a location with a single relay"],
        ["tunnels.md section 6", "incidents.md 75", "scripts/relay/data_matrix.sh"]),
+
+    _p("relay_path_matrix", "path", "A relay's public location port fails from another relay (wedged tunnel server)",
+       "یک رله با اتصال TCP و دست‌دادن TLS به پورت لوکیشن رلهٔ دیگر وصل نمی‌شود (یا بخشی از نمونه‌ها شکست می‌خورد) در حالی که واحدها active و نودها connected‌اند؛ معمولاً سرور تانل سمت رله پس از یک قطعی کوتاه مرزی گیر کرده است.", AUTO,
+       ["A short cross-border blip wedged a relay-side BackPack server: unit active, node connected, old connections still carry data, new ones stall (2026-11-14: one pair 0%, another about 30%)",
+        "A location behind an nft numgen pool of two exits: one wedged exit shows as a share of failures, so 20 samples are needed",
+        "The DNAT destination or ip_forward is broken on that relay (see dnat_dead_target, relay_forward_broken)",
+        "The prober's own path to that relay is filtered: only that pair fails while other relays reach the port"],
+       ["scripts/relay/data_matrix.sh (every relay's public location ports from another relay, repeated 6 to 20 times)",
+        "ss -ltnp | grep :PORT (the relay-side tunnel server listening on the location port)",
+        "journalctl -u UNIT --since -30min --no-pager | grep -E 'control channel|canceled|i/o timeout' (server and client side)",
+        "nc -zv -w 5 RELAY_IP PORT from another in-country relay (an accepted connect alone proves nothing: finish a TLS handshake or a request)"],
+       ["Restart the exit-side client of that one tunnel first: systemctl restart UNIT (on the exit), wait for the link to re-establish, sample again",
+        "If it stays broken, restart the relay-side server unit of that same tunnel: systemctl restart UNIT (on the relay); one tunnel at a time, with the owner's yes"],
+       ["Do not trust unit state or a single probe: sample 6 times (20 behind numgen)",
+        "Do not restart every tunnel at once; the others carry users",
+        "Never leave a location with one relay while you restart"],
+       ["incidents.md 74-78", "tunnels.md section 6", "scripts/relay/data_matrix.sh"]),
+
+    _p("tunnel_network_event", "tunnel", "Several tunnels failed at the same moment",
+       "چند تانل هم‌زمان خراب شده‌اند؛ علت مشترک است (قطعی کوتاه مرزی یا مسیر ایران به خارج) و باید مسیرها را با ماتریس رله‌ها سنجید، نه تانل‌ها را یکی‌یکی ریستارت کرد.", AUTO,
+       ["A short cross-border blip breaks several BackPack tunnels together; some recover alone, some stay wedged",
+        "A shared upstream or datacenter problem on one side of every failing tunnel"],
+       ["journalctl -u UNIT --since -30min --no-pager | grep -E 'control channel|canceled|i/o timeout'",
+        "scripts/relay/data_matrix.sh (which relay x location pairs are really broken)",
+        "ip -s link show IFACE (rx and tx bytes of the tunnel interface)"],
+       ["Read relay_path_matrix first: only tunnels whose public port fails need action; then restart the exit-side client and, if needed, the relay-side server of that one tunnel: systemctl restart UNIT"],
+       ["Do not restart all listed tunnels at once", "Do not treat the list as separate faults: find the shared moment first"],
+       ["incidents.md 74-78", "tunnels.md section 15"]),
+
+    _p("reboot_preflight", "kernel", "Fixed service port not reserved before a pending reboot",
+       "یک پورت ثابت سرویس در محدودهٔ پورت‌های موقت است و در ip_local_reserved_ports نیست؛ پس از ریبوت یک اتصال خروجی می‌تواند آن را بردارد و سرویس بالا نیاید.", AUTO,
+       ["After a reboot a tunnel client picked a service port as its source port and connected to itself; Xray then exited 255 (port already in use)",
+        "Ports were added after the sysctl file was written, or the file was never extended when a new inbound was created"],
+       ["sysctl net.ipv4.ip_local_reserved_ports net.ipv4.ip_local_port_range",
+        "ss -Hltn | awk '{print $4}' (every listening port)",
+        "grep -r ip_local_reserved_ports /etc/sysctl.conf /etc/sysctl.d/"],
+       ["Add the missing ports to net.ipv4.ip_local_reserved_ports in a file under /etc/sysctl.d and apply it live with sysctl -w, then reboot"],
+       ["Do not reboot before the reserved list covers every fixed service port", "Do not reserve ports of random loopback listeners"],
+       ["incidents.md 74", "tunnels.md section 6"]),
 
     # ---- config drift (agent 0.3.3 `checks.drift`: counts and hashes only) ----
     _p("drift_ipset", "access", "Live ipset differs from the access list file",

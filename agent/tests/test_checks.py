@@ -842,5 +842,48 @@ def test_tunnel_logs_count_backpack_signatures_per_active_unit(monkeypatch):
     host = FakeHost({"systemctl", "journalctl"}).on(["systemctl", "list-units"], "backpack-de1.service loaded active running x\n") \
         .on(["journalctl"], log).install(monkeypatch, {})
     got = agent.collect_tunnel_logs({})
-    assert got == [{"unit": "backpack-de1.service", "no_answer": 2, "handshake_fail": 1, "wrong_tag": 0}]
+    assert got == [{"unit": "backpack-de1.service", "no_answer": 2, "handshake_fail": 1, "wrong_tag": 0,
+                    "control_channel": 0, "dial_canceled": 0, "io_timeout": 0, "last": []}]
     assert all(t <= 8 for _, t, _ in host.calls)
+
+
+def test_tunnel_logs_keep_the_last_cause_lines_without_addresses_or_tokens(monkeypatch):
+    log = ("control channel closed: read tcp 198.51.100.2:41000->203.0.113.2:21001: i/o timeout\n"
+           "dial tcp 198.51.100.9:443: operation was canceled\n"
+           "info token=AbCdEfGhIjKlMnOpQrStUvWxYz0123456789 control channel reconnect\n"
+           "unrelated line\nread: i/o timeout\n")
+    FakeHost({"systemctl", "journalctl"}).on(["systemctl", "list-units"], "backpack-nl3arno.service loaded active running x\n") \
+        .on(["journalctl"], log).install(monkeypatch, {})
+    [row] = agent.collect_tunnel_logs({})
+    assert (row["control_channel"], row["dial_canceled"], row["io_timeout"]) == (2, 1, 2)
+    assert len(row["last"]) == 3 and row["last"][-1] == "read: i/o timeout"
+    text = json.dumps(row)
+    assert "198.51.100" not in text and "203.0.113" not in text and "AbCdEf" not in text
+    assert "operation was canceled" in text and "dial tcp ip:443" in text
+
+
+def test_numgen_dnat_pools_are_listed_by_port_without_destinations(monkeypatch):
+    line = "tcp dport 443 counter dnat to numgen random mod 2 map { 0 : 198.51.100.9, 1 : 198.51.100.10 }"
+    by_table, on_line = agent.nft_dnat_counter()
+    for text in ("table ip relay_dnat {", "chain pre {", line):
+        on_line(text.encode())
+    assert on_line.rules == [] and on_line.odd == [1]
+    assert on_line.numgen == [{"table": "relay_dnat", "proto": "tcp", "port": 443, "dests": 2}]
+    FakeHost({"nft"}).on(["nft", "list", "tables"], "table ip relay_dnat\n") \
+        .on(["nft", "list", "ruleset"], "table ip relay_dnat {\n chain pre {\n  %s\n }\n}\n" % line).install(monkeypatch, {})
+    got = agent.collect_nft({})
+    assert got["numgen"] == [{"table": "relay_dnat", "proto": "tcp", "port": 443, "dests": 2}] and "198.51.100" not in json.dumps(got)
+
+
+def test_reserved_ports_are_compared_as_a_set_of_ports(monkeypatch):
+    assert agent.port_set("22,443,1000-1002") == agent.port_set("22,443,1000,1001,1002") == agent.port_set(" 443 ,22,1000-1001,1001-1002")
+    assert agent.port_set("") == set() and agent.port_set("22,x") is None
+    files = {"/etc/sysctl.d/99-r.conf": "net.ipv4.ip_local_reserved_ports = 1000,1001,1002,22,443\nnet.ipv4.ip_local_port_range = 32768 60999\n"
+             "net.core.rmem_default = 262144\n",
+             "/proc/sys/net/ipv4/ip_local_reserved_ports": "22,443,1000-1002\n",
+             "/proc/sys/net/ipv4/ip_local_port_range": "32768\t60999\n", "/proc/sys/net/core/rmem_default": "212992\n"}
+    drift_host(monkeypatch, files, set(files))
+    got = agent.collect_drift({})["sysctl"]
+    assert [x["key"] for x in got["mismatch"]] == ["net.core.rmem_default"]  # the kernel merged the ranges: same ports, not drift
+    files["/proc/sys/net/ipv4/ip_local_reserved_ports"] = "22,443,1000-1001\n"
+    assert "net.ipv4.ip_local_reserved_ports" in [x["key"] for x in agent.collect_drift({})["sysctl"]["mismatch"]]

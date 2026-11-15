@@ -93,3 +93,19 @@ def test_no_drift_block_or_an_odd_one_is_silent_and_the_switch_hides_it(owner, c
     assert "drift_sysctl" in codes(owner)
     owner.put("/api/v1/settings", json={"on_drift_sysctl": 0})
     assert codes(owner) == {}
+
+
+def test_reserved_ports_the_kernel_merged_are_not_drift_but_real_diffs_are(owner, clock):
+    sid, key = make_server(owner, "ir-1", "relay")
+    cosmetic = {"checked": 3, "absent": [], "mismatch": [
+        {"key": "net.ipv4.ip_local_reserved_ports", "live": "22,443,1000-1002", "file": "1000,1001,1002,22,443", "source": "/etc/sysctl.d/99-r.conf"}]}
+    send(owner, key, clock, sysctl=cosmetic)
+    send(owner, key, clock, step=700, sysctl=cosmetic)
+    assert "drift_sysctl" not in {i["code"] for i in owner.get("/api/v1/issues").json()}
+    real = dict(cosmetic, mismatch=cosmetic["mismatch"] + [
+        {"key": "net.ipv4.ip_local_port_range", "live": "32768 60999", "file": "1024 65535", "source": "/etc/sysctl.d/99-r.conf"},
+        {"key": "net.ipv4.ip_local_reserved_ports", "live": "22,443", "file": "22,443,8443", "source": "/etc/sysctl.d/98.conf"}])
+    send(owner, key, clock, sysctl=real)
+    send(owner, key, clock, step=700, sysctl=real)
+    [issue] = [i for i in owner.get("/api/v1/issues").json() if i["code"] == "drift_sysctl"]
+    assert issue["evidence"]["keys"] == ["net.ipv4.ip_local_port_range", "net.ipv4.ip_local_reserved_ports"]

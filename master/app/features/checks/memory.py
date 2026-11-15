@@ -82,7 +82,32 @@ def dnat_rules(rep: Dict[str, Any]) -> List[Dict[str, Any]]:
     return out[:MAX_BASELINE]
 
 
-def _loopback(addr: Any) -> bool:
+RANDOM_FROM = 32768  # the ephemeral range starts here: a listener up here that xray or containerd opened is new on every start
+RANDOM_PROCS = re.compile(r"^(xray|containerd)", re.I)
+
+
+def random_port(proto: Any, port: Any, proc: Any) -> bool:
+    """A random high TCP port of xray or containerd (internal inbounds, shim sockets): never baselined, never alarmed."""
+    return proto == "tcp" and isinstance(port, int) and port >= RANDOM_FROM and isinstance(proc, str) and bool(RANDOM_PROCS.match(proc))
+
+
+def port_set(value: Any) -> Optional[Set[int]]:
+    """The ports of "22,443,1000-1002" (the kernel merges and sorts them), or None when it is not a port list."""
+    if not isinstance(value, str):
+        return None
+    out: Set[int] = set()
+    for item in re.split(r"[,\s]+", value.strip()):
+        if not item:
+            continue
+        r = re.fullmatch(r"(\d{1,5})(?:-(\d{1,5}))?", item)
+        lo, hi = (int(r.group(1)), int(r.group(2) or r.group(1))) if r else (1, 0)
+        if not r or lo > hi or hi > 65535:
+            return None
+        out.update(range(lo, hi + 1))
+    return out
+
+
+def loopback(addr: Any) -> bool:
     return isinstance(addr, str) and (addr.startswith("127.") or addr in ("::1", "[::1]", "localhost"))
 
 
@@ -99,7 +124,7 @@ def listener_keys(items: Any, outward_only: bool = False) -> Optional[Dict[Tuple
             continue  # port 0 is the agent's collapsed UDP summary row
         if proto == "udp" and port >= EPHEMERAL_UDP:
             continue
-        if outward_only and _loopback(x.get("addr")):
+        if outward_only and (loopback(x.get("addr")) or random_port(proto, port, x.get("proc"))):
             continue
         out.setdefault((proto, port), text(x.get("proc"), 40))
     return out
@@ -176,7 +201,10 @@ def _listeners(db: sqlite3.Connection, ws: int, sid: int, items: Any, now: int) 
     outward = listener_keys(items, outward_only=True) or {}
     known = {(r["proto"], r["port"]): r for r in baseline(db, ws, sid)}
     for key, row in known.items():
-        if key in current:
+        if random_port(key[0], key[1], row["proc"]) or (key in current and key not in outward):
+            # learned before loopback sockets and random ports were skipped: forget it instead of alarming after the next reboot
+            db.execute("DELETE FROM listener_baseline WHERE workspace_id=? AND server_id=? AND proto=? AND port=?", (ws, sid, key[0], key[1]))
+        elif key in current:
             db.execute(
                 "UPDATE listener_baseline SET last_seen=?, missing=0, proc=? WHERE workspace_id=? AND server_id=? AND proto=? AND port=?",
                 (now, current[key], ws, sid, key[0], key[1]),

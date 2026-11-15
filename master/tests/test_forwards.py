@@ -139,6 +139,7 @@ def test_the_extra_targets_are_capped_and_take_turns(owner, monkeypatch):
 # ---- relay_forward_broken -------------------------------------------------------------------------
 
 def forward_fleet(owner, fails, proven=True):
+    owner.put("/api/v1/settings", json={"on_relay_path_matrix": 0})  # the matrix replaces this issue where it sees the same port
     exit_server(owner, ports=(443, 21001))
     relay(owner, rules=[rule(21001, EXIT_IP)])
     if proven:
@@ -174,6 +175,7 @@ def test_a_port_that_never_answered_decides_nothing(owner, fast):
 
 
 def test_every_forward_broken_is_one_issue_and_the_switch_hides_it(owner, fast):
+    owner.put("/api/v1/settings", json={"on_relay_path_matrix": 0})
     exit_server(owner, ports=(443, 21001, 21002))
     relay(owner, rules=[rule(21001, EXIT_IP), rule(21002, EXIT_IP)])
     prove(RELAY_IP, 21001)

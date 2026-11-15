@@ -145,3 +145,62 @@ def test_an_idle_tunnel_that_never_moved_or_sends_nothing_is_fine(owner, clock):
     for _ in range(20):
         send(owner, key, clock, tunnels=tunnels(100, 100))
     assert found(owner, "tunnel_unhealthy") == {}
+
+
+# ---- idle standby tunnels: built, never cut over ------------------------------------------------
+
+def relay_tunnel(port=21009):
+    return {"configs": [{"name": "de2", "type": "backpack", "mode": "server", "transport": "xdi", "ports": [port], "peer": "10.77.2.1",
+                         "iface": "bp-de2", "unit": "backpack-de2.service", "active": "active", "rx_bytes": 100, "tx_bytes": 100}], "links": []}
+
+
+def dnat(*rules):
+    return {"tables": ["ip relay_dnat"], "relay_dnat": True, "dnat_rules": len(rules), "dnat_by_table": {"relay_dnat": len(rules)},
+            "dnat": [dict({"table": "relay_dnat", "proto": "tcp"}, port=p, to=t, to_port=tp) for p, t, tp in rules], "dnat_unparsed": 0, "ip_forward": 1}
+
+
+def go_flat(owner, key, clock, **over):
+    cfg = relay_tunnel()
+    send(owner, key, clock, tunnels=cfg, **over)
+    cfg["configs"][0].update(rx_bytes=500, tx_bytes=400)  # it carried some traffic once
+    send(owner, key, clock, tunnels=cfg, **over)
+    for k in range(16):
+        cfg["configs"][0].update(rx_bytes=500, tx_bytes=500 + k)
+        send(owner, key, clock, tunnels=cfg, **over)
+
+
+def relay_key(owner):
+    return make_server(owner, "iran-2", "relay")[1]
+
+
+def test_a_tunnel_no_dnat_rule_uses_is_idle_standby_and_stays_quiet_when_it_only_sends(owner, clock):
+    key = relay_key(owner)
+    go_flat(owner, key, clock, nft=dnat((443, "198.51.100.2", 443)), paths=[])
+    assert found(owner, "tunnel_unhealthy") == {}
+
+
+def test_a_dnat_target_that_names_the_tunnel_peer_or_port_makes_it_in_use(owner, clock):
+    key = relay_key(owner)
+    go_flat(owner, key, clock, nft=dnat((443, "10.77.2.1", 443)), paths=[])
+    assert [i["server_name"] for i in owner.get("/api/v1/issues").json() if i["code"] == "tunnel_unhealthy:de2"] == ["iran-2"]
+    key = make_server(owner, "iran-3", "relay")[1]
+    go_flat(owner, key, clock, nft=dnat((443, "127.0.0.1", 21009)), paths=[])
+    assert [i["server_name"] for i in owner.get("/api/v1/issues").json() if i["code"] == "tunnel_unhealthy:de2"] == ["iran-3"]  # iran-2 went quiet meanwhile
+
+
+def test_real_connections_on_the_tunnel_port_make_it_in_use_and_missing_data_never_hides_it(owner, clock):
+    key = relay_key(owner)
+    go_flat(owner, key, clock, nft=dnat((443, "198.51.100.2", 443)), paths=[row(peer="other", port=21009, conns=3)])
+    assert "tunnel_unhealthy:de2" in found(owner, "tunnel_unhealthy")
+    key = make_server(owner, "iran-3", "relay")[1]
+    go_flat(owner, key, clock, nft=dnat((443, "198.51.100.2", 443)))  # an agent without `paths`: cannot tell, so it warns
+    assert [i["server_name"] for i in owner.get("/api/v1/issues").json() if i["code"] == "tunnel_unhealthy:de2"] == ["iran-3"]
+
+
+def test_an_exit_side_client_is_never_called_idle(owner, clock):
+    _, key = make_server(owner, "nl-1", "exit")
+    send(owner, key, clock, tunnels=tunnels(100, 100), paths=[])
+    send(owner, key, clock, tunnels=tunnels(500, 400), paths=[])
+    for k in range(16):
+        send(owner, key, clock, tunnels=tunnels(500, 500 + k), paths=[])
+    assert "tunnel_unhealthy:de1" in found(owner, "tunnel_unhealthy")

@@ -1187,6 +1187,8 @@ def parse_nft_tables(text):
 # "tcp dport 21001 ... dnat to 198.51.100.10:21001"; ranges, sets and maps are only counted
 DNAT_RULE_RE = re.compile(r"\b(tcp|udp)\s+dport\s+(\d{1,5})(?![-\d])\b.*?\bdnat\s+(?:ip\s+)?to\s+"
                           r"(\d{1,3}(?:\.\d{1,3}){3})(?::(\d{1,5}))?(?=\s|;|$)")
+NUMGEN_RE = re.compile(r"\b(tcp|udp)\s+dport\s+(\d{1,5})(?![-\d])\b.*?\bdnat\b.*?\bnumgen\b.*?\bmod\s+(\d+)")
+IPV4_TEXT = re.compile(r"\b\d{1,3}(?:\.\d{1,3}){3}\b")
 DNAT_SKIP_CHAINS = ("DOCKER",)  # docker's own port publishing, not a relay forward
 DNAT_MAX = LIST_MAX
 
@@ -1204,7 +1206,7 @@ def parse_dnat_rule(line):
 
 def nft_dnat_counter():
     """Counts DNAT rules per table and keeps the plain forwards (port and destination only, never comments)."""
-    by_table, cur, rules, odd = {}, [None, None], [], [0]
+    by_table, cur, rules, odd, pools = {}, [None, None], [], [0], []
 
     def on_line(raw):
         line = raw.decode("utf-8", "replace").strip()
@@ -1220,9 +1222,13 @@ def nft_dnat_counter():
             rule = parse_dnat_rule(line)
             if rule is None:
                 odd[0] += 1
+                pool = NUMGEN_RE.search(line)  # a pool of exits behind one port: only the port and the pool size are kept
+                if pool and 0 < int(pool.group(2)) < 65536 and len(pools) < DNAT_MAX:
+                    pools.append({"table": cur[0], "proto": pool.group(1), "port": int(pool.group(2)),
+                                  "dests": max(2, len(set(IPV4_TEXT.findall(line))), int(pool.group(3)))})
             elif len(rules) < DNAT_MAX:
                 rules.append({"table": cur[0], "proto": rule[0], "port": rule[1], "to": rule[2], "to_port": rule[3]})
-    on_line.rules, on_line.odd = rules, odd
+    on_line.rules, on_line.odd, on_line.numgen = rules, odd, pools
     return by_table, on_line
 
 
@@ -1233,10 +1239,13 @@ def collect_nft(memo):
     by_table, on_line = nft_dnat_counter()
     if stream_lines(["nft", "list", "ruleset"], on_line, CMD_TIMEOUT_S) != 0:
         raise RuntimeError("nft list ruleset failed")
-    return {"tables": tables[:LIST_MAX], "relay_dnat": any(t.split()[-1] == "relay_dnat" for t in tables),
-            "dnat_rules": sum(by_table.values()), "dnat_by_table": dict(list(by_table.items())[:50]),
-            "dnat": on_line.rules, "dnat_unparsed": on_line.odd[0],
-            "ip_forward": read_int("/proc/sys/net/ipv4/ip_forward")}
+    out = {"tables": tables[:LIST_MAX], "relay_dnat": any(t.split()[-1] == "relay_dnat" for t in tables),
+           "dnat_rules": sum(by_table.values()), "dnat_by_table": dict(list(by_table.items())[:50]),
+           "dnat": on_line.rules, "dnat_unparsed": on_line.odd[0],
+           "ip_forward": read_int("/proc/sys/net/ipv4/ip_forward")}
+    if on_line.numgen:
+        out["numgen"] = on_line.numgen
+    return out
 
 
 # -- conntrack: live limits and drop counters --
@@ -1302,6 +1311,7 @@ def collect_kernel(memo):
         "mtu_probing": read_int(p + "net/ipv4/tcp_mtu_probing"),
         "ip_forward": read_int(p + "net/ipv4/ip_forward"),
         "reserved_ports": read(p + "net/ipv4/ip_local_reserved_ports").strip()[:STR_MAX] or None,
+        "port_range": " ".join(read(p + "net/ipv4/ip_local_port_range").split())[:24] or None,
         "swappiness": read_int(p + "vm/swappiness"),
         "oom_kill": parse_vmstat(read("/proc/vmstat"), "oom_kill"),
         "boot_id": read_word(p + "kernel/random/boot_id"),
@@ -1613,6 +1623,40 @@ def collect_paths(memo):
 
 TUNNEL_LOG_SIGNATURES = (("no_answer", b"did not answer in"), ("handshake_fail", b"handshake did not complete"),
                          ("wrong_tag", b"carry a different tunnel"))
+# what a wedged tunnel server writes: the control channel dropping, dials cancelled, reads timing out
+TUNNEL_LOG_CAUSES = (("control_channel", lambda raw: b"control channel" in raw),
+                     ("dial_canceled", lambda raw: b"dial" in raw and b"cancel" in raw),
+                     ("io_timeout", lambda raw: b"i/o timeout" in raw))
+CAUSE_LINES = 3
+CAUSE_LINE_MAX = 160
+TOKEN_TEXT = re.compile(r"[A-Za-z0-9+/_=-]{24,}")
+
+
+def cause_line(raw):
+    """One log line for the panel: no addresses (users', peers'), no token-like strings, no control characters, short."""
+    text = "".join(ch for ch in raw.decode("utf-8", "replace") if ch >= " " or ch == "\t").strip()
+    return TOKEN_TEXT.sub("...", IPV4_TEXT.sub("ip", text))[:CAUSE_LINE_MAX]
+
+
+def unit_log_counts(unit):
+    """Signature counts of one unit's last 10 minutes and its last few cause lines (as `cause_line` leaves them)."""
+    counts = {k: 0 for k, _ in TUNNEL_LOG_SIGNATURES + TUNNEL_LOG_CAUSES}
+    last = []
+
+    def on_line(raw):
+        for key, needle in TUNNEL_LOG_SIGNATURES:
+            if needle in raw:
+                counts[key] += 1
+        hit = False
+        for key, test in TUNNEL_LOG_CAUSES:
+            if test(raw):
+                counts[key] += 1
+                hit = True
+        if hit:
+            last.append(cause_line(raw))
+            del last[:-CAUSE_LINES]
+    stream_lines(["journalctl", "-u", unit, "--since", "-10min", "--no-pager", "-o", "cat"], on_line, SLOW_TIMEOUT_S)
+    return dict(counts, last=last)
 
 
 def collect_tunnel_logs(memo):
@@ -1625,9 +1669,7 @@ def collect_tunnel_logs(memo):
     for u in units:
         if time.monotonic() > until:
             break
-        counts, _ = count_lines(["journalctl", "-u", u, "--since", "-10min", "--no-pager", "-o", "cat"],
-                                [n for _, n in TUNNEL_LOG_SIGNATURES], SLOW_TIMEOUT_S)
-        out.append(dict({"unit": u}, **{k: c for (k, _), c in zip(TUNNEL_LOG_SIGNATURES, counts)}))
+        out.append(dict({"unit": u}, **unit_log_counts(u)))
     return out
 
 
@@ -1764,6 +1806,22 @@ def parse_sysctl_file(text):
     return out
 
 
+PORT_SET_KEYS = ("net.ipv4.ip_local_reserved_ports",)  # the kernel merges and sorts these: same ports is the same setting
+
+
+def port_set(text):
+    """The set of ports of "22,443,1000-1002", or None when it is not a port list."""
+    out = set()
+    for item in re.split(r"[,\s]+", str(text).strip()):
+        if not item:
+            continue
+        m = re.fullmatch(r"(\d{1,5})(?:-(\d{1,5}))?", item)
+        if not m or int(m.group(1)) > int(m.group(2) or m.group(1)) or int(m.group(2) or m.group(1)) > 65535:
+            return None
+        out.update(range(int(m.group(1)), int(m.group(2) or m.group(1)) + 1))
+    return out
+
+
 def drift_sysctl():
     wanted, source = {}, {}
     for pattern in SYSCTL_FILES:
@@ -1779,6 +1837,8 @@ def drift_sysctl():
             absent.append(key)
             continue
         live = " ".join(read(path).split())
+        if key in PORT_SET_KEYS and port_set(live) is not None and port_set(live) == port_set(wanted[key]):
+            continue
         if live != wanted[key]:
             safe = lambda v: v if SYSCTL_VALUE_RE.match(v) else "[%d chars]" % len(v)  # noqa: E731
             bad.append({"key": key, "live": safe(live), "file": safe(wanted[key]), "source": source[key]})

@@ -30,7 +30,8 @@ def listener_problems(s, rep: Dict[str, Any], state: Dict[str, Any], rows: List[
         return None
     need = LISTENER_REPORTS_FRESH if (m.num(state.get("since_start")) or 0) < 2 else LISTENER_REPORTS
     base = [r for r in rows if m.in_baseline(r)]
-    gone = [r for r in base if r["missing"] >= need and (r["proto"], r["port"]) not in current]
+    gone = [r for r in base if r["missing"] >= need and (r["proto"], r["port"]) not in current
+            and not m.random_port(r["proto"], r["port"], r["proc"])]
     return {"current": len(current), "baseline": len(base), "learning": len(rows) - len(base), "gone": gone, "need": need}
 
 
@@ -202,4 +203,34 @@ def _kernel_issues(s, th, rep, state, now) -> List[Dict[str, Any]]:
                         "پیش از ریبوت dpkg --audit باید خالی باشد؛ در ساعت کم‌ترافیک و یکی‌یکی ریبوت کنید." if dirty
                         else "در ساعت کم‌ترافیک و با تأیید خودتان ریبوت کنید؛ رله‌ها را یکی‌یکی و میزبان پنل را آخر.",
                         packages=pkgs, dpkg_audit=audit, held_docker=apt.get("held_docker") if isinstance(apt.get("held_docker"), bool) else None))
+    out.extend(_preflight(s, th, rep, pkgs, kernel))
     return out
+
+
+DEFAULT_RANGE = (32768, 60999)
+
+
+def _preflight(s, th, rep, pkgs, kernel) -> List[Dict[str, Any]]:
+    """Before the reboot the packages ask for: a fixed service port inside the ephemeral range that is not reserved."""
+    if not th["on_reboot_preflight"] or not pkgs or "reserved_ports" not in kernel:
+        return []
+    reserved = m.port_set(kernel.get("reserved_ports") or "")  # the agent sends nothing when the list is empty
+    if reserved is None:
+        return []
+    lo, hi = DEFAULT_RANGE
+    parts = str(kernel.get("port_range") or "").split()
+    if len(parts) == 2 and all(x.isdigit() for x in parts) and int(parts[0]) <= int(parts[1]) <= 65535:
+        lo, hi = int(parts[0]), int(parts[1])
+    open_ports: Dict[int, Optional[str]] = {}
+    for x in m.dicts((m.checks_of(rep) or {}).get("listeners")) or []:
+        port = m.num(x.get("port"))
+        if x.get("proto") == "tcp" and port is not None and lo <= port <= hi and port not in reserved and not m.loopback(x.get("addr")):
+            open_ports.setdefault(port, m.text(x.get("proc"), 40))
+    if not open_ports:
+        return []
+    return [make(s, "reboot_preflight", "warning", "پیش از ریبوت: پورت سرویس در فهرست پورت‌های رزروشده نیست",
+                 "پس از ریبوت، یک اتصال خروجی (مثلاً کلاینت تانل) می‌تواند پیش از بالا آمدن سرویس همین پورت را به‌عنوان پورت مبدأ بردارد و به خودش وصل شود؛ "
+                 "یک بار این باعث شد Xray با کد ۲۵۵ خارج شود. پیش از ریبوت و با تأیید مالک، پورت‌ها را به net.ipv4.ip_local_reserved_ports در یک فایل "
+                 "/etc/sysctl.d اضافه کنید و همان را زنده هم بزنید: sysctl -w net.ipv4.ip_local_reserved_ports=...",
+                 ports=["tcp/%d" % p for p in sorted(open_ports)], procs=sorted({v for v in open_ports.values() if v}), packages=pkgs,
+                 range="%d-%d" % (lo, hi), reserved_count=len(reserved))]

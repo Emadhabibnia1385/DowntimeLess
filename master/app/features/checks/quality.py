@@ -131,6 +131,27 @@ def issues(s, th: Dict[str, float], rep: Dict[str, Any], state: Dict[str, Any], 
     return out
 
 
+def _host(peer: Any) -> Optional[str]:
+    if not isinstance(peer, str):
+        return None
+    head, _, tail = peer.rpartition(":")
+    return (head if head and tail.isdigit() else peer).strip("[]") or None
+
+
+def _idle(checks: Dict[str, Any], cfg: Dict[str, Any]) -> bool:
+    """Positive evidence that nothing uses this tunnel yet: no DNAT rule points at its peer or ports, and no connection
+    lands on its ports. Without DNAT rules and ports (an exit-side client) or without connection data, it is never idle."""
+    ports = {p for p in (m.num(x) for x in cfg.get("ports") or []) if p is not None}
+    rules = m.dnat_rules({"checks": checks})
+    rows = m.dicts(checks.get("paths"))
+    if rows is None or not (rules or ports):
+        return False
+    peer = _host(cfg.get("peer"))
+    if any(r["to"] == peer or r["to_port"] in ports or r["port"] in ports for r in rules):
+        return False
+    return not any(m.num(r.get("port")) in ports and (m.num(r.get("conns")) or 0) > 0 for r in rows)
+
+
 def _tunnel_issues(s, th, checks, state, now) -> List[Dict[str, Any]]:
     if not th["on_tunnel_unhealthy"]:
         return []
@@ -153,6 +174,8 @@ def _tunnel_issues(s, th, checks, state, now) -> List[Dict[str, Any]]:
         flat = now - (m.num(mem.get("rx_at")) or now)
         if flat >= th["tunnel_flat_min"] * 60 and now - (m.num(mem.get("tx_at")) or 0) <= TX_RECENT_S:
             c = next((x for x in configs if x.get("iface") == iface), {})
+            if c and _idle(checks, c):
+                continue  # built and waiting for its cut-over: it sends keep-alives and nobody sends back yet
             name = m.text(c.get("name"), 64) or iface
             found.setdefault(name, {"unit": m.text(c.get("unit"), 100), "iface": iface}).update(rx_flat_s=flat)
     out = []
