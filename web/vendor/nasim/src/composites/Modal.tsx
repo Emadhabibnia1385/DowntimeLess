@@ -1,57 +1,46 @@
 'use client';
 
-import { Modal as HeroModal } from '@heroui/react';
 import type { ReactNode } from 'react';
-import { useRegisterOverlay } from '../providers/overlays';
 import { t } from '../strings';
+import { Overlay } from './Overlay';
 
-type ModalProps = {
+export type ModalProps = {
   isOpen: boolean;
   onOpenChange: (isOpen: boolean) => void;
   title: ReactNode;
+  /** One or two sentences under the title; the dialog is described by it. */
+  description?: ReactNode;
   children: ReactNode;
-  /** Action buttons: the cancel first, the main action last. */
+  /** Action buttons: the cancel first, the main action last. It stays in view under the body. */
   footer?: ReactNode;
   size?: 'xs' | 'sm' | 'md' | 'lg';
-  /** `false` for a form with unsaved input: a backdrop press and Escape close nothing. */
+  /**
+   * `"responsive"` (default): a centred dialog from 640px up, a sheet along the bottom edge below it.
+   * `"dialog"` keeps it centred on every screen (a short message, a picture).
+   */
+  presentation?: 'responsive' | 'dialog';
+  /** `false` for input a stray press must not lose: the backdrop and Escape close nothing; Back still does. */
   isDismissable?: boolean;
-  /** A request is running: the backdrop and Escape are ignored until it is over. */
+  /** A request is running: nothing closes it, not even its close button, until it is over. */
   isBusy?: boolean;
+  /** Names the close button; defaults to «بستن پنجره». */
+  closeLabel?: string;
+  className?: string;
 };
 
-// A centred dialog for a form or a detail (BottomSheet is the phone's). Focus is trapped and restored
-// by React Aria; the host's Back button closes it as the top layer.
+// A dialog for a form or a detail. Focus is trapped and restored by React Aria; the host's Back button
+// closes it as the top layer.
 export function Modal({
-  isOpen,
-  onOpenChange,
-  title,
-  children,
-  footer,
-  size = 'md',
-  isDismissable = true,
-  isBusy = false,
+  presentation = 'responsive',
+  // Named apart from the «بستن» a footer often has: two buttons of one name cannot be told apart.
+  closeLabel = t.common.closeDialog,
+  ...props
 }: ModalProps) {
-  useRegisterOverlay(isOpen, () => {
-    if (!isBusy) onOpenChange(false);
-  });
-  const closable = isDismissable && !isBusy;
   return (
-    <HeroModal.Backdrop
-      isOpen={isOpen}
-      onOpenChange={onOpenChange}
-      isDismissable={closable}
-      isKeyboardDismissDisabled={!closable}
-    >
-      <HeroModal.Container size={size}>
-        <HeroModal.Dialog>
-          <HeroModal.CloseTrigger aria-label={t.common.close} />
-          <HeroModal.Header>
-            <HeroModal.Heading>{title}</HeroModal.Heading>
-          </HeroModal.Header>
-          <HeroModal.Body>{children}</HeroModal.Body>
-          {footer ? <HeroModal.Footer>{footer}</HeroModal.Footer> : null}
-        </HeroModal.Dialog>
-      </HeroModal.Container>
-    </HeroModal.Backdrop>
+    <Overlay
+      {...props}
+      closeLabel={closeLabel}
+      placement={presentation === 'dialog' ? 'center' : 'responsive'}
+    />
   );
 }

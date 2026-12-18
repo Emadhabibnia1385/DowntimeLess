@@ -9,7 +9,8 @@ from test_workspace_guard import NOT_SCOPED, NOT_SCOPED_EXACT
 from ws_world import A_MARKS, B_MARKS, build, dump, switch
 
 NOT_FOUND = {"server.not_found", "category.not_found", "domain.not_found", "key.not_found", "channel.not_found",
-             "member.not_found", "issue.not_found", "ack.not_found", "member.invite_not_found"}
+             "member.not_found", "issue.not_found", "ack.not_found", "member.invite_not_found", "credential.not_found",
+             "rule.not_found", "approval.not_found"}
 
 
 @pytest.fixture
@@ -28,6 +29,30 @@ def requests_into_b(w):
     a_exit = w["a"]["servers"]["alfa-exit"]
     s = "/api/v1/servers/%d" % bx
     return {
+        ("GET", "/api/v1/automation"): ("GET", "/api/v1/automation", None, "list"),
+        ("POST", "/api/v1/automation/preview"): ("POST", "/api/v1/automation/preview", {
+            "credential_id": b["credential"], "domain": "edge.example.com", "zone": "c" * 32}, "nf"),
+        ("PUT", "/api/v1/automation/servers/{sid}/recovery"): ("PUT", "/api/v1/automation/servers/%d/recovery" % bx, {}, "nf"),
+        ("POST", "/api/v1/automation/servers/{sid}/dns"): ("POST", "/api/v1/automation/servers/%d/dns" % bx, {
+            "credential_id": b["credential"], "domain": "edge.example.com", "zone": "c" * 32}, "nf"),
+        ("PATCH", "/api/v1/automation/rules/{rid}"): ("PATCH", "/api/v1/automation/rules/%d" % b["rule"], {"enabled": False}, "nf"),
+        ("DELETE", "/api/v1/automation/rules/{rid}"): ("DELETE", "/api/v1/automation/rules/%d" % b["rule"], None, "nf"),
+        ("POST", "/api/v1/automation/rules/{rid}/restore"): ("POST", "/api/v1/automation/rules/%d/restore" % b["rule"], None, "nf"),
+        ("POST", "/api/v1/automation/rules/{rid}/release"): ("POST", "/api/v1/automation/rules/%d/release" % b["rule"], None, "nf"),
+        ("POST", "/api/v1/automation/rules/{rid}/ack"): ("POST", "/api/v1/automation/rules/%d/ack" % b["rule"], None, "nf"),
+        ("GET", "/api/v1/automation/log"): ("GET", "/api/v1/automation/log?server_id=%d" % bx, None, "list"),
+        ("GET", "/api/v1/automation/approvals"): ("GET", "/api/v1/automation/approvals", None, "list"),
+        ("POST", "/api/v1/automation/approvals/{aid}"): ("POST", "/api/v1/automation/approvals/%d" % b["approval"], {"decision": "approve"}, "nf"),
+        ("GET", "/api/v1/credentials"): ("GET", "/api/v1/credentials", None, "list"),
+        ("POST", "/api/v1/credentials"): ("POST", "/api/v1/credentials", {"kind": "cloudflare", "label": "a-extra", "secret": "alfa-secret-extra-1"}, (201, None)),
+        ("PATCH", "/api/v1/credentials/{cid}"): ("PATCH", "/api/v1/credentials/%d" % b["credential"], {"label": "stolen", "secret": "stolen-secret-token"}, "nf"),
+        ("DELETE", "/api/v1/credentials/{cid}"): ("DELETE", "/api/v1/credentials/%d" % b["credential"], None, "nf"),
+        ("POST", "/api/v1/credentials/{cid}/test"): ("POST", "/api/v1/credentials/%d/test" % b["credential"], None, "nf"),
+        ("GET", "/api/v1/credentials/{cid}/zones"): ("GET", "/api/v1/credentials/%d/zones" % b["credential"], None, "nf"),
+        ("POST", "/api/v1/assistant/chat"): ("POST", "/api/v1/assistant/chat", {
+            "credential_id": b["credential"], "server_id": bx, "message": "status"}, "nf"),
+        ("GET", "/api/v1/uptime"): ("GET", "/api/v1/uptime?range=30d", None, "list"),
+        ("GET", "/api/v1/servers/{server_id}/uptime"): ("GET", "/api/v1/servers/%d/uptime?range=7d" % bx, None, "nf"),
         ("GET", "/api/v1/servers"): ("GET", "/api/v1/servers", None, "list"),
         ("POST", "/api/v1/servers"): ("POST", "/api/v1/servers", {"name": "a-new", "category_id": b["category"]}, (404, "category.not_found")),
         ("POST", "/api/v1/servers/{server_id}/enroll-token"): ("POST", s + "/enroll-token", None, "nf"),
@@ -114,6 +139,22 @@ def _scoped_routes(app):
 def test_the_isolation_table_covers_every_route(world):
     table = requests_into_b(world)
     assert _scoped_routes(world["app"]) == {k for k in table if k[0] != "A-check"}
+
+
+def test_report_history_is_scoped_and_skips_the_open_window(world):
+    from app.db import connect
+
+    db = connect()
+    sid = world["a"]["servers"]["alfa-exit"]
+    end = int(time.time()) // 120 * 120
+    db.execute("UPDATE servers SET created_at=? WHERE id=?", (end-4000, sid))
+    db.execute("DELETE FROM metrics WHERE server_id=?", (sid,))
+    for ts in (end-3600, end-1, end, end-3601):
+        db.execute("INSERT INTO metrics(server_id,ts) VALUES(?,?)", (sid, ts))
+    db.close()
+    history = world["x"].get("/api/v1/overview").json()["report_history"]
+    assert set(history) == {str(i) for i in world["a"]["servers"].values()}
+    assert history[str(sid)] == "1" + "0"*28 + "1"
 
 
 def test_acting_in_a_never_reads_changes_or_deletes_b(world):

@@ -28,10 +28,13 @@
     ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Tahoma, sans-serif;
 
   /* Geometry */
+  /* HeroUI's scale: cards 1-1.5rem, pill buttons, fields 0.75rem. */
   --radius: 0.5rem;
-  --field-radius: 0.875rem;
+  --field-radius: 0.75rem;
   --nasim-page-gutter: 1rem;
   --nasim-tap-target: 2.75rem; /* 44px: primary actions on a phone */
+  /* The open ActionBar's pill and the gap above it, which a toast keeps clear of. */
+  --nasim-action-bar-room: 4rem;
 
   /* Safe areas: the device's (env) or Telegram's, the larger; fullscreen adds the buttons' strip. */
   --nasim-safe-top: max(
@@ -91,10 +94,51 @@
   --nasim-chrome-top: var(--background);
   --nasim-chrome-bottom: var(--surface);
 
-  /* Fields are bordered in both themes: a field and its card share a fill in dark mode. */
   --field-border-width: 1px;
+  /*
+   * A text field, select or date at rest: a filled shape with at most a hairline (the card's edge),
+   * as HeroUI draws it; hovered, the hairline firms a little. The 3:1 edge of WCAG 1.4.11
+   * (--field-border) comes back under more contrast, below. Checkbox, radio and switch always keep it.
+   */
+  --field-border-rest: var(--border);
+  --field-border-rest-hover: color-mix(
+    in oklab,
+    var(--border),
+    var(--foreground) 15%
+  );
   /* HeroUI reads this in the number, search and group fields but never defines it. */
   --color-field-border-invalid: var(--danger);
+}
+
+/* More contrast, asked by the device or by the app (`data-contrast="more"` on <html>). */
+@media (prefers-contrast: more) {
+  :root {
+    --field-border-rest: var(--field-border);
+    --field-border-rest-hover: var(--field-border-hover);
+  }
+}
+
+:root[data-contrast='more'] {
+  --field-border-rest: var(--field-border);
+  --field-border-rest-hover: var(--field-border-hover);
+}
+
+/*
+ * Proportional figures everywhere, on request (`data-digits="proportional"` on <html>): some builds of
+ * Vazirmatn space their tabular Persian digits apart, so «۱۰» reads as two figures. Unlayered, so it
+ * wins over the `tabular-nums` utility.
+ */
+:root[data-digits='proportional'] .tabular-nums {
+  font-variant-numeric: normal;
+}
+
+/*
+ * Nasim's own Vazirmatn is such a build: every product drew «۵ ۰ , ۰ ۰ ۰» (seen 2026-12-07 in the docs,
+ * Seamless and three audits), so figures are proportional unless a page that ships another font asks for
+ * `data-digits="tabular"`. The rule above stays for the pages that already set the old switch.
+ */
+:root:not([data-digits='tabular']) .tabular-nums {
+  font-variant-numeric: normal;
 }
 
 /* Physical insets (a notch is left or right however the page reads): px-safe, px-page, p-page. */
@@ -115,48 +159,72 @@
   padding-left: max(var(--nasim-page-gutter), var(--nasim-safe-left));
 }
 
+/*
+ * The theme: NYXON's midnight and its star (docs/DESIGN.md), made calm enough to work in all day.
+ * Neutrals lean slightly towards the star's hue (275). Surfaces separate by a lightness step, a
+ * shadow in light, and at most a hairline that never reads as a line of its own; a field is a
+ * filled shape, as HeroUI draws it. The 3:1 control edge of WCAG 1.4.11 is on checkbox, radio and
+ * switch always, and on fields under more contrast.
+ * tokens.test.ts measures every pair named here.
+ */
 :root,
 .light,
 [data-theme='light'] {
-  --background: oklch(0.975 0.005 245);
-  --foreground: oklch(0.21 0.02 255);
+  --background: oklch(0.975 0.004 275);
+  --foreground: oklch(0.2 0.02 275);
   --surface: oklch(1 0 0);
-  --surface-secondary: oklch(0.96 0.006 245);
-  --surface-tertiary: oklch(0.94 0.008 245);
+  --surface-secondary: oklch(0.965 0.005 275);
+  --surface-tertiary: oklch(0.94 0.007 275);
   --overlay: oklch(1 0 0);
-  --muted: oklch(0.48 0.02 255);
-  --default: oklch(0.94 0.008 250);
-  --default-foreground: oklch(0.21 0.02 255);
-  --border: oklch(0.9 0.008 250);
-  --separator: oklch(0.93 0.006 250);
+  --muted: oklch(0.5 0.02 275);
+  --default: oklch(0.94 0.007 275);
+  --default-foreground: oklch(0.2 0.02 275);
+  --border: oklch(0.92 0.006 275);
+  --separator: oklch(0.94 0.005 275);
+  --segment: oklch(1 0 0);
+  --segment-foreground: oklch(0.2 0.02 275);
 
   /* The brand colour: accent.ts fits a tenant's accent per scheme into --nasim-accent-*. */
-  --accent: var(--nasim-accent-light, oklch(0.5 0.15 245));
-  --accent-foreground: var(--nasim-accent-foreground-light, oklch(0.9911 0 0));
-  --success: oklch(0.7329 0.1935 150.81);
-  --success-foreground: oklch(0.2103 0.0059 285.89);
-  --warning: oklch(0.7819 0.1585 72.33);
-  --warning-foreground: oklch(0.2103 0.0059 285.89);
-  --danger: oklch(0.53 0.2 26);
-  --danger-foreground: oklch(0.9911 0 0);
-  --info: oklch(0.5 0.17 255);
-  --info-foreground: oklch(0.9911 0 0);
+  --accent: var(--nasim-accent-light, oklch(0.51 0.2 277));
+  --accent-foreground: var(--nasim-accent-foreground-light, oklch(0.99 0 0));
+  /* Deep fills carry white text; warning is amber, which only dark text reads on. */
+  --success: oklch(0.49 0.115 158);
+  --success-foreground: oklch(0.99 0 0);
+  /* A clear orange, as saturated as 3:1 on white allows: the old amber (0.64 0.15 65) read brown. */
+  --warning: oklch(0.64 0.155 57);
+  --warning-foreground: oklch(0.16 0.02 65);
+  --danger: oklch(0.51 0.19 25);
+  --danger-foreground: oklch(0.99 0 0);
+  /* The danger button: the danger fill itself in light (dark paints its own, below). */
+  --danger-fill: var(--danger);
+  --danger-fill-foreground: var(--danger-foreground);
+  --info: oklch(0.495 0.13 240);
+  --info-foreground: oklch(0.99 0 0);
+  --success-soft: color-mix(in oklab, var(--success) 15%, transparent);
+  --warning-soft: color-mix(in oklab, var(--warning) 15%, transparent);
+  --danger-soft: color-mix(in oklab, var(--danger) 15%, transparent);
   --info-soft: color-mix(in oklab, var(--info) 15%, transparent);
-  --info-soft-foreground: color-mix(
-    in oklab,
-    var(--info) 50%,
-    var(--foreground) 50%
-  );
-  /* Soft status text reads 4.5:1 on a hovered row (--default) and on the tertiary surface too. */
+  /* Soft status text reads 4.5:1 on its tint over every surface, a hovered row (--default) too. */
   --success-soft-foreground: color-mix(
     in oklab,
-    var(--success) 50%,
-    var(--foreground) 50%
+    var(--success) 75%,
+    var(--foreground) 25%
   );
+  /* Mixed with a deep warm ink, not the page's blue-black: half amber and half ink read as mud brown. */
   --warning-soft-foreground: color-mix(
     in oklab,
     var(--warning) 50%,
-    var(--foreground) 50%
+    oklch(0.32 0.12 35) 50%
+  );
+  --danger-soft-foreground: color-mix(
+    in oklab,
+    var(--danger) 80%,
+    var(--foreground) 20%
+  );
+  --info-soft-foreground: color-mix(
+    in oklab,
+    var(--info) 75%,
+    var(--foreground) 25%
   );
   /* Pinned (they match HeroUI's) because accent.ts and tokens.test.ts rely on these formulas. */
   --accent-hover: color-mix(
@@ -173,46 +241,130 @@
 
   --focus: color-mix(in oklab, var(--accent) 62%, var(--foreground));
   --field-background: oklch(1 0 0);
-  --field-border: oklch(0.62 0.02 255);
-  --field-border-hover: oklch(0.52 0.02 255);
+  /* On a white card or dialog a white field is found only by its hairline: there it is filled. */
+  --field-background-raised: var(--default);
+  /* A control's edge: 3:1 on every surface. Checkbox, radio and switch wear it always, a field under
+     more contrast (--field-border-rest). */
+  --field-border: oklch(0.62 0.018 275);
+  --field-border-hover: oklch(0.55 0.02 275);
   --field-border-focus: var(--focus);
 
-  --nasim-scrollbar-thumb: oklch(0 0 0 / 0.28);
-  --nasim-scrollbar-thumb-hover: oklch(0 0 0 / 0.45);
+  /* Light lifts with shadow: a 1px ambient edge and a short drop, tinted with the page text. */
+  --surface-shadow:
+    0 1px 2px 0 oklch(0.2 0.02 275 / 0.05),
+    0 1px 3px 0 oklch(0.2 0.02 275 / 0.04);
+  --overlay-shadow:
+    0 0 0 1px oklch(0.2 0.02 275 / 0.06),
+    0 8px 16px -4px oklch(0.2 0.02 275 / 0.08),
+    0 20px 40px -12px oklch(0.2 0.02 275 / 0.16);
+  /* HeroUI's soft field shadow, tinted: it lifts a white field off a white card. */
+  --field-shadow:
+    0 2px 4px 0 oklch(0.2 0.02 275 / 0.04),
+    0 1px 2px 0 oklch(0.2 0.02 275 / 0.06), 0 0 1px 0 oklch(0.2 0.02 275 / 0.06);
+  /* On a card or a dialog the field is a filled shape and the white field's drop has nothing to lift. */
+  --field-shadow-raised: 0 0 0 0 transparent;
+  /* The rim of a --default fill (the secondary button, the close disc): the fill alone is one step
+     off a white dialog, the rim draws the shape. */
+  --default-edge: color-mix(in oklab, var(--default), var(--foreground) 8%);
+  --backdrop: oklch(0.16 0.02 275 / 0.45);
+
+  --nasim-scrollbar-thumb: oklch(0.2 0.02 275 / 0.25);
+  --nasim-scrollbar-thumb-hover: oklch(0.2 0.02 275 / 0.42);
+  /* Where a table's rows go under its pinned column: a shadow, so it is dark in both themes. */
+  --nasim-scroll-shade: oklch(0.2 0.02 275 / 0.1);
+
+  /* Bank cards: a gradient per tone with light text on it, 4.5:1 across the face (bankCard.test.tsx). */
+  --card-foreground: oklch(0.99 0 0);
+  --card-foreground-muted: oklch(0.93 0.005 250);
+  --card-blue-from: oklch(0.45 0.15 255);
+  --card-blue-to: oklch(0.34 0.13 262);
+  --card-teal-from: oklch(0.43 0.1 205);
+  --card-teal-to: oklch(0.32 0.09 215);
+  --card-green-from: oklch(0.43 0.12 152);
+  --card-green-to: oklch(0.32 0.1 160);
+  --card-orange-from: oklch(0.45 0.13 52);
+  --card-orange-to: oklch(0.34 0.11 42);
+  --card-red-from: oklch(0.47 0.16 25);
+  --card-red-to: oklch(0.35 0.14 18);
+  --card-wine-from: oklch(0.46 0.14 5);
+  --card-wine-to: oklch(0.34 0.12 350);
+  --card-purple-from: oklch(0.46 0.14 305);
+  --card-purple-to: oklch(0.34 0.12 295);
+  --card-graphite-from: oklch(0.42 0.012 255);
+  --card-graphite-to: oklch(0.3 0.012 255);
+
+  /* ImageViewer: the stage and its bar are dark in both themes, a photo or a receipt reads best on it. */
+  --viewer-background: oklch(0.17 0.012 255);
+  --viewer-foreground: oklch(0.98 0.003 250);
+  --viewer-muted: oklch(0.78 0.015 255);
 }
 
 .dark,
 [data-theme='dark'] {
-  --background: oklch(0.15 0.014 255);
-  --foreground: oklch(0.975 0.004 250);
-  --surface: oklch(0.2 0.016 255);
-  --surface-secondary: oklch(0.24 0.017 255);
-  --surface-tertiary: oklch(0.28 0.018 255);
-  --overlay: oklch(0.235 0.017 255);
-  --muted: oklch(0.73 0.02 255);
-  --default: oklch(0.29 0.018 255);
-  --default-foreground: oklch(0.975 0.004 250);
-  --border: oklch(0.33 0.018 255);
-  --separator: oklch(0.29 0.017 255);
+  /* Midnight, not black. A card reads by its fill: 0.12 to 0.19 is about the step HeroUI takes, at hue 275. */
+  --background: oklch(0.12 0.012 275);
+  /* NYXON's cream, barely: text on the night reads warm, never as blue-white glare. */
+  --foreground: oklch(0.955 0.008 85);
+  --surface: oklch(0.19 0.014 275);
+  --surface-secondary: oklch(0.21 0.015 275);
+  --surface-tertiary: oklch(0.25 0.016 275);
+  /* A step above the card: a menu or a popover over a card reads as the layer on top. */
+  --overlay: oklch(0.215 0.015 275);
+  --muted: oklch(0.72 0.02 275);
+  /* Tracks and the secondary button: low enough that the accent fill holds 3:1 on it (UsageBar). */
+  --default: oklch(0.22 0.016 275);
+  --default-foreground: oklch(0.955 0.008 85);
+  /* The fill step does the work; the edge, as light as a hairline may be on the page (1.3:1), draws a
+     card's outline where page and card are both near black (audit D20, S29). */
+  --border: oklch(0.255 0.015 275);
+  --separator: oklch(0.235 0.015 275);
+  /* The chosen tab sits one step above the --default track (HeroUI's is a neutral zinc). */
+  --segment: oklch(0.3 0.018 275);
+  --segment-foreground: oklch(0.955 0.008 85);
 
-  --accent: var(--nasim-accent-dark, oklch(0.645 0.15 245));
-  --accent-foreground: var(
-    --nasim-accent-foreground-dark,
-    oklch(0.2103 0.0059 285.89)
-  );
+  /* The light theme's indigo, as far up as white text on it (and on its hover) still reads 4.5:1. The
+     star itself (#a8b2ff) is for text: the soft foreground, links, the focus ring. */
+  --accent: var(--nasim-accent-dark, oklch(0.525 0.18 277));
+  --accent-foreground: var(--nasim-accent-foreground-dark, oklch(0.99 0 0));
   --accent-soft: color-mix(in oklab, var(--accent) 12%, transparent);
 
-  --warning: oklch(0.8203 0.1388 76.34);
-  /* Error text and borders sit on dark surfaces, so danger is light here and carries dark text. */
-  --danger: oklch(0.66 0.18 25);
-  --danger-foreground: oklch(0.2103 0.0059 285.89);
-  --info: oklch(0.75 0.12 250);
-  --info-foreground: oklch(0.2103 0.0059 285.89);
+  /* Danger is also error text, so the statuses stay light enough to read on the night, and saturated
+     so they do not turn pastel; they carry a dark ink. */
+  --success: oklch(0.72 0.17 155);
+  --success-foreground: oklch(0.18 0.03 277);
+  --warning: oklch(0.8 0.15 75);
+  --warning-foreground: oklch(0.18 0.03 277);
+  --danger: oklch(0.67 0.2 22);
+  --danger-foreground: oklch(0.18 0.03 277);
+  /* The danger button, like the primary, is a deep fill with white text: --danger itself is also
+     error text, too light on the night for white (audit O19). */
+  --danger-fill: oklch(0.53 0.19 25);
+  --danger-fill-foreground: oklch(0.99 0 0);
+  --info: oklch(0.72 0.14 235);
+  --info-foreground: oklch(0.18 0.03 277);
+  --success-soft: color-mix(in oklab, var(--success) 12%, transparent);
+  --warning-soft: color-mix(in oklab, var(--warning) 12%, transparent);
+  --danger-soft: color-mix(in oklab, var(--danger) 12%, transparent);
   --info-soft: color-mix(in oklab, var(--info) 12%, transparent);
+  --success-soft-foreground: color-mix(
+    in oklab,
+    var(--success) 70%,
+    var(--foreground) 30%
+  );
+  --warning-soft-foreground: color-mix(
+    in oklab,
+    var(--warning) 70%,
+    var(--foreground) 30%
+  );
+  --danger-soft-foreground: color-mix(
+    in oklab,
+    var(--danger) 70%,
+    var(--foreground) 30%
+  );
   --info-soft-foreground: color-mix(
     in oklab,
-    var(--info) 45%,
-    var(--foreground) 55%
+    var(--info) 70%,
+    var(--foreground) 30%
   );
 
   /* The soft text colour leans on the page text more, so it stays readable on a dark tint. */
@@ -223,13 +375,163 @@
   );
 
   --focus: color-mix(in oklab, var(--accent) 62%, var(--foreground));
-  --field-background: oklch(0.24 0.017 255);
-  --field-border: oklch(0.58 0.02 255);
-  --field-border-hover: oklch(0.68 0.02 255);
+  /* A field is a fill a step above the card and the raised layer it sits on: as high as error text
+     (--danger) on it still reads 4.5:1. */
+  --field-background: oklch(0.27 0.015 275);
+  --field-background-raised: var(--field-background);
+  --field-border: oklch(0.56 0.03 275);
+  --field-border-hover: oklch(0.63 0.03 275);
   --field-border-focus: var(--focus);
 
-  --nasim-scrollbar-thumb: oklch(1 0 0 / 0.24);
-  --nasim-scrollbar-thumb-hover: oklch(1 0 0 / 0.4);
+  /* A drop does not show on the night: a card is its fill and its edge, lit along the top by a faint
+     line, as a raised field is; a dialog or menu adds a ring (not HeroUI's 30% white inset line) and a
+     deep drop. */
+  --surface-shadow:
+    inset 0 1px 0 0 oklch(0.955 0.008 85 / 0.04), 0 1px 2px 0 oklch(0 0 0 / 0.3);
+  --overlay-shadow:
+    inset 0 1px 0 0 oklch(0.955 0.008 85 / 0.06), 0 0 0 1px var(--border),
+    0 16px 40px -8px oklch(0 0 0 / 0.6);
+  --field-shadow: inset 0 1px 0 0 oklch(0.955 0.008 85 / 0.06);
+  --field-shadow-raised: inset 0 1px 0 0 oklch(0.955 0.008 85 / 0.06);
+  --default-edge: color-mix(in oklab, var(--default), var(--foreground) 18%);
+  --backdrop: oklch(0.08 0.015 275 / 0.6);
+
+  --nasim-scrollbar-thumb: oklch(0.955 0.008 85 / 0.2);
+  --nasim-scrollbar-thumb-hover: oklch(0.955 0.008 85 / 0.36);
+  --nasim-scroll-shade: oklch(0.05 0.015 275 / 0.55);
+
+  /* The same tones, deeper: a bright card on a dark page glares. */
+  --card-blue-from: oklch(0.39 0.14 255);
+  --card-blue-to: oklch(0.28 0.11 262);
+  --card-teal-from: oklch(0.37 0.09 205);
+  --card-teal-to: oklch(0.27 0.08 215);
+  --card-green-from: oklch(0.37 0.11 152);
+  --card-green-to: oklch(0.27 0.09 160);
+  --card-orange-from: oklch(0.39 0.12 52);
+  --card-orange-to: oklch(0.29 0.1 42);
+  --card-red-from: oklch(0.41 0.15 25);
+  --card-red-to: oklch(0.3 0.13 18);
+  --card-wine-from: oklch(0.4 0.13 5);
+  --card-wine-to: oklch(0.29 0.11 350);
+  --card-purple-from: oklch(0.4 0.13 305);
+  --card-purple-to: oklch(0.29 0.11 295);
+  --card-graphite-from: oklch(0.36 0.012 255);
+  --card-graphite-to: oklch(0.26 0.012 255);
+}
+
+/*
+ * A dark device with no saved choice: the dark theme from the first byte, before any script runs
+ * (B-THEME-3). An explicit light choice, as a class or as data-theme, switches it off; an explicit dark
+ * gets the block above. The same declarations as that block, plus the few HeroUI sets only under
+ * .dark, which matches nothing here; noFlash.test.ts fails if the two drift apart.
+ */
+@media (prefers-color-scheme: dark) {
+  :root:not(.light):not([data-theme='light']) {
+    color-scheme: dark;
+    /* HeroUI's dark-only values. */
+    --field-foreground: var(--foreground);
+    --accent-soft-hover: color-mix(in oklab, var(--accent) 16%, transparent);
+    --success-soft-hover: color-mix(in oklab, var(--success) 16%, transparent);
+    --warning-soft-hover: color-mix(in oklab, var(--warning) 16%, transparent);
+
+    --background: oklch(0.12 0.012 275);
+    --foreground: oklch(0.955 0.008 85);
+    --surface: oklch(0.19 0.014 275);
+    --surface-secondary: oklch(0.21 0.015 275);
+    --surface-tertiary: oklch(0.25 0.016 275);
+    --overlay: oklch(0.215 0.015 275);
+    --muted: oklch(0.72 0.02 275);
+    --default: oklch(0.22 0.016 275);
+    --default-foreground: oklch(0.955 0.008 85);
+    --border: oklch(0.255 0.015 275);
+    --separator: oklch(0.235 0.015 275);
+    --segment: oklch(0.3 0.018 275);
+    --segment-foreground: oklch(0.955 0.008 85);
+
+    --accent: var(--nasim-accent-dark, oklch(0.525 0.18 277));
+    --accent-foreground: var(--nasim-accent-foreground-dark, oklch(0.99 0 0));
+    --accent-soft: color-mix(in oklab, var(--accent) 12%, transparent);
+
+    --success: oklch(0.72 0.17 155);
+    --success-foreground: oklch(0.18 0.03 277);
+    --warning: oklch(0.8 0.15 75);
+    --warning-foreground: oklch(0.18 0.03 277);
+    --danger: oklch(0.67 0.2 22);
+    --danger-foreground: oklch(0.18 0.03 277);
+    --danger-fill: oklch(0.53 0.19 25);
+    --danger-fill-foreground: oklch(0.99 0 0);
+    --info: oklch(0.72 0.14 235);
+    --info-foreground: oklch(0.18 0.03 277);
+    --success-soft: color-mix(in oklab, var(--success) 12%, transparent);
+    --warning-soft: color-mix(in oklab, var(--warning) 12%, transparent);
+    --danger-soft: color-mix(in oklab, var(--danger) 12%, transparent);
+    --info-soft: color-mix(in oklab, var(--info) 12%, transparent);
+    --success-soft-foreground: color-mix(
+      in oklab,
+      var(--success) 70%,
+      var(--foreground) 30%
+    );
+    --warning-soft-foreground: color-mix(
+      in oklab,
+      var(--warning) 70%,
+      var(--foreground) 30%
+    );
+    --danger-soft-foreground: color-mix(
+      in oklab,
+      var(--danger) 70%,
+      var(--foreground) 30%
+    );
+    --info-soft-foreground: color-mix(
+      in oklab,
+      var(--info) 70%,
+      var(--foreground) 30%
+    );
+
+    --accent-soft-foreground: color-mix(
+      in oklab,
+      var(--accent) 45%,
+      var(--foreground) 55%
+    );
+
+    --focus: color-mix(in oklab, var(--accent) 62%, var(--foreground));
+    --field-background: oklch(0.27 0.015 275);
+    --field-background-raised: var(--field-background);
+    --field-border: oklch(0.56 0.03 275);
+    --field-border-hover: oklch(0.63 0.03 275);
+    --field-border-focus: var(--focus);
+
+    --surface-shadow:
+      inset 0 1px 0 0 oklch(0.955 0.008 85 / 0.04),
+      0 1px 2px 0 oklch(0 0 0 / 0.3);
+    --overlay-shadow:
+      inset 0 1px 0 0 oklch(0.955 0.008 85 / 0.06), 0 0 0 1px var(--border),
+      0 16px 40px -8px oklch(0 0 0 / 0.6);
+    --field-shadow: inset 0 1px 0 0 oklch(0.955 0.008 85 / 0.06);
+    --field-shadow-raised: inset 0 1px 0 0 oklch(0.955 0.008 85 / 0.06);
+    --default-edge: color-mix(in oklab, var(--default), var(--foreground) 18%);
+    --backdrop: oklch(0.08 0.015 275 / 0.6);
+
+    --nasim-scrollbar-thumb: oklch(0.955 0.008 85 / 0.2);
+    --nasim-scrollbar-thumb-hover: oklch(0.955 0.008 85 / 0.36);
+    --nasim-scroll-shade: oklch(0.05 0.015 275 / 0.55);
+
+    --card-blue-from: oklch(0.39 0.14 255);
+    --card-blue-to: oklch(0.28 0.11 262);
+    --card-teal-from: oklch(0.37 0.09 205);
+    --card-teal-to: oklch(0.27 0.08 215);
+    --card-green-from: oklch(0.37 0.11 152);
+    --card-green-to: oklch(0.27 0.09 160);
+    --card-orange-from: oklch(0.39 0.12 52);
+    --card-orange-to: oklch(0.29 0.1 42);
+    --card-red-from: oklch(0.41 0.15 25);
+    --card-red-to: oklch(0.3 0.13 18);
+    --card-wine-from: oklch(0.4 0.13 5);
+    --card-wine-to: oklch(0.29 0.11 350);
+    --card-purple-from: oklch(0.4 0.13 305);
+    --card-purple-to: oklch(0.29 0.11 295);
+    --card-graphite-from: oklch(0.36 0.012 255);
+    --card-graphite-to: oklch(0.26 0.012 255);
+  }
 }
 
 @layer base {
@@ -237,6 +539,8 @@
     /* Farsi digits (fonts.css): ASCII 0-9 draw as ۰-۹; font-mono values ignore it. */
     font-feature-settings: var(--nasim-font-features);
     -webkit-text-size-adjust: 100%;
+    /* AppShell publishes its sticky bar's height, so a focused element scrolls clear of it. */
+    scroll-padding-top: var(--nasim-header-height, 0px);
   }
 
   body {
@@ -282,6 +586,249 @@
 
 /* Fixes over HeroUI defaults, kept here so every screen gets them. */
 @layer components {
+  /* A checkbox reads as a square: HeroUI's 0.375rem corner on a 1rem box looks like a radio
+     button, and people then think they can pick only one (owner, 2026-10-28). */
+  .checkbox__control,
+  .checkbox__control::before {
+    border-radius: 0.2rem;
+  }
+
+  /* HeroUI puts «*» after a required field's label and means to leave a group's options bare, but its
+     exclusion names the option's root (`data-slot="radio"`), and a radio's label sits in the option's
+     content, which carries `data-required` too: every option of a required radio group was marked. A
+     single CheckboxField is in no group and keeps its mark; the group's own label keeps it too, and so
+     does a label given HeroUI's own `label--required`. HeroUI's rule is one `:is()`, which weighs as its
+     heaviest branch (five attributes and classes): this one weighs six. */
+  :is(.radio-group, .checkbox-group)[data-required='true']
+    :is(.radio__content, .checkbox__content)
+    > .label[data-slot='label']:not(.label--required)::after {
+    content: none;
+  }
+
+  /* A chosen table row reads at a glance (HeroUI's own tint is a 10% surface that nearly vanishes). */
+  .table__row[data-selected='true'] .table__cell {
+    /* Over the cell's own surface, as the pinned cell has it: see-through alone, it took the frame's
+       grey from under the row and the row wore two tints. */
+    background:
+      linear-gradient(var(--accent-soft), var(--accent-soft)), var(--surface);
+  }
+
+  /*
+   * DataTable. A table wider than its frame scrolls sideways, and until 2026-12 nothing said so: the
+   * last columns and the row's actions were cut at the edge (Seamless's accounts list at 1280px). Now
+   * the actions column stays in view, and a soft shade marks each side that hides content
+   * (`data-more-*`, set by watchScrollEdges).
+   */
+  /* A header a person can read from a chair: HeroUI's is 12px in the muted colour. */
+  [data-slot='data-list'] .table__column {
+    font-size: 0.8125rem;
+    font-weight: 600;
+  }
+
+  /* An opaque hover (HeroUI's is a 40% surface, which a pinned cell cannot wear over moving rows). */
+  @media (hover: hover) {
+    [data-slot='data-list']
+      .table__row:not([data-selected='true']):is(:hover, [data-hovered='true'])
+      .table__cell {
+      background-color: color-mix(
+        in oklab,
+        var(--surface) 95%,
+        var(--foreground)
+      );
+    }
+  }
+
+  [data-slot='data-list'][data-density='compact']
+    :is(.table__cell, .table__column) {
+    padding-block: calc(var(--spacing) * 1.5);
+    padding-inline: calc(var(--spacing) * 3);
+  }
+
+  /* What still hides on a side fades out there, the content itself: a shade laid over it was lost on a
+     dark page, and a fade reads the same on any ground. The widths are set by the two attributes. */
+  [data-slot='scroll-edges'] {
+    --more-start: 0rem;
+    --more-end: 0rem;
+    position: relative;
+    min-width: 0;
+  }
+
+  [data-slot='scroll-edges'][data-more-start] {
+    --more-start: 2rem;
+  }
+
+  /* A pinned column stands on the far side: nothing fades under it, its own shade says the rest. Nor
+     in a table with a height of its own: its scrollbar stands on that side, and a mask fades it too. */
+  [data-slot='scroll-edges'][data-more-end]:not(
+      :has(.nasim-pinned-end),
+      [data-tall]
+    ) {
+    --more-end: 2rem;
+  }
+
+  /* Not while the keyboard is in it: a mask keeps what its element paints inside its box, which takes
+     the scroller's own focus ring, and a cell the keyboard brings to an edge would be half faded. */
+  [data-slot='scroll-edges']:is([data-more-start], [data-more-end]):not(
+      :has(:focus-visible)
+    )
+    > :first-child {
+    mask-image: linear-gradient(
+      to right,
+      transparent,
+      #000 var(--more-start),
+      #000 calc(100% - var(--more-end)),
+      transparent
+    );
+  }
+
+  [data-slot='scroll-edges']:is([data-more-start], [data-more-end]):not(
+      :has(:focus-visible)
+    ):dir(rtl)
+    > :first-child {
+    mask-image: linear-gradient(
+      to left,
+      transparent,
+      #000 var(--more-start),
+      #000 calc(100% - var(--more-end)),
+      transparent
+    );
+  }
+
+  /* The shade of the far side sits on the pinned column's inner edge, where the rows go under it. */
+  .nasim-pinned-end::before {
+    content: '';
+    position: absolute;
+    inset-block: 0;
+    inset-inline-start: -1rem;
+    width: 1rem;
+    pointer-events: none;
+    opacity: 0;
+    transition: opacity 150ms linear;
+    background: linear-gradient(
+      to left,
+      var(--nasim-scroll-shade),
+      transparent
+    );
+  }
+
+  .nasim-pinned-end:dir(rtl)::before {
+    background: linear-gradient(
+      to right,
+      var(--nasim-scroll-shade),
+      transparent
+    );
+  }
+
+  [data-slot='scroll-edges'][data-more-end] .nasim-pinned-end::before {
+    opacity: 1;
+  }
+
+  :is(.table__cell, .table__column).nasim-pinned-end {
+    position: sticky;
+    inset-inline-end: 0;
+    z-index: 1;
+  }
+
+  /* A header cell is see-through in HeroUI (the colour is on the row): pinned, it needs its own. */
+  .table__column.nasim-pinned-end {
+    background-color: var(--surface-secondary);
+  }
+
+  /* --accent-soft is see-through too: a chosen row's pinned cell wears it over the surface. */
+  .table__row[data-selected='true'] .table__cell.nasim-pinned-end {
+    background:
+      linear-gradient(var(--accent-soft), var(--accent-soft)), var(--surface);
+  }
+
+  /* A refused checkbox, switch or radio says why in the colour of an error: HeroUI draws that message
+     muted there, so it read as the help line (audit F1, F2: the admin could not see why). */
+  :is(.checkbox, .switch, .radio)
+    > :is(.field-error, [data-slot='field-error']) {
+    color: var(--danger);
+  }
+
+  /* A link in text reads as one: HeroUI's wears the text colour and no underline (audit O2). */
+  .link {
+    color: var(--accent-soft-foreground);
+    text-decoration-line: underline;
+    text-decoration-color: color-mix(in oklab, currentColor 45%, transparent);
+  }
+
+  .link:is(:hover, [data-hovered='true']) {
+    text-decoration-color: currentColor;
+  }
+
+  /* A toggle button that is on shows it: neither HeroUI nor React Aria draws aria-pressed, so a
+     choice of three looked the same whichever was chosen (audit O1). Mixed with the button's own
+     fill, not laid over the page: the see-through soft accent read as a hole in a dark group. */
+  .button[aria-pressed='true'] {
+    background-color: color-mix(in oklab, var(--accent) 26%, var(--default));
+    color: var(--accent-soft-foreground);
+  }
+
+  /* The page on screen reads at a glance in both themes (HeroUI's fill is --default, which nearly
+     vanishes on a dark footer): it wears the soft accent pair. */
+  .pagination__link[data-active='true'] {
+    --pagination-link-bg: var(--accent-soft);
+    --pagination-link-bg-hover: var(--accent-soft);
+    --pagination-link-bg-pressed: var(--accent-soft);
+    color: var(--accent-soft-foreground);
+    font-weight: 600;
+  }
+
+  /* A focused menu item draws a ring outside itself; HeroUI's 0.25rem menu padding with
+     overflow clipped cut it off at the popover's edge on the first and last item (2026-10-28). */
+  .menu {
+    padding: 0.5rem;
+  }
+
+  /*
+   * A field on a surface (a card, a dialog, a drawer, a sheet, a popover) is HeroUI's filled
+   * `secondary` field without asking the screen for a variant: its fill is --field-background-raised.
+   * HeroUI resolves the hover, focus and shadow from --field-background on :root, so they are set
+   * here again. Not under more contrast: there the 3:1 edge carries the shape and a field looks as it did.
+   */
+  @media not (prefers-contrast: more) {
+    :root:not([data-contrast='more'])
+      :is(
+        .card:not(.card--transparent),
+        .modal__dialog,
+        .alert-dialog__dialog,
+        .drawer__dialog,
+        .sheet__dialog,
+        .popover
+      ) {
+      --field-background: var(--field-background-raised);
+      --color-field: var(--field-background-raised);
+      --field-hover: color-mix(
+        in oklab,
+        var(--field-background-raised) 96%,
+        var(--foreground) 4%
+      );
+      --color-field-hover: var(--field-hover);
+      --field-focus: var(--field-background-raised);
+      --color-field-focus: var(--field-background-raised);
+      --field-shadow: var(--field-shadow-raised);
+      --shadow-field: var(--field-shadow-raised);
+    }
+  }
+
+  /* Fields wear the resting edge (--field-border-rest); an invalid one keeps its danger edge. */
+  :is(
+    .input,
+    .textarea,
+    .select__trigger,
+    .autocomplete__trigger,
+    .input-group,
+    .number-field__group,
+    .search-field__group,
+    .date-input-group,
+    .color-input-group
+  ):not([data-invalid='true'], [data-invalid='true'] *) {
+    --field-border: var(--field-border-rest);
+    --field-border-hover: var(--field-border-rest-hover);
+  }
+
   /* An invalid field shows it in its border (all states), not only in the focus ring. */
   :is(.input, .textarea, .select, .input-otp__slot)[data-invalid='true'] {
     --field-border: var(--danger);
@@ -301,9 +848,69 @@
     justify-content: flex-end;
   }
 
+  /*
+   * A box that reads left to right (an amount, a key) in an input group: HeroUI drops the input's
+   * padding on the side of an addon, which in a right-to-left page is the box's far side (the figure
+   * touched the frame) and in a left-to-right one the unit's side (the figure touched «تومان»).
+   */
+  .input-group:has(.input-group__prefix, .input-group__suffix)
+    .input-group__input[dir='ltr'],
+  [dir='rtl']
+    .input-group:has(.input-group__prefix, .input-group__suffix)
+    .input-group__input[dir='ltr'] {
+    padding-inline: calc(var(--spacing) * 3);
+  }
+
+  /* Reduced motion: a SidePanel fades in and out instead of sliding (opacity only, no travel). */
+  @media (prefers-reduced-motion: reduce) {
+    .drawer__dialog.nasim-panel {
+      transition: opacity 150ms linear;
+    }
+
+    .drawer__content[data-entering='true'] .nasim-panel,
+    .drawer__content[data-exiting='true'] .nasim-panel {
+      translate: 0 0;
+      opacity: 0;
+    }
+  }
+
+  /* HeroUI's skeleton shimmer and pulse ignore reduced motion: the placeholders stay still. */
+  @media (prefers-reduced-motion: reduce) {
+    .skeleton--shimmer::before,
+    .skeleton--shimmer::after,
+    .skeleton--pulse {
+      animation: none;
+    }
+  }
+
   /* A card never grows past its column: a table or a chart inside it scrolls, the page does not. */
   .card {
     min-width: 0;
+  }
+
+  /* A card wears the hairline every Nasim card has (SectionCard, StatCard): HeroUI's has only its
+     shadow, which does not show on the night, so two near-black layers ran together (audit D20, S29). */
+  .card:not(.card--transparent) {
+    border: 1px solid var(--border);
+  }
+
+  /* A --default fill (the secondary and tertiary button, the close disc) is a step off a dialog or a
+     card; its rim draws the shape (audit O8). Inset, so the size holds; the focus ring replaces it. */
+  :is(.button--secondary, .button--tertiary, .close-button--default) {
+    box-shadow: inset 0 0 0 1px var(--default-edge);
+  }
+
+  /* The danger button wears --danger-fill: the danger itself in light, a deep red with white text in
+     dark, as the primary button (audit O19). Hover moves towards the ink, as HeroUI's does. */
+  .button--danger {
+    --button-bg: var(--danger-fill);
+    --button-bg-hover: color-mix(
+      in oklab,
+      var(--danger-fill) 90%,
+      var(--danger-fill-foreground) 10%
+    );
+    --button-bg-pressed: var(--button-bg-hover);
+    --button-fg: var(--danger-fill-foreground);
   }
 
   /* Tailwind fades a placeholder to half the text colour (3.4:1 on white): the token holds 4.5:1. */
@@ -333,6 +940,19 @@
     );
   }
 
+  /* A toast fired by a bulk action stands above the open action bar instead of covering it. */
+  /* ponytail: the pill's height is assumed (44px buttons and its padding); measure it if the bar grows. */
+  :root:has([data-slot='action-bar'][data-open])
+    :is(
+      .toast-region--bottom,
+      .toast-region--bottom-start,
+      .toast-region--bottom-end
+    ) {
+    bottom: calc(
+      1rem + max(var(--nasim-safe-bottom), var(--nasim-bottom-bar, 0px)) +
+        var(--nasim-action-bar-room)
+    );
+  }
   :is(.toast-region--top, .toast-region--top-start, .toast-region--top-end) {
     top: calc(1rem + var(--nasim-safe-top));
   }
@@ -362,13 +982,868 @@
       inset-inline: min(0px, calc((100% - var(--nasim-tap-target)) / 2));
     }
 
+    /* HeroUI's own overlay on a tag's remove button is 24px; a finger needs the full target. */
+    .tag__remove-button::after {
+      width: var(--nasim-tap-target);
+      height: var(--nasim-tap-target);
+    }
+
     .number-field__group {
       height: var(--nasim-tap-target);
+    }
+
+    /* The search box clips a pseudo-element, so its clear button grows itself; the 12px icon stays. */
+    .search-field__group {
+      height: var(--nasim-tap-target);
+    }
+
+    /* Its fill stays off: grown to the target, the grey disc read as a half-block cut by the box (F21). */
+    .search-field__clear-button {
+      width: var(--nasim-tap-target);
+      height: var(--nasim-tap-target);
+      margin-inline-end: 0;
+      background-color: transparent;
     }
 
     .number-field__increment-button,
     .number-field__decrement-button {
       width: var(--nasim-tap-target);
+    }
+
+    /* A field's box is 44px tall by rule, not by the line height of its text (a text field measured
+       43px): the input, an input group, a select's trigger, a date's segments, a combo box. */
+    :is(
+      .input,
+      .input-group,
+      .select__trigger,
+      .combo-box__input-group,
+      .date-input-group
+    ) {
+      min-height: var(--nasim-tap-target);
+    }
+    .date-input-group {
+      height: var(--nasim-tap-target);
+    }
+
+    /* A checkbox's or a radio's row, its label included, is the target. */
+    :is(.checkbox__content, .radio__content) {
+      min-height: var(--nasim-tap-target);
+    }
+
+    /* Small controls inside a field keep their look and get a centred 44px hit area: the calendar's
+       month arrows, a date's calendar button and clear button, a combo box's arrow. The combo box's
+       arrow is absolute already, a containing block too: made relative it left the box (audit F4). */
+    :is(
+      .calendar__nav-button,
+      .range-calendar__nav-button,
+      .date-picker__trigger,
+      .date-range-picker__trigger,
+      .date-input-group__suffix .button
+    ) {
+      position: relative;
+    }
+    :is(
+      .calendar__nav-button,
+      .range-calendar__nav-button,
+      .date-picker__trigger,
+      .date-range-picker__trigger,
+      .date-input-group__suffix .button,
+      .combo-box__trigger
+    )::after {
+      content: '';
+      position: absolute;
+      inset-block: min(0px, calc((100% - var(--nasim-tap-target)) / 2));
+      inset-inline: min(0px, calc((100% - var(--nasim-tap-target)) / 2));
+    }
+
+    /* A day in the calendar is a 44px cell: the month grows to fit a finger (308px, under a 375px phone). */
+    :is(.calendar__cell, .range-calendar__cell-button) {
+      min-width: var(--nasim-tap-target);
+      min-height: var(--nasim-tap-target);
+    }
+  }
+}
+
+/* Group «data»: values, figures, charts and the content parts. */
+@layer components {
+  /*
+   * A Latin value inside Persian (LtrText, or any element with the class): isolated, so bidi neither moves
+   * it nor lets it move the sentence; its digits as typed, since html's ss01/ss20 would draw them Persian;
+   * aligned by its parent's direction, so a block of it in a right-to-left cell still sits at the right.
+   */
+  .nasim-ltr {
+    direction: ltr;
+    unicode-bidi: isolate;
+    font-feature-settings: normal;
+    overflow-wrap: anywhere;
+  }
+  /* `match-parent` would say this, but Chrome computes it as plain `start`, which is the left here. */
+  :dir(rtl) > .nasim-ltr {
+    text-align: right;
+  }
+  :dir(ltr) > .nasim-ltr {
+    text-align: left;
+  }
+
+  /* These builds draw ASCII digits as Persian whatever the feature: the island takes the system face. */
+  :is(
+      [data-font='mikhak'],
+      [data-font='sahel'],
+      [data-font='shabnam'],
+      [data-font='noto-sans-arabic'],
+      [data-font='parastoo']
+    )
+    .nasim-ltr {
+    font-family: var(--nasim-font-fallback);
+  }
+
+  /* One line cut in the middle: the head shrinks to an ellipsis, the tail (a flex item) never does. */
+  .nasim-ltr-cut {
+    display: inline-flex;
+    max-width: 100%;
+    min-width: 0;
+    vertical-align: bottom;
+    white-space: nowrap;
+  }
+  .nasim-ltr-cut > span {
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  /* A step with no reading, the same in ColumnChart and AreaChart: an even hatch the plot cannot skew. */
+  .nasim-chart-gap {
+    background: repeating-linear-gradient(
+      -45deg,
+      color-mix(in oklab, var(--field-border) 70%, transparent) 0 1px,
+      transparent 1px 6px
+    );
+    pointer-events: none;
+  }
+
+  /* Cover's placeholder: a faint grid of dots in the accent, fading towards the edges. */
+  .nasim-cover-dots {
+    background-image: radial-gradient(
+      color-mix(in oklab, var(--accent) 22%, transparent) 1px,
+      transparent 1.5px
+    );
+    background-size: 14px 14px;
+    mask-image: radial-gradient(closest-side, black, transparent);
+  }
+
+  /* An initial in an Avatar reads as a name, not a grey placeholder: heavier, with a hairline edge. */
+  .avatar__fallback {
+    font-weight: 600;
+  }
+  .avatar {
+    outline: 1px solid color-mix(in oklab, var(--foreground) 8%, transparent);
+    outline-offset: -1px;
+  }
+
+  /*
+   * An unlimited UsageBar read as used up: a solid full bar (audit S14, D8). It stays full, as a meter must
+   * state a value, but drawn as an open track of soft stripes; the ∞ and «نامحدود» say the rest.
+   */
+  .meter[data-tone='unlimited'] .meter__fill {
+    background: repeating-linear-gradient(
+      -45deg,
+      color-mix(in oklab, var(--meter-fill) 38%, transparent) 0 0.25rem,
+      transparent 0.25rem 0.5rem
+    );
+  }
+  @media (forced-colors: active) {
+    .meter[data-tone='unlimited'] .meter__fill {
+      background: none;
+      border: 1px dashed CanvasText;
+    }
+  }
+
+  /*
+   * Disclosure had no skin (audit D4): an inline trigger with its chevron wrapped under the words. Now a
+   * card like Collapsible's: each question a full-width row, the chevron at its end, a line between them.
+   */
+  .disclosure-group,
+  .disclosure:not(.disclosure-group > .disclosure) {
+    border: 1px solid var(--border);
+    border-radius: var(--radius-xl, 0.75rem);
+    background: var(--surface);
+  }
+  .disclosure-group > .disclosure + .disclosure {
+    border-top: 1px solid var(--separator);
+  }
+  .disclosure__heading {
+    font: inherit;
+    margin: 0;
+  }
+  .disclosure__trigger {
+    display: flex;
+    width: 100%;
+    min-height: 3rem;
+    align-items: center;
+    gap: 0.75rem;
+    padding: 0.75rem 1rem;
+    border-radius: inherit;
+    text-align: start;
+    font-weight: 600;
+    color: var(--foreground);
+  }
+  .disclosure-group > .disclosure:first-child .disclosure__trigger,
+  .disclosure:not(.disclosure-group > .disclosure) .disclosure__trigger {
+    border-start-start-radius: var(--radius-xl, 0.75rem);
+    border-start-end-radius: var(--radius-xl, 0.75rem);
+  }
+  .disclosure-group > .disclosure:last-child .disclosure__trigger,
+  .disclosure:not(.disclosure-group > .disclosure) .disclosure__trigger {
+    border-end-start-radius: var(--radius-xl, 0.75rem);
+    border-end-end-radius: var(--radius-xl, 0.75rem);
+  }
+  /* An open row's answer hangs under its question: the hover tint stops square on it, not rounded. */
+  .disclosure-group > .disclosure .disclosure__trigger[aria-expanded='true'],
+  .disclosure:not(.disclosure-group > .disclosure)
+    .disclosure__trigger[aria-expanded='true'] {
+    border-end-start-radius: 0;
+    border-end-end-radius: 0;
+  }
+  .disclosure__trigger[data-hovered='true'] {
+    background: color-mix(in oklab, var(--foreground) 4%, transparent);
+  }
+  .disclosure__indicator {
+    color: var(--muted);
+  }
+  .disclosure__body {
+    padding: 0.25rem 1rem 1rem;
+    color: color-mix(in oklab, var(--foreground) 78%, var(--muted));
+    font-size: var(--text-sm);
+    line-height: var(--text-sm--line-height);
+  }
+}
+
+/* Group «overlays»: tones, the pending button, sheets, layers, tooltips (round four, O4-O15). */
+@layer components {
+  /* A tone reads at a glance, and never by colour alone: the icon and the coloured title say it, and
+     the card wears a soft tint of it with an edge of the same hue (audit O5). Neutral is a plain card
+     with a hairline, as Notice drew every tone before. */
+  .alert--default {
+    border: 1px solid var(--border);
+  }
+  .alert,
+  .toast {
+    --nasim-tone-ground: var(--surface);
+  }
+  .toast {
+    --nasim-tone-ground: var(--overlay);
+  }
+  .alert--accent,
+  .toast--accent {
+    --nasim-tone: var(--accent);
+    --nasim-tone-soft: var(--accent-soft);
+  }
+  .alert--success,
+  .toast--success {
+    --nasim-tone: var(--success);
+    --nasim-tone-soft: var(--success-soft);
+  }
+  .alert--warning,
+  .toast--warning {
+    --nasim-tone: var(--warning);
+    --nasim-tone-soft: var(--warning-soft);
+  }
+  .alert--danger,
+  .toast--danger {
+    --nasim-tone: var(--danger);
+    --nasim-tone-soft: var(--danger-soft);
+  }
+  :is(.alert, .toast):is(
+    .alert--accent,
+    .alert--success,
+    .alert--warning,
+    .alert--danger,
+    .toast--accent,
+    .toast--success,
+    .toast--warning,
+    .toast--danger
+  ) {
+    background:
+      linear-gradient(var(--nasim-tone-soft), var(--nasim-tone-soft)),
+      var(--nasim-tone-ground);
+    border: 1px solid color-mix(in oklab, var(--nasim-tone) 32%, transparent);
+  }
+  /* The muted grey loses contrast on a tint: the words lean on the text colour instead. */
+  :is(.alert--accent, .alert--success, .alert--warning, .alert--danger)
+    .alert__description,
+  :is(.toast--accent, .toast--success, .toast--warning, .toast--danger)
+    .toast__description {
+    color: color-mix(in oklab, var(--foreground) 78%, var(--muted));
+  }
+  .alert__title,
+  .toast__title {
+    font-weight: 600;
+  }
+
+  /* A pending button keeps its full colour and shows a spinner (primitives/Button.tsx): React Aria
+     marks it aria-disabled, which HeroUI faded like a dead button (audit O4). */
+  .button[data-pending='true'] {
+    opacity: 1;
+    cursor: progress;
+  }
+
+  /* The sheet's handle says «drag me»: HeroUI's separator grey was nearly the sheet's own white. */
+  .drawer__handle > [data-slot='drawer-handle-bar'] {
+    background: var(--field-border);
+  }
+
+  /* From sm up a BottomSheet is a centred dialog, as Modal is (audit O13). */
+  @media (width >= 40rem) {
+    .drawer__content--bottom:has(.nasim-sheet) {
+      align-items: center;
+      padding: max(2.5rem, var(--nasim-safe-top)) 1rem
+        max(2.5rem, var(--nasim-safe-bottom));
+    }
+  }
+
+  /* A tooltip names a control: a small dark label, not a white card like a popover (audit O14). */
+  .tooltip {
+    background-color: var(--foreground);
+    color: var(--background);
+    box-shadow: none;
+  }
+  .tooltip [data-slot='overlay-arrow'] {
+    fill: var(--foreground);
+    stroke: none;
+  }
+
+  /* A menu's separator holds on the dark overlay, where --separator is a step from it (audit O14). */
+  .popover :is(.menu, .list-box) > [data-slot='separator'],
+  .dropdown__popover [data-slot='separator'] {
+    background-color: color-mix(in oklab, var(--foreground) 12%, transparent);
+  }
+
+  /* Touch has no hover: every toast of an open stack offers its close button, not only the front one. */
+  @media (hover: none) {
+    .toast[data-expanded='true']:not(
+        [data-exiting='true'],
+        [data-hidden='true']
+      )
+      .toast__close-button {
+      pointer-events: auto;
+      opacity: 1;
+      width: 1.5rem;
+      height: 1.5rem;
+    }
+  }
+}
+
+/* Group «forms»: every field one shape, whatever its kind (round four, audit F9 to F24). */
+@layer components {
+  /* One height for every field box (F17): text, select and combo boxes measured 42.5px with the
+     Persian line height, HeroUI's number, search, date and colour groups 36px, side by side in one form.
+     A coarse pointer keeps its 44px (the rules above). */
+  @media not (pointer: coarse) {
+    :is(
+      .input,
+      .input-group,
+      .select__trigger,
+      .number-field__group,
+      .search-field__group,
+      .date-input-group,
+      .color-input-group
+    ) {
+      height: 2.5rem;
+      min-height: 0;
+      padding-block: 0;
+    }
+    :is(
+      .input-group__input,
+      .number-field__input,
+      .search-field__input,
+      .date-input-group__input,
+      .color-input-group__input
+    ) {
+      padding-block: 0;
+      align-self: stretch;
+    }
+  }
+  /* A text area grows with what is written, up to twelve lines, then scrolls; TextAreaField sets its
+     least height from `rows`. Safari and Firefox lack field-sizing and keep the fixed `rows` box. */
+  .textarea {
+    field-sizing: content;
+    max-height: calc(12lh + 1rem);
+  }
+
+  /* HeroUI's trigger is a flex row that stretches: with a fixed height the value sat at its top. */
+  .select__trigger {
+    align-items: center;
+  }
+
+  /* A Latin value in a field (dir="ltr": an email, an id, a key, a phone) keeps its digits as typed, as
+     LtrText does (F12). It sits at the page's start: the fields' `text-end` says so in a right-to-left
+     page; in a left-to-right one that was the far right (a utility, in a later layer: hence !important). */
+  :is(input, textarea)[dir='ltr'] {
+    font-feature-settings: normal;
+  }
+  :dir(ltr) > :is(input, textarea)[dir='ltr'] {
+    text-align: start !important;
+  }
+
+  /* The help and the error read at one size, flush with the box's edge (F19: the error was 11px and
+     indented by HeroUI's px-1). */
+  :is(.description, .field-error) {
+    font-size: 0.8125rem;
+    line-height: 1.5;
+  }
+  .field-error {
+    padding-inline: 0;
+  }
+
+  /* Read-only reads as a value, not a box to type in (F9): no fill, no shadow, a dashed edge. */
+  :is(.input, .textarea)[readonly],
+  :is(
+    .input-group,
+    .number-field__group,
+    .date-input-group,
+    .color-input-group
+  ):has(input[readonly], [aria-readonly='true']),
+  :is(
+      .select[data-readonly='true'],
+      .date-picker[data-readonly='true'],
+      .date-range-picker[data-readonly='true']
+    )
+    :is(.select__trigger, .date-input-group) {
+    background-color: transparent;
+    box-shadow: none;
+    border-style: dashed;
+    /* The field border is drawn for a filled box; dashed on the page it all but vanished. */
+    border-color: color-mix(in oklab, var(--muted) 55%, transparent);
+  }
+
+  /* A disabled option's line: HeroUI dims it on top of the option's own dimming (0.5 × 0.5), so it all
+     but vanished, worst in dark (F14). The option's opacity is enough. */
+  :is(.radio, .checkbox)[data-disabled='true'] > [data-slot='description'] {
+    opacity: 1;
+  }
+
+  /* While a select's or a combo box's list is open it covers the help line: only the first letter peeked
+     past its rounded corner (F24), and a refused field's message under it (F5). */
+  :is(.select, .combo-box, .date-picker, .date-range-picker)[data-open='true']
+    > :is(.description, .field-error) {
+    visibility: hidden;
+  }
+
+  /* Days outside a field's range are dimmed; HeroUI also struck them through, dozens per month (F18). */
+  /* HeroUI's rule is (0,3,0) with :not(outside-month); doubling the class outweighs it. */
+  :is(
+    .calendar__cell.calendar__cell,
+    .range-calendar__cell.range-calendar__cell
+  ):is(:disabled, [data-disabled='true']) {
+    text-decoration: none;
+  }
+
+  /*
+   * CodeField (F11): one input, so the SMS offer, a paste and a screen reader get one field (Google's
+   * forms guide), drawn as one cell per digit. The cells are aria-hidden copies of the value; the input
+   * lies over them with its text and caret transparent, and the next cell shows where typing lands.
+   */
+  .nasim-code {
+    position: relative;
+    display: flex;
+    gap: 0.5rem;
+    direction: ltr;
+    /* As wide as its cells, at the page's start edge (a block takes its parent's side, not its own
+       direction): a wide screen had the cells at the left of a right-to-left form. */
+    width: fit-content;
+    max-width: 100%;
+  }
+  .nasim-code__cell {
+    display: grid;
+    /* The width, not the basis: fit-content measures the cells by their width. */
+    flex: 0 1 auto;
+    width: 3rem;
+    min-width: 0;
+    height: 3rem;
+    place-items: center;
+    border: var(--border-width-field, 1px) solid var(--field-border);
+    border-radius: var(--field-radius);
+    background-color: var(--field-background);
+    box-shadow: var(--field-shadow);
+    color: var(--field-foreground);
+    font-size: 1.25rem;
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+  }
+  .nasim-code:focus-within .nasim-code__cell[data-active] {
+    border-color: var(--field-border-focus);
+    outline: 2px solid var(--focus);
+    outline-offset: 1px;
+  }
+  .nasim-code:focus-within .nasim-code__cell[data-active]:empty::after {
+    content: '';
+    width: 2px;
+    height: 1.25rem;
+    border-radius: 1px;
+    background-color: currentColor;
+  }
+  [data-invalid='true'] .nasim-code__cell {
+    border-color: var(--danger);
+  }
+  [data-disabled='true'] .nasim-code {
+    opacity: var(--disabled-opacity, 0.5);
+  }
+  .nasim-code__input {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    border: 0;
+    background: transparent;
+    color: transparent;
+    caret-color: transparent;
+    outline: none;
+  }
+  .nasim-code__input::selection {
+    background: transparent;
+  }
+}
+
+/* Group «shell»: the frame, the rows of tabs, the trail (round four: S3, S17, S18, O16). */
+@layer components {
+  /* One look for Tabs and NavTabs (O16): HeroUI's grey track with the raised pill on the current tab,
+     as wide as its tabs, framed by the field edge (3:1 under more contrast), 36px tabs. */
+  .tabs:not(.tabs--secondary) > .tabs__list-container {
+    inline-size: fit-content;
+    max-inline-size: 100%;
+    border: 1px solid var(--field-border-rest);
+  }
+
+  /* A tab never breaks its label onto a second line: a row too long for its place scrolls instead. */
+  .tabs__tab {
+    height: 2.25rem;
+    min-inline-size: max-content;
+  }
+
+  @media (pointer: coarse) {
+    .tabs__tab {
+      height: var(--nasim-tap-target);
+    }
+  }
+
+  /* The pill keeps an edge of its own: its lift is a shadow, which a dark track swallowed (O16), and
+     forced colours drop its fill, but draw the outline. */
+  .tabs__indicator {
+    outline: 1px solid var(--border);
+    outline-offset: -1px;
+  }
+
+  /* A row of tabs wider than its place (S18): the side that hides more fades (Tabs: HeroUI's scroll
+     shadow; NavTabs: scrollEdges), and a round button there scrolls it for a mouse. A finger swipes. */
+  .tabs__list-container
+    > :is(
+      .tabs__list-container__scroll-prev,
+      .tabs__list-container__scroll-next
+    ) {
+    width: 1.75rem;
+    height: 1.75rem;
+    background-color: var(--segment);
+    box-shadow: 0 0 0 1px var(--border);
+  }
+
+  .tabs__list-container
+    > :is(
+      .tabs__list-container__scroll-prev,
+      .tabs__list-container__scroll-next
+    )
+    > svg {
+    width: 1rem;
+    height: 1rem;
+  }
+
+  [data-slot='scroll-edges'][data-more-start] > [data-slot='strip-prev'],
+  [data-slot='scroll-edges'][data-more-end] > [data-slot='strip-next'] {
+    display: inline-flex;
+  }
+
+  @media (pointer: coarse) {
+    .tabs__list-container
+      > :is(
+        .tabs__list-container__scroll-prev,
+        .tabs__list-container__scroll-next
+      ) {
+      visibility: hidden;
+    }
+  }
+
+  /* The drawer's list (S3): a shade on the edge that hides more entries, so the last group is never a
+     secret under the account's footer. A scroll-driven animation: no listener, nothing where the list
+     fits. */
+  .nasim-nav-scroll {
+    scroll-padding-block: 0.75rem;
+  }
+
+  @supports (animation-timeline: scroll()) {
+    .nasim-nav-scroll::before,
+    .nasim-nav-scroll::after {
+      content: '';
+      display: block;
+      position: sticky;
+      z-index: 1;
+      block-size: 0.75rem;
+      pointer-events: none;
+      opacity: 0;
+      animation: nasim-nav-shade linear both;
+      animation-timeline: scroll();
+    }
+
+    .nasim-nav-scroll::before {
+      inset-block-start: 0;
+      margin-block-end: -0.75rem;
+      background: radial-gradient(
+        farthest-side at 50% 0,
+        var(--nasim-scroll-shade),
+        transparent
+      );
+      animation-range: 0 2rem;
+    }
+
+    .nasim-nav-scroll::after {
+      inset-block-end: 0;
+      margin-block-start: -0.75rem;
+      background: radial-gradient(
+        farthest-side at 50% 100%,
+        var(--nasim-scroll-shade),
+        transparent
+      );
+      animation-direction: reverse;
+      animation-range: calc(100% - 2rem) 100%;
+    }
+  }
+
+  @keyframes nasim-nav-shade {
+    to {
+      opacity: 1;
+    }
+  }
+
+  /* The filter box stays at the top of the list it filters, on the list's own background; the list's
+     top shade is under it, so the box casts its own once entries pass beneath. At any height only the
+     entries scroll: brand, close button, box and footer stay put. */
+  .nasim-nav-filter {
+    position: sticky;
+    inset-block-start: 0;
+    z-index: 2;
+    padding-block: 0.5rem 0.75rem;
+    background: var(--nasim-nav-bg, var(--surface));
+  }
+
+  .nasim-nav-drawer {
+    --nasim-nav-bg: var(--overlay);
+  }
+
+  /* A focused entry never hides under the box (WCAG 2.4.11): its scroller keeps the box's height clear. */
+  nav:has(> .nasim-nav-filter),
+  .nasim-nav-scroll:has(.nasim-nav-filter) {
+    scroll-padding-block-start: 4.25rem;
+  }
+
+  @supports (animation-timeline: scroll()) {
+    .nasim-nav-filter {
+      animation: nasim-nav-filter-shade linear both;
+      animation-timeline: scroll();
+      animation-range: 0 2rem;
+    }
+  }
+
+  @keyframes nasim-nav-filter-shade {
+    to {
+      box-shadow: 0 0.75rem 0.75rem -0.75rem var(--nasim-scroll-shade);
+    }
+  }
+
+  /* A folded trail (S17) stays on one row; the page's own name is cut with an ellipsis. */
+  nav[data-folded] > .nasim-trail {
+    flex-wrap: nowrap;
+  }
+
+  .breadcrumbs.nasim-trail > li:last-child {
+    flex-shrink: 1;
+    min-width: 0;
+  }
+
+  .breadcrumbs.nasim-trail > li:last-child > * {
+    display: block;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  /* The other-site arrow points to the line's end. :dir() and not Tailwind's rtl:, which also matches
+     anything under a right-to-left page: a Latin sentence (dir="ltr") turned its arrow backwards. */
+  .nasim-away-mark:dir(rtl) {
+    scale: -1 1;
+  }
+}
+
+/* Group «table»: the list's header, its columns, its menus (round four: S15, S23, S30, #24). */
+@layer components {
+  /* The header moved down with the page (stickyHeader.ts) paints over the rows it passes, pinned cells
+     included, and a row the keyboard reaches is never left under it (WCAG 2.4.11). */
+  [data-slot='scroll-edges'] thead {
+    position: relative;
+    z-index: 2;
+  }
+
+  [data-slot='data-list'] .table__row {
+    scroll-margin-block-start: 3rem;
+  }
+
+  /* Stuck, it wears an edge so the rows read as going under it: a shadow, dark in both themes. */
+  [data-slot='scroll-edges'][data-stuck] thead .table__column {
+    box-shadow: 0 6px 8px -6px var(--nasim-scroll-shade);
+  }
+
+  /* A group's heading row is a band of the frame's own grey: bold words alone read as one more row. */
+  .nasim-group-row > td {
+    background-color: color-mix(
+      in oklab,
+      var(--surface-secondary) 75%,
+      var(--surface)
+    );
+  }
+}
+
+@layer components {
+  /* flows (round four): ResultState's mark arrives (a small rise and settle), a success draws its tick,
+     a pending outcome breathes its rings. Nothing moves for a person who asked for less motion. */
+  @media (prefers-reduced-motion: no-preference) {
+    .nasim-result-mark {
+      animation: nasim-result-arrive 420ms cubic-bezier(0.34, 1.56, 0.64, 1)
+        both;
+    }
+    .nasim-result-mark[data-status='success'] path {
+      stroke-dasharray: 10;
+      stroke-dashoffset: 10;
+      animation: nasim-result-tick 360ms 220ms ease-out forwards;
+    }
+    .nasim-result-mark[data-status='pending'] {
+      animation:
+        nasim-result-arrive 420ms cubic-bezier(0.34, 1.56, 0.64, 1) both,
+        nasim-result-breathe 2.4s 420ms ease-in-out infinite;
+    }
+  }
+  @keyframes nasim-result-arrive {
+    from {
+      opacity: 0;
+      transform: scale(0.6);
+    }
+  }
+  @keyframes nasim-result-tick {
+    to {
+      stroke-dashoffset: 0;
+    }
+  }
+  @keyframes nasim-result-breathe {
+    50% {
+      box-shadow:
+        0 0 0 14px color-mix(in oklab, var(--warning) 7%, transparent),
+        0 0 0 28px color-mix(in oklab, var(--warning) 2%, transparent);
+    }
+  }
+}
+
+@layer components {
+  /* settings group: DecisionBar, FormPage's and the settings' save bar, the settings rows. */
+
+  /* The bar sticks clear of the home indicator and a host's tab bar on the page; in a box that
+     scrolls (a SidePanel's body) it sits on the box's edge. */
+  .nasim-decision-bar {
+    bottom: calc(
+      0.75rem + max(var(--nasim-safe-bottom), var(--nasim-bottom-bar, 0px))
+    );
+    transition:
+      opacity 200ms ease-out,
+      translate 200ms ease-out;
+  }
+  .nasim-decision-bar[data-in-box] {
+    bottom: 0.5rem;
+  }
+  @starting-style {
+    .nasim-decision-bar {
+      opacity: 0;
+      translate: 0 0.75rem;
+    }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .nasim-decision-bar {
+      transition: none;
+    }
+  }
+
+  /* A toast stands above an open bar instead of covering its buttons. */
+  :root:has(.nasim-decision-bar:not([data-in-box]))
+    :is(
+      .toast-region--bottom,
+      .toast-region--bottom-start,
+      .toast-region--bottom-end
+    ) {
+    bottom: calc(
+      1rem + max(var(--nasim-safe-bottom), var(--nasim-bottom-bar, 0px)) +
+        var(--nasim-action-bar-room)
+    );
+  }
+
+  /* Rows split by hairlines; a field's hidden input (React Aria puts it beside the field) is no row. */
+  .nasim-setting-rows
+    > :not(input[type='hidden'])
+    ~ :not(input[type='hidden']) {
+    border-top: 1px solid var(--separator);
+  }
+
+  /* A field's name and help are set like the rows around it (a form's label and help are a size
+     smaller), at every width. */
+  .nasim-setting-rows > :is(.textfield, .number-field, .select) > .label {
+    font-size: inherit;
+    line-height: inherit;
+  }
+  .nasim-setting-rows
+    > :is(.textfield, .number-field, .select)
+    > :is(.description, .field-error) {
+    font-size: var(--text-sm);
+    line-height: var(--text-sm--line-height);
+  }
+
+  /* A field put straight into a settings section is a row: its name and help at the start, its box
+     at the end; under 640px it keeps the field's own stack. A text area always stacks. */
+  @media (width >= 40rem) {
+    .nasim-setting-rows
+      > :is(.textfield, .number-field, .select):not(:has(textarea)) {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) minmax(12rem, 16rem);
+      column-gap: 1rem;
+      row-gap: 0.25rem;
+      align-items: center;
+    }
+    .nasim-setting-rows
+      > :is(.textfield, .number-field, .select):not(:has(textarea))
+      > * {
+      grid-column: 2;
+      grid-row: 1 / span 2;
+    }
+    .nasim-setting-rows
+      > :is(.textfield, .number-field, .select):not(:has(textarea))
+      > .label {
+      grid-column: 1;
+      grid-row: 1;
+      font-weight: 500;
+    }
+    .nasim-setting-rows
+      > :is(.textfield, .number-field, .select):not(:has(textarea))
+      > .description {
+      grid-column: 1;
+      grid-row: 2;
+      align-self: start;
+    }
+    .nasim-setting-rows
+      > :is(.textfield, .number-field, .select):not(:has(textarea))
+      > .field-error {
+      grid-column: 2;
+      grid-row: 3;
     }
   }
 }

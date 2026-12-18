@@ -144,6 +144,7 @@ export function HealthTab({
 									<EmptyState title={H.noMatchTitle} description={H.noMatch} />
 								) : (
 									<DataTable<ServerHealth>
+										cards="md"
 										ariaLabel={H.tableLabel}
 										getRowId={(row) => String(row.server_id)}
 										rows={rows}

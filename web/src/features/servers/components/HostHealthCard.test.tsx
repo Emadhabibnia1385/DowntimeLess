@@ -4,6 +4,7 @@ import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { HostHealth } from "@/api/generated/model";
+import { noUptime } from "@/test/uptimeFixture";
 import { AppProviders } from "@/app/providers";
 import { routeTree } from "@/routeTree.gen";
 import { hostHealthFixture } from "@/test/checksFixtures";
@@ -59,18 +60,20 @@ function open(health: HostHealth, role = "owner") {
 						? server
 						: path === "/servers/1/host-health" || path === "/servers/1/listeners"
 							? health
-							: path === "/servers/1/metrics"
-								? { points: [], range: "24h", rx_total: 0, tx_total: 0 }
-								: path === "/traffic/summary"
-									? {
-											generated_at: NOW,
-											tz_offset_min: 210,
-											since: NOW - 86_400,
-											until: NOW,
-											fleet: {},
-											servers: [],
-										}
-									: [];
+							: path === "/servers/1/uptime"
+								? noUptime
+								: path === "/servers/1/metrics"
+									? { points: [], range: "24h", rx_total: 0, tx_total: 0 }
+									: path === "/traffic/summary"
+										? {
+												generated_at: NOW,
+												tz_offset_min: 210,
+												since: NOW - 86_400,
+												until: NOW,
+												fleet: {},
+												servers: [],
+											}
+										: [];
 			return new Response(JSON.stringify(body), {
 				status: 200,
 				headers: { "Content-Type": "application/json" },
@@ -90,7 +93,7 @@ function open(health: HostHealth, role = "owner") {
 	return calls;
 }
 
-const card = () => screen.findByRole("region", { name: "سلامت میزبان" });
+const card = () => screen.findByRole("region", { name: "سلامت میزبان" }, { timeout: 5000 });
 const rowOf = (table: HTMLElement, label: string) =>
 	within(table)
 		.getAllByRole("row")

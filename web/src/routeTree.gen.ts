@@ -14,6 +14,8 @@ import { Route as LoginRouteImport } from './routes/login'
 import { Route as AppIndexRouteImport } from './routes/_app/index'
 import { Route as AppAccountRouteImport } from './routes/_app/account'
 import { Route as AppApiKeysRouteImport } from './routes/_app/api-keys'
+import { Route as AppAssistantRouteImport } from './routes/_app/assistant'
+import { Route as AppAutomationRouteImport } from './routes/_app/automation'
 import { Route as AppIssuesRouteImport } from './routes/_app/issues'
 import { Route as AppMembersRouteImport } from './routes/_app/members'
 import { Route as AppPanelRouteImport } from './routes/_app/panel'
@@ -47,6 +49,16 @@ const AppAccountRoute = AppAccountRouteImport.update({
 const AppApiKeysRoute = AppApiKeysRouteImport.update({
   id: '/api-keys',
   path: '/api-keys',
+  getParentRoute: () => AppRoute,
+} as any)
+const AppAssistantRoute = AppAssistantRouteImport.update({
+  id: '/assistant',
+  path: '/assistant',
+  getParentRoute: () => AppRoute,
+} as any)
+const AppAutomationRoute = AppAutomationRouteImport.update({
+  id: '/automation',
+  path: '/automation',
   getParentRoute: () => AppRoute,
 } as any)
 const AppIssuesRoute = AppIssuesRouteImport.update({
@@ -105,6 +117,8 @@ export interface FileRoutesByFullPath {
   '/login': typeof LoginRoute
   '/account': typeof AppAccountRoute
   '/api-keys': typeof AppApiKeysRoute
+  '/assistant': typeof AppAssistantRoute
+  '/automation': typeof AppAutomationRoute
   '/issues': typeof AppIssuesRoute
   '/members': typeof AppMembersRoute
   '/panel': typeof AppPanelRoute
@@ -120,6 +134,8 @@ export interface FileRoutesByTo {
   '/login': typeof LoginRoute
   '/account': typeof AppAccountRoute
   '/api-keys': typeof AppApiKeysRoute
+  '/assistant': typeof AppAssistantRoute
+  '/automation': typeof AppAutomationRoute
   '/issues': typeof AppIssuesRoute
   '/members': typeof AppMembersRoute
   '/panel': typeof AppPanelRoute
@@ -138,6 +154,8 @@ export interface FileRoutesById {
   '/login': typeof LoginRoute
   '/_app/account': typeof AppAccountRoute
   '/_app/api-keys': typeof AppApiKeysRoute
+  '/_app/assistant': typeof AppAssistantRoute
+  '/_app/automation': typeof AppAutomationRoute
   '/_app/issues': typeof AppIssuesRoute
   '/_app/members': typeof AppMembersRoute
   '/_app/panel': typeof AppPanelRoute
@@ -157,6 +175,8 @@ export interface FileRouteTypes {
     | '/login'
     | '/account'
     | '/api-keys'
+    | '/assistant'
+    | '/automation'
     | '/issues'
     | '/members'
     | '/panel'
@@ -172,6 +192,8 @@ export interface FileRouteTypes {
     | '/login'
     | '/account'
     | '/api-keys'
+    | '/assistant'
+    | '/automation'
     | '/issues'
     | '/members'
     | '/panel'
@@ -189,6 +211,8 @@ export interface FileRouteTypes {
     | '/login'
     | '/_app/account'
     | '/_app/api-keys'
+    | '/_app/assistant'
+    | '/_app/automation'
     | '/_app/issues'
     | '/_app/members'
     | '/_app/panel'
@@ -242,6 +266,20 @@ declare module '@tanstack/react-router' {
       path: '/api-keys'
       fullPath: '/api-keys'
       preLoaderRoute: typeof AppApiKeysRouteImport
+      parentRoute: typeof AppRoute
+    }
+    '/_app/assistant': {
+      id: '/_app/assistant'
+      path: '/assistant'
+      fullPath: '/assistant'
+      preLoaderRoute: typeof AppAssistantRouteImport
+      parentRoute: typeof AppRoute
+    }
+    '/_app/automation': {
+      id: '/_app/automation'
+      path: '/automation'
+      fullPath: '/automation'
+      preLoaderRoute: typeof AppAutomationRouteImport
       parentRoute: typeof AppRoute
     }
     '/_app/issues': {
@@ -320,6 +358,8 @@ declare module '@tanstack/react-router' {
 interface AppRouteChildren {
   AppAccountRoute: typeof AppAccountRoute
   AppApiKeysRoute: typeof AppApiKeysRoute
+  AppAssistantRoute: typeof AppAssistantRoute
+  AppAutomationRoute: typeof AppAutomationRoute
   AppIssuesRoute: typeof AppIssuesRoute
   AppMembersRoute: typeof AppMembersRoute
   AppPanelRoute: typeof AppPanelRoute
@@ -336,6 +376,8 @@ interface AppRouteChildren {
 const AppRouteChildren: AppRouteChildren = {
   AppAccountRoute: AppAccountRoute,
   AppApiKeysRoute: AppApiKeysRoute,
+  AppAssistantRoute: AppAssistantRoute,
+  AppAutomationRoute: AppAutomationRoute,
   AppIssuesRoute: AppIssuesRoute,
   AppMembersRoute: AppMembersRoute,
   AppPanelRoute: AppPanelRoute,

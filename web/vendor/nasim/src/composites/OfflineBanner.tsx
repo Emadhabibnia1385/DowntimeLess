@@ -1,8 +1,9 @@
 'use client';
 
 import { useSyncExternalStore } from 'react';
-import { OfflineIcon } from '../icons';
-import { t } from '../strings';
+import { OfflineIcon } from '../chromeIcons';
+import * as t from '../strings/base';
+import { useLateText } from './useLateText';
 
 function subscribe(onChange: () => void) {
   window.addEventListener('online', onChange);
@@ -27,21 +28,28 @@ type OfflineBannerProps = {
   children?: string;
 };
 
-// A polite strip above the page while the connection is down; nothing at all while it is up.
+// A polite strip above the page while the connection is down. Its live region is in the page all the
+// time, empty while online: a region inserted with its message already in it is often not read.
 export function OfflineBanner({
   children = t.state.offline,
 }: OfflineBannerProps) {
   const online = useOnline();
-  if (online) return null;
+  const message = useLateText(online ? '' : children);
   return (
-    <div
-      role="status"
-      className="flex items-center gap-2 border-b border-warning bg-warning-soft px-4 py-2 text-sm text-foreground"
-    >
-      <span aria-hidden className="text-warning-soft-foreground">
-        <OfflineIcon />
-      </span>
-      {children}
+    // aria-live holds the region from the start; the status role names it once it says something
+    <div aria-live="polite" role={message ? 'status' : undefined}>
+      {message ? (
+        // A soft card inset from the page's edges, not a square strip with a hard rule (audit O15).
+        <div className="mx-auto my-2 flex w-fit max-w-[calc(100%-2rem)] items-start gap-2 rounded-2xl border border-[color-mix(in_oklab,var(--warning)_40%,transparent)] bg-warning-soft px-4 py-2.5 text-sm text-foreground text-pretty">
+          <span
+            aria-hidden
+            className="mt-0.5 shrink-0 text-warning-soft-foreground"
+          >
+            <OfflineIcon />
+          </span>
+          {message}
+        </div>
+      ) : null}
     </div>
   );
 }

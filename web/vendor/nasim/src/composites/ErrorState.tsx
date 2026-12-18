@@ -8,14 +8,17 @@ import { Button, LinkButton } from '../primitives';
 
 const errorState = tv({
   slots: {
-    root: 'mx-auto flex max-w-sm flex-col items-center gap-3 px-4 py-10 text-center',
+    root: 'mx-auto flex max-w-sm flex-col items-center gap-2 px-4 py-12 text-center',
     // Only what happened is announced; the buttons below are not part of the alert.
-    alert: 'flex flex-col items-center gap-3',
-    icon: 'grid size-14 place-items-center rounded-full bg-danger-soft text-danger-soft-foreground [&>svg]:size-7',
-    title: 'text-lg font-semibold text-foreground',
-    message: 'text-sm text-muted text-pretty',
-    actions: 'mt-2 flex w-full flex-col gap-2',
-    code: 'text-xs text-muted',
+    alert: 'flex flex-col items-center gap-2',
+    // EmptyState's drawn mark in the danger tone (audit O12).
+    icon: 'mb-4 grid size-16 place-items-center rounded-full bg-danger-soft text-danger-soft-foreground shadow-[0_0_0_10px_color-mix(in_oklab,var(--danger)_7%,transparent),0_0_0_20px_color-mix(in_oklab,var(--danger)_3%,transparent)] [&>svg]:size-8',
+    title: 'text-lg font-semibold text-foreground text-balance',
+    message: 'max-w-xs text-sm text-muted text-pretty',
+    // Across a phone, one under the other; from sm up side by side at their own width, retry first.
+    actions:
+      'mt-4 flex w-full flex-col gap-2 sm:w-auto sm:flex-row sm:justify-center [&>*]:w-full sm:[&>*]:w-auto sm:[&>*]:min-w-40',
+    code: 'mt-2 text-xs text-muted',
   },
 });
 
@@ -69,14 +72,11 @@ export function ErrorState({
       </div>
       {onRetry || supportHref ? (
         <div className={slots.actions()}>
-          {onRetry ? <RetryButton onRetry={onRetry} wait={retryIn} /> : null}
+          {onRetry ? ( // a new Retry-After starts a new countdown
+            <RetryButton key={retryIn} onRetry={onRetry} wait={retryIn} />
+          ) : null}
           {supportHref ? (
-            <LinkButton
-              href={supportHref}
-              variant="outline"
-              size="lg"
-              fullWidth
-            >
+            <LinkButton href={supportHref} variant="outline" size="lg">
               {t.state.contactSupport}
             </LinkButton>
           ) : null}
@@ -84,7 +84,11 @@ export function ErrorState({
       ) : null}
       {requestId ? (
         <p className={slots.code()}>
-          {t.state.trackingCode}: <bdi className="font-mono">{requestId}</bdi>
+          {t.state.trackingCode}:{' '}
+          {/* bdi, not LtrText's span: a screen reader and a copy keep the code as one isolated run. */}
+          <bdi dir="ltr" className="nasim-ltr font-mono">
+            {requestId}
+          </bdi>
         </p>
       ) : null}
     </div>
@@ -109,7 +113,7 @@ function RetryButton({
     return () => clearInterval(timer);
   }, [counting]);
   return (
-    <Button size="lg" fullWidth isDisabled={counting} onPress={onRetry}>
+    <Button size="lg" isDisabled={counting} onPress={onRetry}>
       {counting ? t.state.retryIn(formatNumber(left)) : t.common.retry}
     </Button>
   );

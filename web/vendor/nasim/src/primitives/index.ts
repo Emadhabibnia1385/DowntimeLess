@@ -6,7 +6,6 @@ export {
   Alert,
   Avatar,
   Badge,
-  Button,
   ButtonGroup,
   Card,
   Checkbox,
@@ -18,14 +17,11 @@ export {
   Description,
   Disclosure,
   DisclosureGroup,
-  Dropdown,
   FieldError,
   Input,
   Label,
-  Link,
   ListBox,
   Meter,
-  Popover,
   ProgressBar,
   Separator,
   Skeleton,
@@ -37,8 +33,34 @@ export {
   useMediaQuery,
   useOverlayState,
 } from '@heroui/react';
-export type { ButtonProps, Color, Key } from '@heroui/react';
+export type {
+  AlertProps,
+  AvatarProps,
+  BadgeProps,
+  ButtonGroupProps,
+  ButtonProps,
+  CardProps,
+  ChipProps,
+  Color,
+  DisclosureGroupProps,
+  DisclosureProps,
+  Key,
+  LinkProps,
+  PopoverContentProps,
+  SeparatorProps,
+  SurfaceProps,
+  TooltipContentProps,
+  TooltipProps,
+} from '@heroui/react';
+export { Button } from './Button';
 export { CloseButton } from './CloseButton';
+export {
+  Dropdown,
+  type DropdownProps,
+  Popover,
+  type PopoverProps,
+} from './layered';
+export { Link } from './Link';
 export { LinkButton } from './LinkButton';
 export { Select } from './Select';
 export { Spinner } from './Spinner';

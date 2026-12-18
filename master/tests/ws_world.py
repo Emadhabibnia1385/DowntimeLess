@@ -19,7 +19,7 @@ B_IPS = {"bee-relay": "203.0.113.1", "bee-exit": "203.0.113.2", "bee-twin": "198
 A_MARKS = ("alfa-relay", "alfa-exit", "A-cat", "a-domain.example.com", "A-key", "-1001111111111", "A-incident", "A-chan",
            "alfa-node", "alfa-reseller", "alfa-inbound")
 B_MARKS = ("bee-relay", "bee-exit", "bee-twin", "203.0.113.", "B-cat", "b-domain.example.com", "B-key", "-1002222222222",
-           "B-incident", "B-chan", "bee-node", "bee-reseller", "bee-inbound", "bee-box", "bee_invitee")
+           "B-incident", "B-chan", "bee-node", "bee-reseller", "bee-inbound", "bee-box", "bee_invitee", "B-cf", "bee-secret")
 # tables of the host checks and panel truth: every row carries workspace_id
 CHECK_TABLES = ("listener_baseline", "check_state", "check_ignores", "node_usage")
 
@@ -102,7 +102,15 @@ def _fill(client, ws, prefix, ips, chat):
         report(client, keys[relay], hostname=relay, public_ip=ips[relay], agent_version="0.3.1", uptime_s=1000,
                checks=checks_data(containers=[dict(checks_data()["containers"][0], name=tag + "-box")]), panel=pan)
     assert client.patch("/api/v1/servers/%d/ignores" % ids[relay], json={"kind": "container", "name": tag + "-box"}).status_code == 200
+    tag_secret = "%s-secret-token-zzzz" % tag
+    cred = client.post("/api/v1/credentials", json={"kind": "cloudflare", "label": prefix + "-cf", "secret": tag_secret})
+    assert cred.status_code == 201, cred.text
+    rule = client.put("/api/v1/automation/servers/%d/recovery" % ids[exit_], json={"unit": "", "approval": "ask"})
+    assert rule.status_code == 200, rule.text
     db = connect()
+    approval = db.execute(
+        "INSERT INTO approvals (workspace_id, server_id, rule_id, action, args, reason, created, expires) VALUES (?,?,?,?,?,?,?,?)",
+        (ws, ids[exit_], rule.json()["id"], "service_restart", '{"unit": "%s-unit.service"}' % tag, "failed_units", now, now + 1800)).lastrowid
     dom = db.execute(
         "INSERT INTO domains (workspace_id, host, port, note, created_at, last_checked, not_after) VALUES (?,?,443,'',?,?,?)",
         (ws, prefix.lower() + "-domain.example.com", now, now, now + 30 * 86400),
@@ -130,7 +138,8 @@ def _fill(client, ws, prefix, ips, chat):
                (ws, "server:%d:disk" % ids[exit_], prefix + "-incident", now))
     db.close()
     return {"servers": ids, "agent_keys": keys, "category": cat, "key": key["id"], "key_token": key["token"], "channel": chan,
-            "job": job, "domain": dom, "invite": inv}
+            "job": job, "domain": dom, "invite": inv, "credential": cred.json()["id"],
+            "rule": rule.json()["id"], "approval": approval}
 
 
 def build(owner, tg):
@@ -161,7 +170,8 @@ def dump(ws):
     try:
         out = {}
         for table in ("servers", "categories", "domains", "settings", "api_keys", "telegram_channels", "rule_routes",
-                      "incidents", "events", "alert_state", "flapping", "issue_acks", "workspace_invites", "probe_ports"):
+                      "incidents", "events", "alert_state", "flapping", "issue_acks", "workspace_invites", "probe_ports",
+                      "credentials", "automation_rules", "approvals", "automation_log"):
             out[table] = sorted(tuple(r) for r in db.execute("SELECT * FROM %s WHERE workspace_id=?" % table, (ws,)))
         for table in CHECK_TABLES:
             out[table] = sorted(tuple(r) for r in db.execute("SELECT * FROM %s WHERE workspace_id=?" % table, (ws,)))

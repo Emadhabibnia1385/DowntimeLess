@@ -33,13 +33,19 @@ const ICONS = {
   neutral: NeutralIcon,
 } as const;
 
-type StatusChipProps = {
+export type StatusChipProps = {
+  /** The tint and the icon. It repeats what `label` says; it never says it alone. */
   tone: StatusTone;
-  /** The status in words: the chip is never colour alone. */
+  /** The status in words, from the screen's strings module: the chip is never colour alone. */
   label: string;
+  /**
+   * The chip's height and text size, HeroUI's chip sizes.
+   * @default 'md'
+   */
   size?: 'sm' | 'md' | 'lg';
-  /** Replaces the tone's icon (a clock for «waiting», an hourglass for «expired»). */
+  /** Replaces the tone's icon (a clock for «waiting», an hourglass for «expired»). It is hidden from screen readers. */
   icon?: ReactNode;
+  /** Classes added to the chip's own (layout only: margins, alignment). */
   className?: string;
 };
 

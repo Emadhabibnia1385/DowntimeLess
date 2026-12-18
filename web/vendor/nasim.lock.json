@@ -1,13 +1,13 @@
 {
   "package": "@nyxon/nasim",
-  "version": "0.7.0",
+  "version": "0.15.0",
   "repository": "nyxon-tech/nyxon-tech",
   "path": "libs/nasim",
-  "commit": "0cd24b9cbf7e22f682988f7a110d079f37303e34",
+  "commit": "1618034d19efc9adf7796fd45d52f4d4eca935a4",
   "overrides": {
-    "react-aria": "3.52.1",
-    "react-aria-components": "1.21.1",
-    "react-stately": "3.50.0"
+    "react-aria": "3.53.1",
+    "react-aria-components": "1.22.1",
+    "react-stately": "3.51.0"
   },
-  "sha256": "144e6eeec969638cfe668a1dd6e896881d1596bc2f33f581a439d46a3a3709ff"
+  "sha256": "b844ba38e5b6f68d51fb0b16e0f31f5718f9ff80491d8d96d608189472626dd0"
 }

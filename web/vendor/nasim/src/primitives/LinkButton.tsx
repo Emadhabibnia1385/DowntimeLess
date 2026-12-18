@@ -8,7 +8,7 @@ type LinkButtonProps = Omit<LinkProps, 'className'> &
     className?: string;
   };
 
-// A link that looks like a button; with NasimProvider's router bridge `href` navigates in-app.
+// A link that looks like a button; with NasimApp's router bridge `href` navigates in-app.
 // A link that opens a new tab never hands the new page this one's window.
 export function LinkButton({
   variant,

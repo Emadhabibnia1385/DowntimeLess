@@ -1,4 +1,12 @@
-import { Button, type DataColumn, DataTable, PageHeader, SelectField } from "@nyxon/nasim";
+import {
+	Button,
+	type DataColumn,
+	DataTable,
+	PageHeader,
+	SearchBox,
+	SelectField,
+	useIsNarrow,
+} from "@nyxon/nasim";
 import { type ReactNode, useMemo, useState } from "react";
 import type { ServerOut } from "@/api/generated/model";
 import { useCanManage } from "@/features/auth";
@@ -7,6 +15,7 @@ import { AddIcon, ArrowDownIcon, ArrowUpIcon } from "@/shared/icons";
 import { useDocumentTitle } from "@/shared/useDocumentTitle";
 import { formatNumber, formatPercent, t } from "@/strings";
 import { useServers } from "../api";
+
 import {
 	nextSort,
 	type SortDirection,
@@ -14,9 +23,11 @@ import {
 	type SortState,
 	sortServers,
 } from "../lib/sort";
-import { roleLabel } from "../lib/status";
+import { displayName, roleLabel, statusLabel } from "../lib/status";
 import { cpuUsage, diskUsage, ramUsage, type Usage } from "../lib/usage";
 import { AddServerDialog } from "./AddServerDialog";
+import { useUptimeFleet } from "@/api/generated/uptime/uptime";
+import { FleetBars } from "@/features/uptime";
 import { ServerNameCell } from "./ServerNameCell";
 import { ServerRowActions } from "./ServerRowActions";
 import { ServerStatusChip } from "./ServerStatusChip";
@@ -65,9 +76,16 @@ const NONE = "none";
 const ROLE_ORDER = ["relay", "exit", "panel", "panel_only", "other"];
 
 export function ServersPage() {
+	const mobile = useIsNarrow("md");
 	useDocumentTitle(t.servers.title);
 	const servers = useServers();
 	const canManage = useCanManage();
+	const [query, setQuery] = useState("");
+	const [state, setState] = useState(ALL);
+	const term = query
+		.trim()
+		.toLowerCase()
+		.replace(/[۰-۹]/g, (d) => String(d.charCodeAt(0) - 1776));
 	const [adding, setAdding] = useState(false);
 	const [sort, setSort] = useState<SortState>(null);
 	const categories = useCategories();
@@ -137,16 +155,31 @@ export function ServersPage() {
 			sortServers(
 				(servers.data ?? []).filter(
 					(server) =>
+						(state === ALL || server.status === state) &&
+						(!term ||
+							[
+								server.name,
+								server.alias,
+								server.hostname,
+								server.public_ip,
+								server.city,
+								server.org,
+							].some((v) => v?.toLowerCase().includes(term))) &&
 						(role === ALL || server.role === role) &&
 						(fleet === ALL ||
 							(fleet === NONE ? server.category_id == null : String(server.category_id) === fleet)),
 				),
 				sort,
 			),
-		[servers.data, sort, fleet, role],
+		[servers.data, sort, fleet, role, state, term],
 	);
 	const head = (label: string, key: SortKey, first: SortDirection = "desc", unit?: string) => (
 		<SortHeader label={label} unit={unit} sortKey={key} first={first} sort={sort} onSort={onSort} />
+	);
+	const fleetUptime = useUptimeFleet({ range: "24h" }, { query: { refetchInterval: 60_000 } });
+	const uptime = useMemo(
+		() => new Map((fleetUptime.data?.servers ?? []).map((r) => [r.server_id, r])),
+		[fleetUptime.data],
 	);
 	const columnDefs: DataColumn<ServerOut>[] = [
 		{
@@ -188,6 +221,11 @@ export function ServersPage() {
 			id: "steal",
 			header: head(t.servers.steal, "steal"),
 			cell: (s) => percent(s.latest.steal_pct),
+		},
+		{
+			id: "uptime",
+			header: <PlainHeader label={t.uptime.list} help={t.uptime.fleetHint} />,
+			cell: (s) => <FleetBars row={uptime.get(s.id)} name={displayName(s)} />,
 		},
 		{
 			id: "traffic",
@@ -232,7 +270,30 @@ export function ServersPage() {
 					) : undefined
 				}
 			/>
-			<div className="grid max-w-xl gap-3 sm:grid-cols-2">
+			<div className="grid grid-cols-2 items-end gap-3 xl:grid-cols-4">
+				<div className="col-span-2 xl:col-span-1">
+					<SearchBox
+						label={t.servers.search}
+						placeholder={t.servers.search}
+						value={query}
+						onChange={setQuery}
+					/>
+				</div>
+				<SelectField
+					label={t.servers.status}
+					value={state}
+					onChange={(v) => setState(v ?? ALL)}
+					options={[
+						{ value: ALL, label: t.categories.filterAll },
+						...["online", "offline", "pending"].map((value) => ({
+							value,
+							label: withCount(
+								statusLabel(value),
+								count((s) => s.status === value),
+							),
+						})),
+					]}
+				/>
 				<SelectField
 					label={t.categories.filterField}
 					value={fleet}
@@ -245,17 +306,89 @@ export function ServersPage() {
 					onChange={(next) => setRoleChoice(next ?? ALL)}
 					options={roleOptions}
 				/>
+				{mobile ? (
+					<details>
+						<summary className="cursor-pointer py-3 text-sm font-medium text-accent-soft-foreground">
+							{t.servers.sorting}
+						</summary>
+						<div className="flex flex-wrap gap-2">
+							{columns
+								.filter((col) => !col.isActions)
+								.map((col) => (
+									<div key={col.id}>{col.header}</div>
+								))}
+						</div>
+					</details>
+				) : null}
 			</div>
-			<DataTable
-				ariaLabel={t.servers.tableLabel}
-				columns={columns}
-				rows={rows}
-				getRowId={(server) => String(server.id)}
-				status={servers.isPending ? "loading" : servers.isError ? "error" : "ready"}
-				onRetry={() => void servers.refetch()}
-				emptyTitle={t.servers.emptyTitle}
-				empty={t.servers.empty}
-			/>
+			{mobile && rows.length > 0 && !servers.isError ? (
+				<ul aria-label={t.servers.tableLabel} className="grid gap-3 sm:grid-cols-2">
+					{rows.map((server) => (
+						<li key={server.id} className="min-w-0 rounded-xl border border-border bg-surface p-3">
+							<div className="flex items-start justify-between gap-2">
+								<ServerNameCell server={server} />
+								<ServerStatusChip status={server.status} />
+							</div>
+							<dl className="my-3 grid grid-cols-3 gap-1 rounded-lg bg-surface-secondary py-2 text-center text-sm">
+								{[
+									[t.servers.cpu, server.latest.cpu_pct],
+									[t.servers.ram, server.latest.ram_pct],
+									[t.servers.disk, server.latest.disk_pct],
+								].map(([name, value]) => (
+									<div key={name}>
+										<dt className="text-muted">{name}</dt>
+										<dd className="font-semibold">
+											{typeof value === "number" && server.status === "online"
+												? formatPercent(value)
+												: t.common.none}
+										</dd>
+									</div>
+								))}
+							</dl>
+							<FleetBars row={uptime.get(server.id)} name={displayName(server)} />
+							<details>
+								<summary className="cursor-pointer py-2 text-sm text-accent-soft-foreground">
+									{t.servers.expand}
+								</summary>
+								<p className="text-sm">
+									{[roleLabel(server.role), names.get(server.category_id ?? -1)]
+										.filter(Boolean)
+										.join(" · ")}
+								</p>
+								{[cpuUsage(server.latest), ramUsage(server.latest), diskUsage(server.latest)].map(
+									(usage, i) =>
+										usage?.detail ? (
+											<p className="text-sm" key={i}>
+												{[t.servers.cpu, t.servers.ram, t.servers.disk][i]} · {usage.detail}
+											</p>
+										) : null,
+								)}
+								<p className="my-2 text-sm">
+									{t.servers.bandwidth} · {t.servers.mbps}
+								</p>
+								<TrafficCell rx={server.latest.rx_bps} tx={server.latest.tx_bps} />
+								<p className="my-2 text-sm">
+									{t.servers.steal} {percent(server.latest.steal_pct)} · {t.servers.retrans}{" "}
+									{percent(server.latest.tcp_retrans_pct)}
+								</p>
+								{canManage ? <ServerRowActions server={server} /> : null}
+							</details>
+						</li>
+					))}
+				</ul>
+			) : (
+				<DataTable
+					cards="md"
+					ariaLabel={t.servers.tableLabel}
+					columns={columns}
+					rows={rows}
+					getRowId={(server) => String(server.id)}
+					status={servers.isPending ? "loading" : servers.isError ? "error" : "ready"}
+					onRetry={() => void servers.refetch()}
+					emptyTitle={servers.data?.length ? t.servers.noMatch : t.servers.emptyTitle}
+					empty={servers.data?.length ? t.servers.clearFilters : t.servers.empty}
+				/>
+			)}
 			<AddServerDialog isOpen={adding} onOpenChange={setAdding} />
 			<CategoryManager isOpen={managing} onOpenChange={setManaging} />
 		</div>

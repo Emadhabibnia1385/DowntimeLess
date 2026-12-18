@@ -1,14 +1,18 @@
 import { useState } from 'react';
 import {
+  AccountMenu,
   BottomSheet,
+  Breadcrumbs,
   Button,
   ConfirmDialog,
   CopyField,
   EmptyState,
   ErrorState,
   FilterChips,
+  Kbd,
   KeyValueList,
   LoadingState,
+  LtrText,
   MessageBar,
   OptionCards,
   PageHeader,
@@ -17,6 +21,7 @@ import {
   Stepper,
   toast,
 } from '..';
+import { DetailDemo } from './DetailDemo';
 import { Section } from './PrimitivesDemo';
 
 const STATUSES = [
@@ -62,12 +67,40 @@ export function CompositesDemo() {
   const [gateways, setGateways] = useState(GATEWAYS);
   return (
     <Section title="قطعه‌های ترکیبی">
+      <Breadcrumbs
+        items={[
+          { id: 'home', label: 'خانه', href: '#' },
+          { id: 'services', label: 'سرویس‌های من', href: '#' },
+          { id: 'one', label: 'سرویس ویژه ۳۰ روزه' },
+        ]}
+      />
       <PageHeader
         backHref="#"
         title="سرویس‌های من"
         description="همهٔ سرویس‌های فعال و پایان‌یافته"
         actions={<Button size="sm">خرید سرویس</Button>}
       />
+      <p className="flex flex-wrap items-center gap-2 text-sm text-muted">
+        جست‌وجوی سریع: <Kbd keys={['ctrl', 'K']} />
+        بستن پنجره: <Kbd keys={['escape']} />
+        مرور فهرست: <Kbd keys={['up']} /> <Kbd keys={['down']} />
+      </p>
+      <p className="text-sm">
+        سفارش <LtrText>SO-1042</LtrText> کاربر <LtrText>@user_6001</LtrText> از
+        سرور <LtrText mono>192.0.2.10</LtrText> پرداخت شد.
+      </p>
+      <div className="w-64 rounded-xl border border-border bg-surface p-3">
+        <AccountMenu
+          name="سارا احمدی"
+          description="مدیر"
+          placement="bottom start"
+          items={[
+            { id: 'security', label: 'امنیت و نشست‌ها', href: '#' },
+            { id: 'logout', label: 'خروج', tone: 'danger' },
+          ]}
+          onAction={() => toast('خروج انجام شد')}
+        />
+      </div>
       <div className="grid gap-4 sm:grid-cols-2">
         <LoadingState size="inline" />
         <LoadingState size="inline" label="در حال بررسی پرداخت" />
@@ -183,6 +216,7 @@ export function CompositesDemo() {
           }))}
         />
       </BottomSheet>
+      <DetailDemo />
     </Section>
   );
 }

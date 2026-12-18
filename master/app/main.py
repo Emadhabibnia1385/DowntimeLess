@@ -9,12 +9,15 @@ from fastapi.responses import FileResponse, JSONResponse, PlainTextResponse
 from fastapi.staticfiles import StaticFiles
 
 from . import bot, monitor
+from .assistant import router as assistant_router
+from . import automation, engine
 from .db import connect, migrate
 from .errors import DLError, dl_error_handler
 from .features.agent.router import router as agent_router
 from .features.auth.router import router as auth_router
 from .features.categories.router import router as categories_router
 from .features.checks.router import router as checks_router
+from .features.credentials.router import router as credentials_router
 from .features.keys.router import router as keys_router
 from .features.links.router import router as links_router
 from .features.members.router import router as members_router
@@ -26,6 +29,7 @@ from .features.settings.router import router as settings_router
 from .features.ssl.router import router as ssl_router
 from .features.telegram.router import router as telegram_router
 from .features.traffic.router import router as traffic_router
+from .features.uptime.router import router as uptime_router
 from .security import digest, new_token
 from .settings import get_settings
 from .telegram import Telegram
@@ -73,6 +77,7 @@ async def lifespan(app: FastAPI):
                 threading.Thread(target=target, args=(tg, stop), daemon=True).start()
         except Exception as exc:
             log.error("telegram bot disabled: %s", exc)
+    threading.Thread(target=engine.run, args=(app, stop), daemon=True).start()
     yield
     stop.set()
 
@@ -81,7 +86,10 @@ def create_app() -> FastAPI:
     s = get_settings()
     app = FastAPI(title="DowntimeLess", version="0.1.0", lifespan=lifespan, docs_url="/api/docs", openapi_url="/api/openapi.json")
     app.add_exception_handler(DLError, dl_error_handler)
-    for r in (auth_router, servers_router, categories_router, overview_router, issues_router, settings_router, keys_router, ssl_router, links_router, traffic_router, telegram_router, reports_router, changes_router, members_router, checks_router):
+    app.include_router(assistant_router, prefix="/api/v1")
+    app.include_router(automation.router, prefix="/api/v1")
+    app.include_router(credentials_router, prefix="/api/v1")
+    for r in (auth_router, servers_router, categories_router, overview_router, issues_router, settings_router, keys_router, ssl_router, links_router, traffic_router, telegram_router, reports_router, changes_router, members_router, checks_router, uptime_router):
         app.include_router(r, prefix="/api/v1")
     app.include_router(agent_router, prefix="/api")
 

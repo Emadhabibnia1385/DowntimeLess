@@ -32,20 +32,20 @@ export type SchemeSpec = {
 
 export const SCHEMES: Record<SchemeName, SchemeSpec> = {
   light: {
-    background: [0.975, 0.005, 245],
+    background: [0.975, 0.004, 275],
     surface: [1, 0, 0],
-    secondary: [0.96, 0.006, 245],
-    fill: [0.94, 0.008, 250],
-    foreground: [0.21, 0.02, 255],
+    secondary: [0.965, 0.005, 275],
+    fill: [0.94, 0.007, 275],
+    foreground: [0.2, 0.02, 275],
     softShare: 0.15,
     softText: 0.7,
   },
   dark: {
-    background: [0.15, 0.014, 255],
-    surface: [0.2, 0.016, 255],
-    secondary: [0.24, 0.017, 255],
-    fill: [0.29, 0.018, 255],
-    foreground: [0.975, 0.004, 250],
+    background: [0.12, 0.012, 275],
+    surface: [0.19, 0.014, 275],
+    secondary: [0.21, 0.015, 275],
+    fill: [0.22, 0.016, 275],
+    foreground: [0.955, 0.008, 85],
     softShare: 0.12,
     softText: 0.45,
   },
@@ -192,7 +192,9 @@ export function fitAccent(base: Triple, spec: SchemeSpec): SchemeAccent | null {
 }
 
 /**
- * One accent per scheme from the reseller's `#rgb` or `#rrggbb`; null when it is not a colour.
+ * One accent per scheme from the reseller's `#rgb` or `#rrggbb`; null when it is not a colour, and
+ * null too when no lightness of its hue meets every contrast rule against one of the schemes (a palette
+ * whose surfaces leave no room for it). Either way the provider then sets no accent of its own.
  * `schemes` are the surfaces to fit against: Nasim's own unless the app has a palette
  * (`paletteSchemes`).
  */
@@ -208,22 +210,34 @@ export function readableAccents(
   return light && dark ? { light, dark } : null;
 }
 
+/**
+ * The custom properties a tenant accent sets on <html>, both schemes; empty when it is not a colour.
+ * The one source for the stylesheet a server renders (`nasimDocument`) and for `applyAccent`.
+ */
+export function accentProperties(
+  value: string,
+  schemes: Record<SchemeName, SchemeSpec> = SCHEMES,
+): [string, string][] {
+  const pair = readableAccents(value, schemes);
+  if (!pair) return [];
+  return (['light', 'dark'] as const).flatMap((scheme): [string, string][] => [
+    [`--nasim-accent-${scheme}`, pair[scheme].accent],
+    [`--nasim-accent-foreground-${scheme}`, pair[scheme].foreground],
+  ]);
+}
+
 // Sets the tenant colours on <html> (HeroUI derives hover and soft tones from them); returns undo.
 export function applyAccent(
   value: string,
   root: HTMLElement = document.documentElement,
   schemes: Record<SchemeName, SchemeSpec> = SCHEMES,
 ) {
-  const pair = readableAccents(value, schemes);
-  if (!pair) return () => {};
+  const properties = accentProperties(value, schemes);
+  if (properties.length === 0) return () => {};
   const before = new Map<string, string>();
-  for (const scheme of ['light', 'dark'] as const) {
-    const set = (name: string, text: string) => {
-      before.set(name, root.style.getPropertyValue(name));
-      root.style.setProperty(name, text);
-    };
-    set(`--nasim-accent-${scheme}`, pair[scheme].accent);
-    set(`--nasim-accent-foreground-${scheme}`, pair[scheme].foreground);
+  for (const [name, text] of properties) {
+    before.set(name, root.style.getPropertyValue(name));
+    root.style.setProperty(name, text);
   }
   return () => {
     for (const [name, previous] of before) {

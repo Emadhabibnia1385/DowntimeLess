@@ -1,10 +1,19 @@
 import { type ReactNode, useId } from 'react';
 import { tv } from 'tailwind-variants';
+import { t } from '../strings';
+import {
+  ChartLoading,
+  type ChartTable,
+  ChartTableDisclosure,
+} from './chartTable';
+import { ColumnPlot } from './columnPlot';
 
 /*
  * Small accessible charts in plain SVG and HTML, no chart library. A bar's height is only a picture:
  * every exact value is text (the bar's tooltip, a sentence, a data table), so nothing is lost to scaling.
- * The plot sits in a left-to-right box so time runs left to right whatever the page direction.
+ * The plot sits in a left-to-right box so time runs left to right whatever the page direction, as in
+ * AreaChart and Sparkline: a chart's time axis is a convention of its own, while a bar that fills
+ * (UsageBar, Stepper) follows the reading direction.
  */
 
 const column = tv({
@@ -13,52 +22,29 @@ const column = tv({
     caption: 'text-sm font-semibold text-foreground',
     empty:
       'rounded-md border border-dashed border-field-border p-4 text-center text-sm text-muted',
-    plot: 'w-full rounded-md bg-surface-secondary',
-    ends: 'flex justify-between text-xs text-muted',
-    disclosure: 'rounded-md border border-border text-sm',
-    summary: 'min-h-11 cursor-pointer px-3 py-2.5 font-medium',
   },
-  variants: {
-    size: {
-      md: { plot: 'h-36' },
-      lg: { plot: 'h-40' },
-    },
-  },
-  defaultVariants: { size: 'md' },
 });
 
-// Written out, not built from the tone name: Tailwind only keeps class names it can read.
-const BAR_FILL = {
-  accent: 'fill-accent',
-  success: 'fill-success',
-  info: 'fill-info',
-} as const;
-const BAR_BACKGROUND = {
+// The fill on its track (--default, as UsageBar's): charts.test.tsx holds each at 3:1 on it.
+export const BAR_BACKGROUND = {
   accent: 'bg-accent',
   success: 'bg-success',
   info: 'bg-info',
 } as const;
 
-export type ChartTone = keyof typeof BAR_FILL;
+export type ChartTone = keyof typeof BAR_BACKGROUND;
 
 export type ChartPoint = {
   key: string;
-  /** Short label for the chart's two ends (a day of the month). */
+  /** Short label under the bar (a day of the month); past fourteen bars only the two ends are written. */
   label: string;
-  /** The bar's tooltip: its full label and exact value, as text. */
+  /** The bar's tooltip, shown on hover, a tap and the arrow keys: its full label and exact value. */
   tooltip: string;
-  /** The height of the bar only; the exact value is in `tooltip` and in the table. */
-  value: number;
-};
-
-type ChartTable = {
-  /** Words of the disclosure that opens the table. */
-  showLabel: string;
-  /** Names the table and the region that scrolls it. */
-  label: string;
-  columns: readonly ReactNode[];
-  /** One cell per column; the first cell of a row is its header. */
-  rows: readonly { key: string; cells: readonly ReactNode[] }[];
+  /**
+   * The height of the bar only; the exact value is in `tooltip` and in the table. A `null` is a missing
+   * figure (no observation), never a zero: its step is hatched, and `tooltip` says so in words.
+   */
+  value: number | null;
 };
 
 type ColumnChartProps = {
@@ -67,7 +53,7 @@ type ColumnChartProps = {
   points: readonly ChartPoint[];
   /** What a screen reader hears for the picture: the range, how many have data, the peak. */
   summary: string;
-  /** Shown instead of the picture when there is no value above zero. */
+  /** Shown instead of the picture when there is no value above zero: all zeros, all `null`, or none. */
   empty: string;
   /** Draws `summary` as a line under the title too. */
   showSummary?: boolean;
@@ -77,11 +63,15 @@ type ColumnChartProps = {
   note?: ReactNode;
   /** The exact values as a table behind a disclosure. */
   table?: ChartTable;
+  /** Gridlines and their labels, in the app's units, as AreaChart's (`{ value: 20, label: '۲۰' }`). */
+  yTicks?: readonly { value: number; label: string }[];
+  /** The figures are on their way: a placeholder of the plot's height instead of the plot and the table. */
+  isLoading?: boolean;
   /** Also on `${data-testid}-summary` and `${data-testid}-table`. */
   'data-testid'?: string;
 };
 
-// One bar per point. Server-renderable.
+// One bar per point. Server-renderable; the plot inside it is a small client part.
 export function ColumnChart({
   title,
   points,
@@ -92,12 +82,13 @@ export function ColumnChart({
   size,
   note,
   table,
+  yTicks = [],
+  isLoading = false,
   'data-testid': testId,
 }: ColumnChartProps) {
   const captionId = useId();
-  const slots = column({ size });
-  const max = Math.max(0, ...points.map((point) => point.value));
-  const width = Math.max(1, points.length) * 10;
+  const slots = column();
+  const max = Math.max(0, ...points.map((point) => point.value ?? 0));
   const drawn = points.length > 0 && max > 0;
   return (
     <figure
@@ -116,104 +107,26 @@ export function ColumnChart({
           {summary}
         </p>
       ) : null}
-      {drawn ? (
-        <div dir="ltr" className="flex flex-col gap-1">
-          <svg
-            role="img"
-            aria-label={summary}
-            viewBox={`0 0 ${width} 100`}
-            preserveAspectRatio="none"
-            className={slots.plot()}
-          >
-            <line
-              x1="0"
-              x2={width}
-              y1="99.5"
-              y2="99.5"
-              className="stroke-field-border"
-              strokeWidth="1"
-              vectorEffect="non-scaling-stroke"
-            />
-            {points.map((point, index) => {
-              const height =
-                point.value > 0 ? Math.max(1.5, (point.value / max) * 96) : 0;
-              return (
-                <rect
-                  key={point.key}
-                  x={index * 10 + 1.5}
-                  width={7}
-                  y={100 - height}
-                  height={height}
-                  className={BAR_FILL[tone]}
-                >
-                  <title>{point.tooltip}</title>
-                </rect>
-              );
-            })}
-          </svg>
-          <div className={slots.ends()} aria-hidden="true">
-            <span>{points[0]?.label}</span>
-            <span>{points[points.length - 1]?.label}</span>
-          </div>
-        </div>
+      {isLoading ? (
+        <ChartLoading size={size} label={t.common.loading} />
+      ) : drawn ? (
+        <ColumnPlot
+          points={points}
+          summary={summary}
+          title={title}
+          tone={tone}
+          size={size}
+          yTicks={yTicks}
+        />
       ) : (
         <p className={slots.empty()}>{empty}</p>
       )}
       {note ? <p className="text-xs text-muted">{note}</p> : null}
-      {table && points.length > 0 ? (
-        <details className={slots.disclosure()}>
-          <summary className={slots.summary()}>{table.showLabel}</summary>
-          <div
-            className="max-h-80 overflow-auto"
-            tabIndex={0}
-            role="region"
-            aria-label={table.label}
-          >
-            <table
-              className="w-full text-sm"
-              data-testid={testId ? `${testId}-table` : undefined}
-            >
-              <caption className="sr-only">{table.label}</caption>
-              <thead>
-                <tr className="border-b border-border text-muted">
-                  {table.columns.map((header, index) => (
-                    <th
-                      key={index}
-                      scope="col"
-                      className={`px-3 py-2 font-medium ${index === 0 ? 'text-start' : 'text-end'}`}
-                    >
-                      {header}
-                    </th>
-                  ))}
-                </tr>
-              </thead>
-              <tbody>
-                {table.rows.map((row) => (
-                  <tr
-                    key={row.key}
-                    className="border-b border-border last:border-0"
-                  >
-                    {row.cells.map((cell, index) =>
-                      index === 0 ? (
-                        <th
-                          key={index}
-                          scope="row"
-                          className="px-3 py-1.5 text-start font-normal"
-                        >
-                          {cell}
-                        </th>
-                      ) : (
-                        <td key={index} className="px-3 py-1.5 text-end">
-                          {cell}
-                        </td>
-                      ),
-                    )}
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        </details>
+      {table && points.length > 0 && !isLoading ? (
+        <ChartTableDisclosure
+          table={table}
+          data-testid={testId ? `${testId}-table` : undefined}
+        />
       ) : null}
     </figure>
   );
@@ -243,6 +156,11 @@ type BarTableProps = {
   regionLabel?: string;
   /** The bars are decoration: hide them on a phone to give the numbers the width. */
   barFrom?: 'always' | 'sm';
+  /**
+   * Names the bars' column on screen («سهم از فروش»): what `value` measures, so a bar is never read as
+   * the figure beside it. Without it the column is named for a screen reader only.
+   */
+  barHeader?: string;
   'data-testid'?: string;
 };
 
@@ -258,6 +176,7 @@ export function BarTable({
   hideTitle = false,
   regionLabel,
   barFrom = 'always',
+  barHeader,
   'data-testid': testId,
 }: BarTableProps) {
   const captionId = useId();
@@ -292,8 +211,11 @@ export function BarTable({
                 <th scope="col" className="px-2 py-2 text-start font-medium">
                   {labelHeader}
                 </th>
-                <th scope="col" className={`w-1/4 px-2 py-2 ${barCell}`}>
-                  <span className="sr-only">{title}</span>
+                <th
+                  scope="col"
+                  className={`w-1/4 px-2 py-2 text-start font-medium ${barCell}`}
+                >
+                  {barHeader ?? <span className="sr-only">{title}</span>}
                 </th>
                 {valueHeaders.map((header) => (
                   <th
@@ -320,13 +242,14 @@ export function BarTable({
                   </th>
                   <td className={`px-2 py-2 ${barCell}`}>
                     <div
-                      className="h-2.5 w-full rounded-full bg-surface-tertiary"
+                      className="h-2.5 w-full rounded-full bg-default"
                       aria-hidden="true"
                     >
                       <div
                         className={`h-2.5 rounded-full ${BAR_BACKGROUND[tone]}`}
                         style={{
-                          width: `${max > 0 ? Math.max(2, (row.value / max) * 100) : 0}%`,
+                          // a sliver keeps a small value visible; a zero draws nothing
+                          width: `${max > 0 && row.value > 0 ? Math.max(2, (row.value / max) * 100) : 0}%`,
                         }}
                       />
                     </div>

@@ -38,7 +38,7 @@ function ServerLine({ item, title }: { item: GroupItem; title: string }) {
 			<span className="font-medium">{item.serverName}</span>
 		);
 	return (
-		<li className="flex items-center justify-between gap-4 py-0.5">
+		<li className="flex flex-wrap items-center justify-between gap-2 border-b border-separator py-2 last:border-0 [overflow-wrap:anywhere]">
 			<span className="flex flex-wrap items-center gap-2">
 				{name}
 				{item.recent > 1 ? (
@@ -49,7 +49,7 @@ function ServerLine({ item, title }: { item: GroupItem; title: string }) {
 					/>
 				) : null}
 			</span>
-			<span className="flex items-center gap-2">
+			<span className="flex min-w-0 flex-wrap items-center gap-2 whitespace-normal">
 				<span className="tabular-nums text-muted">{item.value || t.common.none}</span>
 				{item.fix && item.serverId !== null ? (
 					<FixJobButton
@@ -72,6 +72,7 @@ export function IssueTable({ issues }: { issues: readonly Issue[] }) {
 		return <EmptyState title={t.issues.emptyTitle} description={t.issues.empty} />;
 	return (
 		<DataTable<IssueGroup>
+			cards="md"
 			ariaLabel={t.issues.listLabel}
 			getRowId={(group) => group.family}
 			rows={groups}
@@ -93,7 +94,7 @@ export function IssueTable({ issues }: { issues: readonly Issue[] }) {
 					id: "servers",
 					header: t.issues.columns.servers,
 					cell: (group) => (
-						<ul className="flex min-w-60 flex-col text-sm">
+						<ul className="flex min-w-0 md:min-w-60 flex-col text-sm">
 							{group.items.map((item) => (
 								<ServerLine key={item.id} item={item} title={group.title} />
 							))}
@@ -104,7 +105,7 @@ export function IssueTable({ issues }: { issues: readonly Issue[] }) {
 					id: "next",
 					header: t.issues.columns.next,
 					cell: (group) => (
-						<div className="flex flex-col gap-2">
+						<div className="flex min-w-0 max-w-80 flex-col gap-2">
 							<span className="block max-w-80 whitespace-normal text-sm text-muted">
 								{group.suggestion}
 							</span>

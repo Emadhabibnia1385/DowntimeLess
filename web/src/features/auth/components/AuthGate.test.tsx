@@ -51,3 +51,20 @@ describe("AuthGate", () => {
 		);
 	});
 });
+
+describe("AuthGate on the owner pages", () => {
+	beforeEach(() => {
+		window.scrollTo = () => {};
+	});
+	afterEach(() => vi.unstubAllGlobals());
+
+	it.each(["/automation", "/assistant"])(
+		"sends a signed-out visitor of %s to /login without a loop",
+		async (path) => {
+			const router = signedOutRouter(path);
+			await screen.findByRole("button", { name: "ورود با تلگرام" });
+			await waitFor(() => expect(router.state.location.pathname).toBe("/login"));
+			expect(router.state.location.href).toBe("/login?redirect=" + encodeURIComponent(path));
+		},
+	);
+});

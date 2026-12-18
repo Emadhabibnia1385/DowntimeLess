@@ -56,6 +56,12 @@ function boot(path: string) {
 			if (url.endsWith("/auth/me")) return json(me(active));
 			if (url.endsWith("/auth/workspaces")) return json([MAIN, OTHER]);
 			if (url.includes("/servers/5")) return json({ code: "server.not_found", message: "x" }, 404);
+			if (url.includes("/issues/history")) return json({ summary: [], incidents: [] });
+			if (url.includes("/overview/history")) return json({ points: [], rx_total: 0, tx_total: 0 });
+			if (url.endsWith("/overview"))
+				return json({ servers_total: 0, online: 0, offline: 0, pending: 0 });
+			if (url.includes("/traffic/summary"))
+				return json({ fleet: { today: { total: 0 }, yesterday: { total: 0 } }, servers: [] });
 			return json([]);
 		}),
 	);

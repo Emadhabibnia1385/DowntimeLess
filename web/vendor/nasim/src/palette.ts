@@ -11,6 +11,8 @@ import {
 } from './providers/color';
 import type { SchemeName, SchemeSpec } from './providers/accent';
 
+export { keepReactAriaServerStrings } from './providers/serverStringsSwitch';
+
 /** One colour role (the accent or a status): its fill, the text on it, and its soft pair. */
 export type PaletteColor = {
   /** The solid colour: a button fill, a switch track, a status mark. `#rrggbb`. */
@@ -207,6 +209,14 @@ function declarations(name: SchemeName, scheme: SchemePalette): string[] {
         : `color-mix(in oklab, var(--${color}) ${percent(derived.text)}, var(--foreground))`,
     ]);
   }
+  // A danger button is the palette's own danger fill and ink: Nasim's dark theme paints it deeper with
+  // white text, which a product that chose its own pair does not want.
+  out.push(['--danger-fill', 'var(--danger)']);
+  out.push(['--danger-fill-foreground', 'var(--danger-foreground)']);
+  // A palette's own field fill is the fill everywhere; without one, a field on a surface takes
+  // tokens.css's (--default in light, the page's field fill in dark).
+  if (scheme.fieldBackground)
+    out.push(['--field-background-raised', scheme.fieldBackground]);
   if (scheme.backdrop) out.push(['--backdrop', scheme.backdrop]);
   if (scheme.shadow) out.push(['--surface-shadow', scheme.shadow]);
   if (scheme.overlayShadow)
@@ -282,6 +292,13 @@ export function checkPalette(palette: Palette): PaletteIssue[] {
     }
     measure('fieldBorder on fieldBackground', fieldBorder, fieldBackground, 3);
     measure('muted on fieldBackground', muted, fieldBackground, 4.5);
+    // A field on a card or a dialog (tokens.css): the palette's own fill, or in light the tertiary.
+    const raised =
+      scheme.fieldBackground || name === 'dark'
+        ? fieldBackground
+        : rgb(scheme.surfaceTertiary, 'surfaceTertiary');
+    measure('fieldBorder on a field on a surface', fieldBorder, raised, 3);
+    measure('muted on a field on a surface', muted, raised, 4.5);
 
     const accent = rgb(scheme.accent.fill, 'accent');
     const focus = scheme.focus
@@ -348,3 +365,5 @@ export function paletteSchemes(
 
 // The colour maths, for a server module or a test that has no use for the components.
 export { contrastRatio, luminance, parseHex } from './providers/color';
+// The no-flash script, for a static page or a build config (vite.config) that loads no component.
+export { nasimThemeScript, nasimThemeScriptFor } from './providers/themeScript';

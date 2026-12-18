@@ -2,7 +2,7 @@ import logging
 import threading
 import time
 
-from . import alerts
+from . import alerts, audit
 from .db import connect
 from .features.issues import acks
 from .features.issues import service as incidents_svc
@@ -35,6 +35,7 @@ def sweep(tg: Telegram) -> None:
         probes_svc.prune(db, cut)
         links_svc.prune(db, cut)
         changelog.prune(db, cut)
+        audit.prune(db, cut)
         db.execute("DELETE FROM sessions WHERE expires_at<?", (cut,))
     finally:
         db.close()

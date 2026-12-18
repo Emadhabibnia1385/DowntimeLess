@@ -108,6 +108,7 @@ export function NodesTable({
 	];
 	return (
 		<DataTable
+			cards="md"
 			ariaLabel={N.tableLabel}
 			columns={columns}
 			rows={nodes}

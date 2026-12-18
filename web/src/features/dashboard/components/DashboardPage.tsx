@@ -3,6 +3,7 @@ import type { Range } from "@/features/servers";
 import { useDocumentTitle } from "@/shared/useDocumentTitle";
 import { t } from "@/strings";
 import { FleetHistoryCard } from "./FleetHistoryCard";
+import { FleetNow } from "./FleetNow";
 import { IssuesCard } from "./IssuesCard";
 import { PingCard } from "./PingCard";
 import { RecurringCard } from "./RecurringCard";
@@ -25,16 +26,20 @@ export function DashboardPage({
 				title={t.dashboard.title}
 				description={t.dashboard.subtitle}
 				actions={
-					<LinkButton href="/traffic" variant="secondary">
-						{t.dashboard.trafficLink}
-					</LinkButton>
+					<>
+						<LinkButton href="/issues">{t.dashboard.issues.all}</LinkButton>
+						<LinkButton href="/traffic" variant="secondary">
+							{t.dashboard.trafficLink}
+						</LinkButton>
+					</>
 				}
 			/>
+			<FleetNow />
 			<StatTiles range={range} />
 			<FleetHistoryCard range={range} onRangeChange={onRangeChange} />
 			<div className="grid items-start gap-5 xl:grid-cols-2">
-				<TopServersCard />
 				<IssuesCard />
+				<TopServersCard />
 				<RecurringCard />
 				<SslCard />
 				<PingCard />

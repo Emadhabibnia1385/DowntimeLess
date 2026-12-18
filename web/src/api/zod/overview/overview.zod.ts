@@ -48,6 +48,7 @@ export const OverviewGetResponse = zod.object({
 	offline: zod.int(),
 	online: zod.int(),
 	pending: zod.int(),
+	report_history: zod.union([zod.record(zod.string(), zod.string()), zod.null()]).optional(),
 	rx_bytes_24h: zod.int(),
 	servers_total: zod.int(),
 	tx_bytes_24h: zod.int(),

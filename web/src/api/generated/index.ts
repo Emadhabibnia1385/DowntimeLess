@@ -1,7 +1,10 @@
 export * from "./agent/agent";
+export * from "./assistant/assistant";
 export * from "./auth/auth";
+export * from "./automation/automation";
 export * from "./categories/categories";
 export * from "./checks/checks";
+export * from "./credentials/credentials";
 export * from "./issues/issues";
 export * from "./keys/keys";
 export * from "./links/links";
@@ -14,3 +17,4 @@ export * from "./settings/settings";
 export * from "./ssl/ssl";
 export * from "./telegram/telegram";
 export * from "./traffic/traffic";
+export * from "./uptime/uptime";

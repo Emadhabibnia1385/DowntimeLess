@@ -134,6 +134,7 @@ export function MembersTable() {
 	return (
 		<>
 			<DataTable
+				cards="md"
 				ariaLabel={t.members.tableLabel}
 				columns={columns}
 				rows={members.data}

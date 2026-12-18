@@ -2,24 +2,27 @@
 
 import {
   Description,
-  FieldError,
   Label,
   TextArea,
   TextField as HeroTextField,
 } from '@heroui/react';
 import type { ComponentProps } from 'react';
+import { tv } from 'tailwind-variants';
 import {
   type Binding,
   type FieldProps,
   WithBinding,
   describes,
 } from './binding';
+import { FieldMessage } from './fieldMessage';
+
+const root = tv({ base: '' });
 
 type TextAreaFieldProps = FieldProps &
   Binding<string> &
   Pick<
     ComponentProps<typeof TextArea>,
-    'placeholder' | 'rows' | 'maxLength' | 'autoFocus'
+    'placeholder' | 'rows' | 'maxLength' | 'minLength' | 'autoFocus'
   > & {
     /** "ltr" for a value that is code or a list of addresses. */
     dir?: 'ltr';
@@ -31,17 +34,25 @@ export function TextAreaField({
   description,
   isRequired,
   isDisabled,
+  isReadOnly,
+  onBlur,
+  ref,
   className,
   'data-testid': testId,
   rows = 4,
   dir,
   placeholder,
   maxLength,
+  minLength,
   autoFocus,
   ...binding
 }: TextAreaFieldProps) {
   return (
-    <WithBinding<string> binding={binding as Binding<string>}>
+    <WithBinding<string>
+      binding={binding as Binding<string>}
+      fieldRef={ref}
+      onBlur={onBlur}
+    >
       {(field) => (
         <HeroTextField
           {...describes(description)}
@@ -53,8 +64,9 @@ export function TextAreaField({
           isInvalid={field.isInvalid}
           isRequired={isRequired}
           isDisabled={isDisabled}
-          validationBehavior="aria"
-          className={className}
+          isReadOnly={isReadOnly}
+          validationBehavior={field.validationBehavior}
+          className={root({ className })}
           data-testid={testId}
         >
           <Label>{label}</Label>
@@ -63,12 +75,18 @@ export function TextAreaField({
             fullWidth
             dir={dir}
             rows={rows}
+            // It grows with its text (tokens.css); `rows` stays the least height it starts at.
+            style={{ minHeight: `calc(${rows}lh + 1rem)` }}
             placeholder={placeholder}
             maxLength={maxLength}
+            minLength={minLength}
             autoFocus={autoFocus}
           />
           {description ? <Description>{description}</Description> : null}
-          <FieldError>{field.errorMessage}</FieldError>
+          <FieldMessage
+            message={field.errorMessage}
+            limits={{ minLength, maxLength }}
+          />
         </HeroTextField>
       )}
     </WithBinding>

@@ -1,1 +1,0 @@
-import{t as e}from"./panel-nxDTutmO.js";var t=e;export{t as component};

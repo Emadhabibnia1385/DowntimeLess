@@ -1,24 +1,23 @@
 'use client';
 
-import {
-  Description,
-  FieldError,
-  Input,
-  Label,
-  TextField as HeroTextField,
-} from '@heroui/react';
+import { Description, Label, TextField as HeroTextField } from '@heroui/react';
 import type { ComponentProps } from 'react';
+import { tv } from 'tailwind-variants';
 import {
   type Binding,
   type FieldProps,
   WithBinding,
   describes,
 } from './binding';
+import { FieldInput } from './FieldInput';
+import { FieldMessage } from './fieldMessage';
+
+const root = tv({ base: '' });
 
 type TextFieldProps = FieldProps &
   Binding<string> &
   Pick<
-    ComponentProps<typeof Input>,
+    ComponentProps<typeof FieldInput>,
     | 'type'
     | 'placeholder'
     | 'autoComplete'
@@ -28,7 +27,7 @@ type TextFieldProps = FieldProps &
     | 'autoFocus'
     | 'spellCheck'
   > & {
-    /** "ltr" for emails, usernames and phone numbers: Latin text types and aligns correctly. */
+    /** "ltr" for emails, usernames and links: Latin text types and aligns correctly. */
     dir?: 'ltr';
   };
 
@@ -38,6 +37,9 @@ export function TextField({
   description,
   isRequired,
   isDisabled,
+  isReadOnly,
+  onBlur,
+  ref,
   className,
   'data-testid': testId,
   dir,
@@ -52,7 +54,11 @@ export function TextField({
   ...binding
 }: TextFieldProps) {
   return (
-    <WithBinding<string> binding={binding as Binding<string>}>
+    <WithBinding<string>
+      binding={binding as Binding<string>}
+      fieldRef={ref}
+      onBlur={onBlur}
+    >
       {(field) => (
         <HeroTextField
           fullWidth
@@ -64,26 +70,31 @@ export function TextField({
           isInvalid={field.isInvalid}
           isRequired={isRequired}
           isDisabled={isDisabled}
-          validationBehavior="aria"
-          className={className}
+          isReadOnly={isReadOnly}
+          validationBehavior={field.validationBehavior}
+          type={type}
+          className={root({ className })}
           data-testid={testId}
         >
           <Label>{label}</Label>
-          <Input
+          <FieldInput
             ref={field.inputRef}
             dir={dir}
             className={dir === 'ltr' ? 'text-end' : undefined}
-            type={type}
             placeholder={placeholder}
             autoComplete={autoComplete}
             inputMode={inputMode}
             maxLength={maxLength}
             minLength={minLength}
             autoFocus={autoFocus}
-            spellCheck={spellCheck}
+            // an address, a username or a link is not a word to correct
+            spellCheck={spellCheck ?? (dir === 'ltr' ? false : undefined)}
           />
           {description ? <Description>{description}</Description> : null}
-          <FieldError>{field.errorMessage}</FieldError>
+          <FieldMessage
+            message={field.errorMessage}
+            limits={{ minLength, maxLength, type }}
+          />
         </HeroTextField>
       )}
     </WithBinding>

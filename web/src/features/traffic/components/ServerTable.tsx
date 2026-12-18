@@ -136,6 +136,7 @@ export function ServerTable({
 					/>
 				</div>
 				<DataTable
+					cards="md"
 					ariaLabel={s.tableLabel}
 					columns={columns.map((column) => ({
 						...column,

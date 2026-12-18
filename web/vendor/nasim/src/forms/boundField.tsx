@@ -1,16 +1,12 @@
 'use client';
 
-import type { ReactNode } from 'react';
 import { useController } from 'react-hook-form';
-import type { BoundField as BoundFieldType, FieldState } from './binding';
+import type { BoundField as BoundFieldType } from './binding';
 
 // A field named in a form: React Hook Form owns its value, its blur and its error.
-export const BoundField: BoundFieldType = function BoundField<V>({
+export const BoundField: BoundFieldType = function BoundField({
   name,
   children,
-}: {
-  name: string;
-  children: (state: FieldState<V>) => ReactNode;
 }) {
   const { field, fieldState } = useController({ name });
   return children({

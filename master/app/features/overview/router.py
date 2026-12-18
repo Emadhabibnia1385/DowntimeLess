@@ -45,6 +45,7 @@ class PingCell(BaseModel):
 
 
 class Overview(BaseModel):
+    report_history: Optional[Dict[str, str]] = None
     servers_total: int
     online: int
     offline: int
@@ -57,10 +58,21 @@ class Overview(BaseModel):
 
 @router.get("/overview", response_model=Overview, operation_id="overview_get")
 def overview(_: Actor = Depends(require("viewer")), ws: int = Depends(current_workspace), db: sqlite3.Connection = Depends(get_db)):
-    servers = [server_out(r) for r in db.execute("SELECT * FROM servers WHERE workspace_id=?", (ws,))]
+    rows = db.execute("SELECT * FROM servers WHERE workspace_id=?", (ws,)).fetchall()
+    servers = [server_out(r) for r in rows]
+    # Thirty complete two-minute windows. Missing reports do not prove an outage.
+    end = int(time.time()) // 120 * 120
+    start = end - 3600
+    history = {str(r["id"]): ["-" if start + i * 120 < r["created_at"] else "0" for i in range(30)] for r in rows}
+    for sid, ts in db.execute(
+            "SELECT m.server_id,m.ts FROM metrics m JOIN servers s ON m.server_id=s.id "
+            "WHERE s.workspace_id=? AND m.ts>=? AND m.ts<?", (ws, start, end)):
+        if str(sid) in history:
+            history[str(sid)][(ts - start) // 120] = "1"
     count = lambda st: sum(1 for s in servers if s["status"] == st)  # noqa: E731
     found, t = [i for i in svc.issues(db, ws) if not i["acked"]], svc.traffic_24h(db, ws)
     return {
+        "report_history": {sid: "".join(series) for sid, series in history.items()},
         "servers_total": len(servers), "online": count("online"), "offline": count("offline"), "pending": count("pending"),
         "issues_critical": sum(1 for i in found if i["severity"] == "critical"),
         "issues_warning": sum(1 for i in found if i["severity"] == "warning"),

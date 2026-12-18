@@ -113,6 +113,7 @@ export function ResellersTable({ rows }: { rows: readonly Reseller[] }) {
 	];
 	return (
 		<DataTable
+			cards="md"
 			ariaLabel={R.tableLabel}
 			columns={columns}
 			rows={sortResellers(rows, sort)}

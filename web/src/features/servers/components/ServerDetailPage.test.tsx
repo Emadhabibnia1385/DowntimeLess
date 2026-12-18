@@ -4,6 +4,7 @@ import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { MetricPoint, ServerOut } from "@/api/generated/model";
+import { noUptime } from "@/test/uptimeFixture";
 import { AppProviders } from "@/app/providers";
 import { routeTree } from "@/routeTree.gen";
 
@@ -121,13 +122,15 @@ function answer(url: string, data: ServerOut): Response {
 				? data
 				: path === "/traffic/summary"
 					? trafficSummary
-					: path === "/servers/1/metrics"
-						? { points, range: "24h", rx_total: 0, tx_total: 0 }
-						: path === "/categories"
-							? [{ id: 7, name: "اروپا", server_count: 1 }]
-							: path === "/ssl"
-								? certRows
-								: [];
+					: path === "/servers/1/uptime"
+						? noUptime
+						: path === "/servers/1/metrics"
+							? { points, range: "24h", rx_total: 0, tx_total: 0 }
+							: path === "/categories"
+								? [{ id: 7, name: "اروپا", server_count: 1 }]
+								: path === "/ssl"
+									? certRows
+									: [];
 	return new Response(JSON.stringify(body), {
 		status: 200,
 		headers: { "Content-Type": "application/json" },

@@ -55,6 +55,7 @@ const servers = [
 ];
 
 const overview: Overview = {
+	report_history: { "4": "1".repeat(27) + "000" },
 	servers_total: 4,
 	online: 3,
 	offline: 1,
@@ -207,7 +208,7 @@ const empty: Data = {
 	issuesHistory: { ...issuesHistory(), summary: [], incidents: [] },
 };
 
-function open(entry: string, data: Data = full) {
+function open(entry: string, data: Data = full, missingTraffic = false) {
 	const fetchMock = vi.fn(async (input: RequestInfo | URL) => {
 		const url = new URL(String(input), "http://localhost");
 		const path = url.pathname.replace(/^.*\/api\/v1/, "");
@@ -221,13 +222,15 @@ function open(entry: string, data: Data = full) {
 			"/ssl": data.certs,
 			"/ping-matrix": data.pings,
 			"/settings": {},
-			"/traffic/summary": {
-				fleet: {
-					today: { rx: 3 * GIB, tx: GIB, total: 4 * GIB },
-					yesterday: { rx: 6 * GIB, tx: 2 * GIB, total: 8 * GIB },
-				},
-				servers: [],
-			},
+			"/traffic/summary": missingTraffic
+				? {}
+				: {
+						fleet: {
+							today: { rx: 3 * GIB, tx: GIB, total: 4 * GIB },
+							yesterday: { rx: 6 * GIB, tx: 2 * GIB, total: 8 * GIB },
+						},
+						servers: [],
+					},
 		};
 		return new Response(JSON.stringify(bodies[path] ?? []), {
 			status: 200,
@@ -256,6 +259,21 @@ describe("DashboardPage", () => {
 		window.scrollTo = () => {};
 	});
 	afterEach(() => vi.unstubAllGlobals());
+
+	it("puts offline servers first and links directly to their details", async () => {
+		open("/");
+		const first = await screen.findByRole("link", { name: /ir-4.*آفلاین/ }, { timeout: 5000 });
+		expect(first.getAttribute("href")).toBe("/servers/4");
+		expect(first.closest("li")?.previousElementSibling).toBeNull();
+		expect(await within(first).findByText(/۲۷ بازه/, {}, { timeout: 5000 })).toBeTruthy();
+	});
+
+	it("keeps the dashboard visible when the traffic summary is incomplete", async () => {
+		open("/", full, true);
+		await screen.findByRole("region", { name: "آمار ناوگان" });
+		await waitFor(() => expect(within(tile("ترافیک امروز")).getByText("—")).toBeTruthy());
+		expect(within(tile("سرورهای آنلاین")).getByText("۳ از ۴")).toBeTruthy();
+	});
 
 	it("computes the eight tiles from the data", async () => {
 		open("/");

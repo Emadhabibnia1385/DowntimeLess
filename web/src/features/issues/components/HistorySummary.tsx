@@ -132,6 +132,7 @@ export function HistorySummary({
 	];
 	return (
 		<DataTable<IssueSummary>
+			cards="md"
 			ariaLabel={t.issueHistory.summaryLabel}
 			columns={columns}
 			rows={rows}

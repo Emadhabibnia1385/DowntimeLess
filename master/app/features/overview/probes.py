@@ -71,6 +71,12 @@ def _pick(items: List[Tuple[str, int]], proven: Set[Tuple[str, int]], cap: int, 
     return chosen + _rotate(rest, cap - len(chosen), turn) if len(chosen) < cap else chosen
 
 
+def automation_targets(db, ws):
+    for row in db.execute("SELECT config,state FROM automation_rules WHERE workspace_id=? AND kind='dns' AND enabled=1", (ws,)):
+        for ip in json.loads(row["state"]).get("targets", []):
+            yield ip, json.loads(row["config"])["port"]
+
+
 def targets_for_relay(db: sqlite3.Connection, ws: int, now: int, relay_id: Optional[int] = None) -> List[Dict[str, Any]]:
     """The ports a relay of this workspace probes this cycle: proven ports first, then unproven ones in turn.
 
@@ -98,6 +104,10 @@ def targets_for_relay(db: sqlite3.Connection, ws: int, now: int, relay_id: Optio
     out = out[:MAX_TARGETS]
     if relay_id is None:
         return out
+    priority = dict.fromkeys(automation_targets(db, ws))
+    existing = {(t["target"], t["port"]): t for t in out}
+    first = [existing.get((ip, port), {"target": ip, "port": port, "tls": False}) for ip, port in priority]
+    out = (first + [t for key, t in existing.items() if key not in priority])[:MAX_TARGETS]
     seen = {(t["target"], t["port"]) for t in out}
     own: List[Tuple[str, int]] = []
     peers: List[Tuple[str, int]] = []
@@ -147,6 +157,7 @@ def record(db: sqlite3.Connection, server: Any, items: Any, now: int, own_report
         if r["id"] != server["id"]:
             known.add(r["public_ip"])  # foreign servers, and other relays whose forwards it probes
     known |= {d["to"] for d in m.dnat_rules(own_report or {})}
+    known.update(ip for ip, port in automation_targets(db, ws))
     for raw in items[:(MAX_TARGETS + OWN_DNAT_MAX + PEER_FORWARD_MAX) * 2]:
         row = _clean(raw)
         if not row or row[0] not in known:

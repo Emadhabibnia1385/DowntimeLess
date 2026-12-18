@@ -2,6 +2,7 @@
 
 import {
   ColorArea,
+  ColorField,
   ColorPicker,
   ColorSlider,
   ColorSwatch,
@@ -9,6 +10,8 @@ import {
   Label,
   parseColor,
 } from '@heroui/react';
+import { OpenLayer } from '../providers/OpenLayer';
+import { fieldWords } from '../strings/fields';
 
 const HEX = /^#[\da-f]{6}$/i;
 
@@ -26,6 +29,8 @@ type HexColorPickerProps = {
   presets: readonly string[];
   /** The colour the picker opens on when `value` is not one. */
   fallback: string;
+  /** Names the box a hex code is typed or pasted in; «کد رنگ» by default. */
+  hexLabel?: string;
 };
 
 function parse(hex: string, fallback: string) {
@@ -45,6 +50,7 @@ export function HexColorPicker({
   presetsLabel,
   presets,
   fallback,
+  hexLabel = fieldWords.color.hex,
 }: HexColorPickerProps) {
   const color = parse(value, fallback);
   const report = (next: { toString: (format: 'hex') => string }) =>
@@ -55,6 +61,7 @@ export function HexColorPicker({
         <ColorSwatch size="lg" />
       </ColorPicker.Trigger>
       <ColorPicker.Popover className="flex flex-col gap-3">
+        <OpenLayer />
         <ColorArea
           aria-label={label}
           className="max-w-full"
@@ -81,6 +88,13 @@ export function HexColorPicker({
             </ColorSwatchPicker.Item>
           ))}
         </ColorSwatchPicker>
+        {/* A brand colour usually arrives as a code to paste (F13): the box takes it on Enter or blur. */}
+        <ColorField className="gap-1">
+          <Label>{hexLabel}</Label>
+          <ColorField.Group>
+            <ColorField.Input dir="ltr" className="nasim-ltr font-mono" />
+          </ColorField.Group>
+        </ColorField>
       </ColorPicker.Popover>
     </ColorPicker>
   );

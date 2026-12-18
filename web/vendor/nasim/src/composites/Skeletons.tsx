@@ -1,6 +1,6 @@
 import { tv } from 'tailwind-variants';
 import { Skeleton } from '../primitives';
-import { t } from '../strings';
+import * as t from '../strings/base';
 
 const skeletons = tv({
   slots: {
@@ -55,32 +55,38 @@ export function SkeletonRows({
   );
 }
 
-/** A table loading: a header bar and `rows` body rows. */
+// Uneven widths read as text; the same pattern on every row keeps the columns lined up.
+const WIDTHS = ['w-2/3', 'w-1/2', 'w-3/4', 'w-2/5'];
+
+/** A table loading: a header bar and `rows` body rows of `columns` cells (the real table's count). */
 export function TableSkeleton({
   rows = 5,
+  columns = 3,
   label = t.common.loading,
-}: SkeletonProps & { rows?: number }) {
+}: SkeletonProps & { rows?: number; columns?: number }) {
+  const cells = (height: string) =>
+    Array.from({ length: columns }, (_, index) => (
+      <span key={index} className="flex min-w-0 flex-1">
+        <Placeholder className={`${height} ${WIDTHS[index % WIDTHS.length]}`} />
+      </span>
+    ));
   return (
     <div
       role="status"
-      aria-live="polite"
       className="overflow-hidden rounded-xl border border-border"
     >
       <span className="sr-only">{label}</span>
       <div aria-hidden className="flex flex-col">
         <div className="flex gap-4 bg-surface-secondary px-4 py-3">
-          <Placeholder className="h-3 w-1/5" />
-          <Placeholder className="h-3 w-1/4" />
-          <Placeholder className="ms-auto h-3 w-1/6" />
+          {cells('h-3')}
         </div>
         {Array.from({ length: rows }, (_, index) => (
           <div
             key={index}
+            data-slot="skeleton-row"
             className="flex gap-4 border-t border-border px-4 py-3.5"
           >
-            <Placeholder className="h-3.5 w-1/5" />
-            <Placeholder className="h-3.5 w-1/3" />
-            <Placeholder className="ms-auto h-3.5 w-1/6" />
+            {cells('h-3.5')}
           </div>
         ))}
       </div>

@@ -86,6 +86,8 @@ def patch_server(server_id: int, body: ServerPatch, _: Actor = Depends(require("
 def delete_server(server_id: int, _: Actor = Depends(require("admin")), ws: int = Depends(current_workspace),
                   db: sqlite3.Connection = Depends(get_db)):
     row = server_row(db, ws, server_id)
+    if db.execute("SELECT 1 FROM automation_rules WHERE workspace_id=? AND server_id=?", (ws, server_id)).fetchone():
+        raise DLError("server.in_automation")
     changelog.record(db, ws, "server_removed", changelog.label(row), server_id, {"role": row["role"]})
     db.execute("DELETE FROM servers WHERE id=? AND workspace_id=?", (server_id, ws))
 

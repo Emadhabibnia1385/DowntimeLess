@@ -105,6 +105,9 @@ function Level({
 	if (!name || !unit) return <span className="text-muted">{t.notifications.noValue}</span>;
 	return (
 		<div className="flex flex-col gap-1">
+			<span aria-hidden className="text-sm lg:hidden">
+				{label}
+			</span>
 			<div className="flex items-center gap-2">
 				<NumberField
 					name={name}
@@ -178,11 +181,12 @@ function RulesTable({ values, channels }: { values: Values; channels: readonly C
 	const failure = saveSettings.error ?? saveRoutes.error;
 	return (
 		<div className="flex flex-col gap-6">
+			{canManage ? <ChannelsCard channels={channels} /> : null}
 			<FormRoot form={form} className="flex flex-col gap-4" onSubmit={submit}>
 				<p className="text-sm leading-7 text-muted">{t.notifications.intro}</p>
 				<StaticTable
 					caption={t.notifications.tableLabel}
-					className="min-w-[56rem]"
+					className="notification-rules"
 					columns={[
 						t.notifications.colRule,
 						t.notifications.colWarn,
@@ -233,9 +237,9 @@ function RulesTable({ values, channels }: { values: Values; channels: readonly C
 										<SelectField
 											key="channel"
 											name={routeKey(rule.id)}
-											label={<span className="sr-only">{t.notifications.routeOf(title)}</span>}
+											label={<span className="lg:sr-only">{t.notifications.routeOf(title)}</span>}
 											options={options}
-											className="w-52"
+											className="w-full lg:w-52"
 										/>
 									) : (
 										<span key="channel" className="text-muted">
@@ -245,7 +249,7 @@ function RulesTable({ values, channels }: { values: Values; channels: readonly C
 									<SwitchField
 										key="on"
 										name={onKey(rule.id)}
-										label={<span className="sr-only">{t.notifications.enabled(title)}</span>}
+										label={<span className="lg:sr-only">{t.notifications.enabled(title)}</span>}
 										isDisabled={!canManage}
 									/>,
 								],
@@ -270,7 +274,6 @@ function RulesTable({ values, channels }: { values: Values; channels: readonly C
 					<Notice tone="info">{t.notifications.viewOnly}</Notice>
 				)}
 			</FormRoot>
-			{canManage ? <ChannelsCard channels={channels} /> : null}
 		</div>
 	);
 }

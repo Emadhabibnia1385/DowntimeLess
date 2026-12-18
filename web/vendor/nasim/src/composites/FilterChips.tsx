@@ -34,7 +34,9 @@ export function FilterChips({
         <ToggleButton
           key={option.value}
           id={option.value}
-          className="min-h-11 sm:min-h-10"
+          // The soft tint alone was nearly the unchosen grey in dark (audit F15): the chosen chip also
+          // wears an accent edge, inset so the row does not move.
+          className="min-h-11 sm:min-h-10 data-[selected=true]:shadow-[inset_0_0_0_1.5px_var(--accent)]"
         >
           {option.label}
         </ToggleButton>

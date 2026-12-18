@@ -17,7 +17,8 @@ import { formatNumber, t } from '../strings';
 
 const sortableList = tv({
   slots: {
-    list: 'flex flex-col gap-2 outline-none',
+    // A short list at a reading width: on a desktop the move buttons sat a thousand pixels from the name (D22).
+    list: 'flex w-full max-w-xl flex-col gap-2 outline-none',
     row: [
       'flex min-h-14 items-center gap-2 rounded-2xl border border-border bg-surface px-2 py-1.5 text-start outline-none',
       'transition-colors motion-reduce:transition-none',

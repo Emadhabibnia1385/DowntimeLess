@@ -1,17 +1,23 @@
 'use client';
 
-import { Description, FieldError, Label, ListBox } from '@heroui/react';
+import { Description, Label, ListBox } from '@heroui/react';
+import { tv } from 'tailwind-variants';
 import { Select } from '../primitives';
+import { t } from '../strings';
 import {
   type Binding,
   type FieldProps,
   WithBinding,
   describes,
 } from './binding';
+import { FieldMessage } from './fieldMessage';
+
+const root = tv({ base: '' });
 
 type SelectFieldProps = FieldProps &
   Binding<string | null> & {
-    options: { value: string; label: string; isDisabled?: boolean }[];
+    /** The choices, in the order shown; `value` is what the form holds, `label` what the person reads. */
+    options: readonly { value: string; label: string; isDisabled?: boolean }[];
     /** Defaults to «انتخاب کنید». */
     placeholder?: string;
   };
@@ -23,6 +29,9 @@ export function SelectField({
   description,
   isRequired,
   isDisabled,
+  isReadOnly,
+  onBlur,
+  ref,
   className,
   'data-testid': testId,
   options,
@@ -30,7 +39,11 @@ export function SelectField({
   ...binding
 }: SelectFieldProps) {
   return (
-    <WithBinding<string | null> binding={binding as Binding<string | null>}>
+    <WithBinding<string | null>
+      binding={binding as Binding<string | null>}
+      fieldRef={ref}
+      onBlur={onBlur}
+    >
       {(field) => (
         <Select
           fullWidth
@@ -38,25 +51,39 @@ export function SelectField({
           name={field.name}
           placeholder={placeholder}
           value={field.value ?? null}
-          onChange={(key) => field.onChange(key === null ? null : String(key))}
+          // A closed select still chooses with the arrow keys and by typing: read-only, those change nothing.
+          onChange={(key) => {
+            if (!isReadOnly) field.onChange(key === null ? null : String(key));
+          }}
           onBlur={field.onBlur}
           isInvalid={field.isInvalid}
           isRequired={isRequired}
           isDisabled={isDisabled}
-          className={className}
+          // React Aria's select has no read-only state: it stays focusable and simply does not open.
+          isOpen={isReadOnly ? false : undefined}
+          data-readonly={isReadOnly || undefined}
+          className={root({ className })}
           data-testid={testId}
           disabledKeys={options
             .filter((option) => option.isDisabled)
             .map((option) => option.value)}
-          validationBehavior="aria"
+          validationBehavior={field.validationBehavior}
         >
-          <Label>{label}</Label>
+          <Label>
+            {label}
+            {isRequired ? (
+              <span className="sr-only">، {t.validation.requiredMark}</span>
+            ) : null}
+          </Label>
           <Select.Trigger ref={field.inputRef}>
             <Select.Value />
-            <Select.Indicator />
+            {isReadOnly ? null : <Select.Indicator />}
           </Select.Trigger>
           {description ? <Description>{description}</Description> : null}
-          <FieldError>{field.errorMessage}</FieldError>
+          <FieldMessage
+            message={field.errorMessage}
+            limits={{ missing: t.validation.choose }}
+          />
           <Select.Popover>
             <ListBox>
               {options.map((option) => (

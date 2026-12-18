@@ -1,35 +1,9 @@
 'use client';
 
-import { useEffect, useRef, useState } from 'react';
 import { CheckIcon, CopyIcon, DangerIcon } from '../icons';
 import { Button, type ButtonProps } from '../primitives';
-import { t } from '../strings';
-
-// The clipboard API first; a WebView without its permission (Telegram's) still takes execCommand.
-async function writeClipboard(text: string): Promise<boolean> {
-  try {
-    if (navigator.clipboard?.writeText) {
-      await navigator.clipboard.writeText(text);
-      return true;
-    }
-  } catch {
-    // fall through to the older path
-  }
-  try {
-    const area = document.createElement('textarea');
-    area.value = text;
-    area.setAttribute('readonly', '');
-    area.style.position = 'fixed';
-    area.style.opacity = '0';
-    document.body.appendChild(area);
-    area.select();
-    const done = document.execCommand('copy');
-    document.body.removeChild(area);
-    return done;
-  } catch {
-    return false;
-  }
-}
+import * as t from '../strings/base';
+import { useClipboardCopy } from './clipboard';
 
 type CopyButtonProps = {
   /** What is copied, in its canonical form (Latin digits, no separators). */
@@ -42,6 +16,8 @@ type CopyButtonProps = {
   size?: ButtonProps['size'];
   className?: string;
   'data-testid'?: string;
+  /** Told whether the value reached the clipboard, to act only on a copy that happened. */
+  onCopy?: (isCopied: boolean) => void;
 };
 
 // Copies `value` and says so in words, to the eye and to a screen reader (a polite live region). When
@@ -55,29 +31,17 @@ export function CopyButton({
   size = 'sm',
   className,
   'data-testid': testId,
+  onCopy,
 }: CopyButtonProps) {
-  const [state, setState] = useState<'idle' | 'done' | 'failed'>('idle');
-  const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
-  useEffect(
-    () => () => {
-      if (timer.current) clearTimeout(timer.current);
-    },
-    [],
-  );
-
-  async function copy() {
-    const done = await writeClipboard(value);
-    setState(done ? 'done' : 'failed');
-    if (timer.current) clearTimeout(timer.current);
-    if (done) timer.current = setTimeout(() => setState('idle'), 2500);
-  }
+  const { state, copy } = useClipboardCopy(value, onCopy);
 
   return (
     <>
       <Button
         variant={variant}
         size={size}
-        className={className}
+        // 32px on the screen, 44px under a finger
+        className={`pointer-coarse:min-h-11 ${className ?? ''}`}
         data-testid={testId}
         data-state={state}
         onPress={copy}

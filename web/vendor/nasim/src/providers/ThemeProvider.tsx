@@ -17,6 +17,7 @@ import {
   type ThemeMode,
   themeCookie,
 } from './themeMode';
+import { FOLLOW_ATTRIBUTE } from './themeScript';
 
 const STORAGE_KEY = 'nasim-theme';
 const DARK_QUERY = '(prefers-color-scheme: dark)';
@@ -38,9 +39,9 @@ type ThemeContextValue = {
 
 const ThemeContext = createContext<ThemeContextValue | null>(null);
 
-function readStored(): ThemeMode | null {
+function readStored(key: string): ThemeMode | null {
   try {
-    return parseThemeMode(localStorage.getItem(STORAGE_KEY)) ?? null;
+    return parseThemeMode(localStorage.getItem(key)) ?? null;
   } catch {
     return null;
   }
@@ -60,6 +61,16 @@ const lightScheme = (): ColorScheme => 'light';
 // still keeps the hydration pass on what the server rendered (no saved choice) before it is read.
 const neverChanges = () => () => {};
 const noChoice = (): ThemeMode | null => null;
+const onClient = () => true;
+
+function paintedTelegramScheme(): ColorScheme | undefined {
+  if (typeof document === 'undefined') return undefined;
+  const root = document.documentElement;
+  if (root.getAttribute(FOLLOW_ATTRIBUTE) !== 'telegram') return undefined;
+  const theme = root.dataset.theme;
+  return theme === 'light' || theme === 'dark' ? theme : undefined;
+}
+const onServer = () => false;
 
 export type ThemeProviderProps = {
   children: ReactNode;
@@ -80,6 +91,15 @@ export type ThemeProviderProps = {
   font?: string;
   /** The product's own colours (`Palette`); rendered as a stylesheet, on the server too. */
   palette?: Palette;
+  /** The scheme "telegram" mode follows, controlled by the app (`NasimApp`); wins over `setScheme`. */
+  telegramScheme?: ColorScheme;
+  /**
+   * A website's own default scheme (`NasimApp`): what shows until the person picks, and what going
+   * back to forgets the choice.
+   */
+  defaultScheme?: ColorScheme;
+  /** The `localStorage` key the choice is kept under; `nasim-theme` by default. */
+  storageKey?: string;
 };
 
 // The one theme controller (class, data-theme, accent, font on <html>); never HeroUI's useTheme.
@@ -92,18 +112,25 @@ export function ThemeProvider({
   accent,
   font,
   palette,
+  telegramScheme,
+  defaultScheme,
+  storageKey = STORAGE_KEY,
 }: ThemeProviderProps) {
+  const read = useCallback(() => readStored(storageKey), [storageKey]);
   const stored = useSyncExternalStore(
     neverChanges,
-    persist ? readStored : noChoice,
+    persist ? read : noChoice,
     noChoice,
   );
   const [picked, setPicked] = useState<ThemeMode | null>(null);
   const mode =
     picked ?? stored ?? (persist ? initialMode : undefined) ?? defaultMode;
-  const [external, setScheme] = useState<ColorScheme | undefined>(
-    initialScheme,
-  );
+  const [fed, setScheme] = useState<ColorScheme | undefined>(initialScheme);
+  // In a Mini App the no-flash script already painted Telegram's scheme; until the app reports it, that
+  // is the scheme, not the device's (read once, before this provider writes <html> itself).
+  const [painted] = useState(paintedTelegramScheme);
+  const hydrated = useSyncExternalStore(neverChanges, onClient, onServer);
+  const external = telegramScheme ?? fed ?? (hydrated ? painted : undefined);
   const device = useSyncExternalStore(
     subscribeToDevice,
     deviceScheme,
@@ -116,7 +143,11 @@ export function ThemeProvider({
         ? (external ?? device)
         : device;
 
+  // While hydrating, the render holds what the server knew (no saved choice, a light device), not the
+  // page: the server's attributes, the no-flash script and the dark media rule already show the right
+  // theme, and writing the server's guess painted a frame in the wrong one. The real values follow.
   useLayoutEffect(() => {
+    if (!hydrated) return;
     const root = document.documentElement;
     const before = {
       classes: SCHEMES.filter((c) => root.classList.contains(c)),
@@ -131,7 +162,7 @@ export function ThemeProvider({
       if (before.theme === undefined) delete root.dataset.theme;
       else root.dataset.theme = before.theme;
     };
-  }, [scheme]);
+  }, [scheme, hydrated]);
 
   // The accent is fitted against the palette's surfaces when the product has one. Its maths is a
   // chunk of its own: an app that never passes an accent never downloads it.
@@ -169,8 +200,8 @@ export function ThemeProvider({
       // Going back to the default is forgetting the choice, so nothing stale outlives it.
       const kept = next === defaultMode ? null : next;
       try {
-        if (kept) localStorage.setItem(STORAGE_KEY, kept);
-        else localStorage.removeItem(STORAGE_KEY);
+        if (kept) localStorage.setItem(storageKey, kept);
+        else localStorage.removeItem(storageKey);
       } catch {
         // private mode: the choice lasts for this visit only
       }
@@ -180,13 +211,14 @@ export function ThemeProvider({
         // cookies blocked: the next visit starts from the default
       }
     },
-    [persist, defaultMode],
+    [persist, defaultMode, storageKey],
   );
 
+  // What a toggle hands the choice back to: the site's own default where it has one, else the host.
   const automatic: ThemeMode =
-    defaultMode === 'telegram' ? 'telegram' : 'system';
+    defaultScheme ?? (defaultMode === 'telegram' ? 'telegram' : 'system');
   const automaticScheme =
-    automatic === 'telegram' ? (external ?? device) : device;
+    defaultScheme ?? (automatic === 'telegram' ? (external ?? device) : device);
   const value = useMemo(
     () => ({ mode, setMode, scheme, setScheme, automatic, automaticScheme }),
     [mode, setMode, scheme, automatic, automaticScheme],

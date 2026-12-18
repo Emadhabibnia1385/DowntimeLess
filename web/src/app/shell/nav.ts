@@ -1,6 +1,7 @@
 import type { ComponentType, SVGProps } from "react";
 import {
 	AccountIcon,
+	BoltIcon,
 	ChartIcon,
 	DashboardIcon,
 	IssuesIcon,
@@ -25,6 +26,8 @@ export type NavItem = {
 		| "/ssl"
 		| "/panel"
 		| "/api-keys"
+		| "/assistant"
+		| "/automation"
 		| "/members"
 		| "/account";
 	label: string;
@@ -45,6 +48,8 @@ export const NAV: readonly NavItem[] = [
 	{ to: "/ssl", label: t.nav.ssl, icon: ShieldIcon },
 	{ to: "/panel", label: t.nav.panel, icon: PanelIcon, panelOnly: true },
 	{ to: "/members", label: t.nav.members, icon: UsersIcon, ownerOnly: true },
+	{ to: "/assistant", label: t.assistant.title, icon: BoltIcon, ownerOnly: true },
+	{ to: "/automation", label: t.automation.title, icon: ShieldIcon, ownerOnly: true },
 	{ to: "/api-keys", label: t.nav.apiKeys, icon: KeyIcon, ownerOnly: true },
 	{ to: "/account", label: t.nav.account, icon: AccountIcon },
 ];

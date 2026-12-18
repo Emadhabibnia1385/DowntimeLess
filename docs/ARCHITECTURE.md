@@ -141,6 +141,31 @@ Everything the panel shows comes from the same JSON API. A program (Claude, a sc
 - Keys can never queue `reboot` / `apt_upgrade_safe` / `self_update`, never manage users or keys; a signed-in human does that.
 - `/llms.txt` describes the API for agents, `/api/openapi.json` is the schema, `docs/openapi.json` is the committed copy.
 
+## Incident agent, key vault and uptime (`master/app/automation.py`, `engine.py`, `failover.py`, `vault.py`, `features/uptime/`)
+
+Owner-only (session, never an API key). User-facing description in Persian: `docs/AUTOMATION.fa.md`.
+
+- **Vault** (`vault.py`, `features/credentials/`): model keys and Cloudflare tokens are sealed with Fernet (`data_dir/automation.key`),
+  bound to (workspace, credential id). The API returns only the last four characters; `/credentials/{id}/test` reports a status
+  word and never the provider body. A credential in use by a rule cannot be deleted.
+- **Rules** (`automation_rules`): `recovery` (one per server; restart one allowed `systemd` unit, ask-or-auto approval, cooldown, attempt
+  cap) and `dns` (many per server; A/AAAA/CNAME, dry-run first, live after an explicit switch). Approvals live in `approvals`; a
+  decision builds the job from the stored action only, as the deciding human, and is idempotent (`UPDATE ... WHERE status='pending'`).
+- **Engine** (`engine.py`): one scheduler thread, 30 s tick, a small thread pool, a lock per server. Notifications are de-duplicated by a
+  signature, retried after 300 s when undelivered, and acknowledged with a button. The AI analysis is optional, rate-limited
+  per rule, and only writes a cause into the message.
+- **DNS failover** (`failover.py`): the verdict needs two online relays that each agree over three spaced probes and a port proven
+  in the last 24 h. A write is preceded by a persisted `intent`; a write that did not take effect is rolled back and retried after
+  60 s; at most two removals per six hours; the last healthy record is never removed; a record that differs from our ledger is a
+  `conflict` and is left alone; MX/TXT/NS/SRV are shown as dependents, never changed. Restoring waits for 5 minutes of stable
+  uptime, but noticing that a record is already back does not.
+- **Audit** (`audit.py`, table `automation_log`): every rule change, decision and write; pruned after 180 days.
+- **Uptime** (`GET /servers/{id}/uptime`, `GET /uptime`): three separate sources, never blended: agent heartbeat (`metrics`, 90 d),
+  real service connections (`probes`, 48 h) and ICMP (`pings`, 7 d). `complete=false` plus `covered_s` tells the UI that a window is
+  only partly covered; a bucket without data is `nodata`, never 0 % or 100 %.
+- **Assistant** (`POST /assistant/chat`): a stored credential id, never a key in the request; the prompt holds ids, roles, status
+  and numbers only (no names, IPs or evidence); the reply is redacted for the key and is read-only advice.
+
 ## Reports and the AI briefing (`master/app/features/reports/`)
 
 Everything is computed on the master from data it already holds, so an assistant reads one document instead of gathering

@@ -4,6 +4,7 @@
  * DowntimeLess
  * OpenAPI spec version: 0.1.0
  */
+import type { OverviewReportHistory } from "./overviewReportHistory";
 
 export interface Overview {
 	issues_critical: number;
@@ -11,6 +12,7 @@ export interface Overview {
 	offline: number;
 	online: number;
 	pending: number;
+	report_history?: OverviewReportHistory;
 	rx_bytes_24h: number;
 	servers_total: number;
 	tx_bytes_24h: number;

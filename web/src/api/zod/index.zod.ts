@@ -1,7 +1,10 @@
 export * from "./agent/agent.zod";
+export * from "./assistant/assistant.zod";
 export * from "./auth/auth.zod";
+export * from "./automation/automation.zod";
 export * from "./categories/categories.zod";
 export * from "./checks/checks.zod";
+export * from "./credentials/credentials.zod";
 export * from "./issues/issues.zod";
 export * from "./keys/keys.zod";
 export * from "./links/links.zod";
@@ -14,3 +17,4 @@ export * from "./settings/settings.zod";
 export * from "./ssl/ssl.zod";
 export * from "./telegram/telegram.zod";
 export * from "./traffic/traffic.zod";
+export * from "./uptime/uptime.zod";

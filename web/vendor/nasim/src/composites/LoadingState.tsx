@@ -25,7 +25,13 @@ export function LoadingState({
 }: LoadingStateProps) {
   return (
     <output className={loadingState({ size })}>
-      <Spinner aria-hidden size={size === 'inline' ? 'sm' : 'lg'} />
+      {/* The soft accent text colour, not the accent fill: a deep indigo vanished on the dark page (audit O11). */}
+      <Spinner
+        aria-hidden
+        color="current"
+        className="text-accent-soft-foreground"
+        size={size === 'inline' ? 'sm' : 'lg'}
+      />
       <span className="text-sm">{label}</span>
     </output>
   );

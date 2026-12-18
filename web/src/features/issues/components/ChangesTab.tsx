@@ -108,6 +108,7 @@ export function ChangesTab({
 									<EmptyState title={C.emptyTitle} description={C.empty} />
 								) : (
 									<DataTable<EventOut>
+										cards="md"
 										ariaLabel={C.tableLabel}
 										getRowId={(row) => String(row.id)}
 										rows={rows}

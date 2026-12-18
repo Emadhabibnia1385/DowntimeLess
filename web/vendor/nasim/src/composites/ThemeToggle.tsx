@@ -1,7 +1,7 @@
 'use client';
 
 import { useSyncExternalStore } from 'react';
-import { MoonIcon, SunIcon } from '../icons';
+import { MoonIcon, SunIcon } from '../chromeIcons';
 import { Button } from '../primitives';
 import { useTheme } from '../providers/ThemeProvider';
 
@@ -30,7 +30,9 @@ export function ThemeToggle({
     () => false,
   );
   const next = scheme === 'dark' ? 'light' : 'dark';
-  const label = next === 'light' ? lightLabel : darkLabel;
+  // The name waits too: a dark device hydrated «حالت روشن» over the server's «حالت تیره», a mismatch
+  // React reports and never patches.
+  const label = ready && next === 'light' ? lightLabel : darkLabel;
   return (
     <Button
       isIconOnly

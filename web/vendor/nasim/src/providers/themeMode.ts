@@ -5,6 +5,35 @@ export type ThemeMode = 'system' | 'light' | 'dark' | 'telegram';
 
 export const THEME_MODES: ThemeMode[] = ['system', 'light', 'dark', 'telegram'];
 
+/**
+ * Where the scheme comes from, as one decision. `site`: the device until the person picks one, which is
+ * saved. `light` or `dark`: fixed, nothing saved. `telegram`: the Mini App's scheme, nothing saved.
+ */
+export type NasimTheme = 'site' | ColorScheme | 'telegram';
+
+/** What a website may set about its own theme; only the `site` theme saves a choice. */
+export type SiteThemeOptions = {
+  /** The scheme until the person picks one, instead of the device's. */
+  defaultScheme?: ColorScheme;
+  /** The `localStorage` key the choice is kept under, instead of `nasim-theme`. */
+  storageKey?: string;
+};
+
+/** The older provider's `defaultMode` and `persist` for a theme: what its callers set by hand. */
+export function themeProps(
+  theme: NasimTheme,
+  { defaultScheme, storageKey }: SiteThemeOptions = {},
+): SiteThemeOptions & { defaultMode: ThemeMode; persist: boolean } {
+  if (theme === 'site')
+    return {
+      defaultMode: defaultScheme ?? 'system',
+      persist: true,
+      defaultScheme,
+      storageKey,
+    };
+  return { defaultMode: theme, persist: false };
+}
+
 /** The cookie that carries the saved choice to the server, so the first byte is in the right theme. */
 export const THEME_COOKIE = 'nasim-theme';
 

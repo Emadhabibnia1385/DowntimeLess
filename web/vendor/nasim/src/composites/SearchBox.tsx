@@ -8,7 +8,10 @@ type SearchBoxProps = {
   label: string;
   value: string;
   onChange: (value: string) => void;
+  /** Enter: a list that waits for a pause in typing searches at once. */
+  onSubmit?: (value: string) => void;
   placeholder?: string;
+  isDisabled?: boolean;
 };
 
 // A search box outside a form: the clear button and Escape empty it; the button is labelled.
@@ -16,10 +19,19 @@ export function SearchBox({
   label,
   value,
   onChange,
+  onSubmit,
   placeholder,
+  isDisabled,
 }: SearchBoxProps) {
   return (
-    <SearchField fullWidth aria-label={label} value={value} onChange={onChange}>
+    <SearchField
+      fullWidth
+      aria-label={label}
+      value={value}
+      onChange={onChange}
+      onSubmit={onSubmit}
+      isDisabled={isDisabled}
+    >
       <SearchField.Group>
         <SearchField.SearchIcon />
         <SearchField.Input placeholder={placeholder ?? label} />

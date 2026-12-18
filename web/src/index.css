@@ -6,6 +6,87 @@
 /* Tailwind skips node_modules, where the workspace link lives, so it reads the real folder. */
 @source "../vendor/nasim/src";
 
+main {
+	font-variant-numeric: tabular-nums;
+}
+main h1,
+main h2 {
+	text-wrap: balance;
+}
+main .fleet-stats > * {
+	border-inline-start: 3px solid var(--border);
+}
+main .fleet-stats > :first-child {
+	border-inline-start-color: var(--accent);
+}
+main .fleet-stats > :nth-child(2) {
+	border-inline-start-color: var(--warning);
+}
+main .fleet-stats > :is(:nth-child(3), :nth-child(4)) {
+	border-inline-start-color: var(--info);
+}
+main tbody tr:hover {
+	background-color: var(--surface-secondary);
+}
+main [data-testid="data-cards"] li {
+	overflow-wrap: anywhere;
+	white-space: normal;
+}
+main [data-testid="data-cards"] dl > div {
+	border-block-start: 1px solid var(--separator);
+	padding-block-start: 8px;
+}
+@media (width < 64rem) {
+	main .notification-rules,
+	main .notification-rules tbody {
+		display: block;
+		min-width: 0;
+		width: 100%;
+	}
+	main .notification-rules thead {
+		position: absolute;
+		clip-path: inset(50%);
+		width: 1px;
+		height: 1px;
+		overflow: hidden;
+	}
+	main .notification-rules tr {
+		display: grid;
+		grid-template-columns: repeat(auto-fit, minmax(min(100%, 12rem), 1fr));
+		gap: 12px;
+		padding: 16px;
+		border-block-end: 1px solid var(--border);
+	}
+	main .notification-rules tr > :first-child {
+		grid-column: 1 / -1;
+	}
+	main .notification-rules :is(td, th) {
+		display: block;
+		min-width: 0;
+		padding: 0;
+		white-space: normal;
+		height: auto;
+	}
+	main .notification-rules td:empty {
+		display: none;
+	}
+}
+@media (width < 48rem) {
+	main .text-xs {
+		font-size: 0.875rem;
+	}
+	main [data-testid="data-cards"] :is(dd, dt) {
+		white-space: normal;
+	}
+	main [data-testid="data-cards"] :is(pre, code) {
+		max-width: 100%;
+		overflow: auto;
+	}
+	main .button {
+		min-height: var(--nasim-tap-target);
+	}
+}
+
 /* Phone menu: the account block (install, user, theme) rests at the very bottom. */
 [data-slot="drawer-body"] {
 	display: flex;

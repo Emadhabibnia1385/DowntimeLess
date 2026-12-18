@@ -4,7 +4,8 @@ import { Alert } from '@heroui/react';
 import type { ReactNode } from 'react';
 import { tv } from 'tailwind-variants';
 
-const notice = tv({ base: 'border border-border' });
+// The tone's tint and edge live in tokens.css on HeroUI's alert, so a raw Alert wears them too.
+const notice = tv({ base: '' });
 
 const STATUS = {
   info: 'accent',

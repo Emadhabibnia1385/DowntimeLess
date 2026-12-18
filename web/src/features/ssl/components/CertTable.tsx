@@ -120,6 +120,7 @@ export function CertTable({ canManage }: { canManage: boolean }) {
 		<div className="flex flex-col gap-4">
 			<SslToolbar status={status} onStatus={setStatus} query={query} onQuery={setQuery} />
 			<DataTable
+				cards="md"
 				ariaLabel={t.ssl.tableLabel}
 				columns={columns}
 				rows={rows}

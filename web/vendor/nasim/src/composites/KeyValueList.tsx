@@ -5,7 +5,8 @@ const keyValueList = tv({
   slots: {
     root: 'flex flex-col divide-y divide-separator',
     row: 'flex gap-x-4 gap-y-1 py-3 first:pt-0 last:pb-0',
-    label: 'shrink-0 text-sm text-muted',
+    // Never squeezed by its value, never wider than the row: a label longer than the row wraps.
+    label: 'max-w-full shrink-0 text-sm text-muted',
     value: 'min-w-0 break-words text-sm font-medium text-foreground',
   },
   variants: {
@@ -25,13 +26,31 @@ const keyValueList = tv({
         value: 'font-normal',
       },
     },
-    ltr: { true: { value: 'break-all font-mono' } },
+    // The island's rule (tokens.css): Latin digits as typed, aligned by the row, broken only where it must.
+    ltr: { true: { value: 'nasim-ltr font-mono' } },
     numeric: { true: { value: 'tabular-nums' } },
+    // The row that sums up the ones above it: a heavier line, the figure a size up.
+    total: {
+      true: {
+        row: 'border-t border-border',
+        label: 'font-medium text-foreground',
+        value: 'text-base font-semibold',
+      },
+    },
   },
-  // LTR text: in two columns the value is at the row's end (left in RTL); stacked, at the start.
+  // A value with dir="ltr" reads text-start and text-end left to right, so each side names the page's
+  // own direction too (from the list's): split at the row's end, stacked at the start.
   compoundVariants: [
-    { layout: 'split', ltr: true, class: { value: 'text-start' } },
-    { layout: 'stacked', ltr: true, class: { value: 'text-end' } },
+    {
+      layout: 'split',
+      ltr: true,
+      class: { value: 'text-start [dl:dir(ltr)_&]:text-end' },
+    },
+    {
+      layout: 'stacked',
+      ltr: true,
+      class: { value: 'text-end [dl:dir(ltr)_&]:text-start' },
+    },
   ],
   defaultVariants: { layout: 'split' },
 });
@@ -45,6 +64,8 @@ type KeyValueItem = {
   ltr?: boolean;
   /** Numbers that line up with other rows: balances, prices, countdowns. */
   numeric?: boolean;
+  /** The row that sums up the others (a total, an amount due): set apart and a size up. */
+  total?: boolean;
 };
 
 type KeyValueListProps = {
@@ -59,8 +80,8 @@ export function KeyValueList({ items, layout, className }: KeyValueListProps) {
     <dl className={keyValueList({ layout }).root({ className })}>
       {items.map((item, index) => {
         if (!item) return null;
-        const { id, label, value, ltr, numeric } = item;
-        const slots = keyValueList({ layout, ltr, numeric });
+        const { id, label, value, ltr, numeric, total } = item;
+        const slots = keyValueList({ layout, ltr, numeric, total });
         return (
           <div key={id ?? index} className={slots.row()}>
             <dt className={slots.label()}>{label}</dt>

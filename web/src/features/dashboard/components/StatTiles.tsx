@@ -12,7 +12,7 @@ import { fleetAverages, issueCounts } from "../lib/stats";
 
 // Compact type so eight tiles fit one row beside the sidebar.
 const TILE =
-	"gap-1 p-3 sm:p-3 [&>div:first-child>p]:text-xs [&>div:nth-child(2)]:text-xl [&>p]:text-[11px] [&>p]:leading-5";
+	"gap-1 p-4 sm:p-4 [&>div:first-child>p]:text-xs [&>div:nth-child(2)]:text-xl [&>p]:text-xs [&>p]:leading-5";
 const COPY = t.dashboard.tiles;
 
 type Shown = { value: string; hint?: string };
@@ -73,13 +73,15 @@ export function StatTiles({ range }: { range: Range }) {
 	const todayTraffic = (data: {
 		fleet: { today: { total: number }; yesterday: { total: number } };
 	}) => {
+		if (!Number.isFinite(data?.fleet?.today?.total)) return { value: t.common.none };
 		const { value, unit } = sized(data.fleet.today.total);
+		if (!Number.isFinite(data.fleet.yesterday?.total)) return { value, hint: unit };
 		return { value, hint: `${unit} · ${COPY.yesterday(formatBytes(data.fleet.yesterday.total))}` };
 	};
 	return (
 		<section
 			aria-label={t.dashboard.statsLabel}
-			className="grid grid-cols-2 gap-3 sm:grid-cols-4 xl:grid-cols-8 xl:gap-2"
+			className="fleet-stats grid grid-cols-2 gap-3 sm:grid-cols-4"
 		>
 			<Tile
 				label={COPY.servers}

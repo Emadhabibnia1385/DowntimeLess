@@ -67,6 +67,7 @@ export function KeysTable() {
 	return (
 		<>
 			<DataTable
+				cards="md"
 				ariaLabel={t.apiKeys.tableLabel}
 				columns={columns}
 				rows={keys.data}
