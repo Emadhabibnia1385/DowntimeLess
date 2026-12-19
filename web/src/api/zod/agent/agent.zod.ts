@@ -66,13 +66,11 @@ export const AgentReportBody = zod.object({
 	tcp_retrans_pct: zod.union([zod.number(), zod.null()]).optional(),
 });
 
-export const agentReportResponseAcctPeersDefault = [];
 export const agentReportResponsePeersDefault = [];
 export const agentReportResponseProbeTargetsItemTlsDefault = false;
 export const agentReportResponseProbeTargetsDefault = [];
 
 export const AgentReportResponse = zod.object({
-	acct_peers: zod.array(zod.string()).default(agentReportResponseAcctPeersDefault),
 	interval_s: zod.int(),
 	jobs: zod.array(
 		zod.object({

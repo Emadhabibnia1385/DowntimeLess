@@ -21,7 +21,5 @@ export interface CapacityRow {
 	server_id: number;
 	sibling_group: string | null;
 	steal_peak: number | null;
-	traffic_bytes: number;
-	traffic_growth_pct: number | null;
 	vs_sibling_median: number | null;
 }

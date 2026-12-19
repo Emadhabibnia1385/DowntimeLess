@@ -1,4 +1,4 @@
-from typing import Dict, List, Literal, Optional
+from typing import List, Literal, Optional
 
 from pydantic import BaseModel, Field
 
@@ -103,7 +103,7 @@ class ListenerDrop(BaseModel):
 
 
 class IgnoreSet(BaseModel):
-    kind: Literal["container", "node", "inbound", "dnat"]
+    kind: Literal["container", "dnat"]
     name: str = Field(default="", max_length=128)
     ignored: bool = True
 
@@ -112,62 +112,3 @@ class IgnoreOut(BaseModel):
     kind: str
     name: str
     ignored: bool
-
-
-class PanelNode(BaseModel):
-    id: int
-    name: str
-    address: Optional[str] = None
-    port: Optional[int] = None
-    status: str
-    message: Optional[str] = None
-    enabled: bool
-    ignored: bool
-    users_last: Optional[int] = None
-    bytes_last: Optional[int] = None
-    users_median: Optional[float] = None
-    bytes_median: Optional[int] = None
-    users_pct: Optional[float] = None
-    bytes_pct: Optional[float] = None
-    others_pct: Optional[float] = None
-    dropped: bool
-    down_s: Optional[int] = None
-    unavailable_10m: Optional[int] = None
-
-
-class Reseller(BaseModel):
-    name: str
-    used: int
-    limit: int
-    used_pct: float
-    per_hour: Optional[int] = None
-    hours_left: Optional[float] = None
-    level: str
-
-
-class InboundTag(BaseModel):
-    tag: str
-    ignored: bool
-
-
-class PanelHost(BaseModel):
-    server_id: int
-    server_name: str
-    reported_at: Optional[int] = None
-    version: Optional[str] = None
-    errors: List[str]
-    panel_error: Optional[str] = None
-    available: bool
-    hour_start: Optional[int] = None
-    nodes: List[PanelNode]
-    resellers: List[Reseller]
-    user_status: Optional[Dict[str, int]] = None
-    inbounds_without_group: List[InboundTag]
-
-
-class PanelOut(BaseModel):
-    generated_at: int
-    reseller_warn: float
-    reseller_crit: float
-    node_drop_pct: float
-    panels: List[PanelHost]

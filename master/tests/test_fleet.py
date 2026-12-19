@@ -231,7 +231,7 @@ def test_an_alert_switched_off_is_not_listed_and_comes_back_when_switched_on(own
     report(owner, key, disk_used_gb=96, failed_units=["x.service"])
     assert {"disk", "failed_units"} <= {i["code"] for i in owner.get("/api/v1/issues").json()}
     got = owner.get("/api/v1/settings").json()
-    assert got["on_disk"] == 1 and got["on_offline"] == 1 and got["ssl_warn_days"] == 21
+    assert got["on_disk"] == 1 and got["on_offline"] == 1 and "ssl_warn_days" not in got
     assert owner.put("/api/v1/settings", json={"on_disk": False, "on_failed_units": 0}).json()["on_disk"] == 0
     assert {"disk", "failed_units"}.isdisjoint(i["code"] for i in owner.get("/api/v1/issues").json())
     owner.put("/api/v1/settings", json={"on_disk": 1, "disk_warn": 99})

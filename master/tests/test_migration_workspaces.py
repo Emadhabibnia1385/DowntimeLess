@@ -62,6 +62,28 @@ def _at_013(path, applied_after=()):
     return db
 
 
+class _Before:
+    """The migrations folder as it stood before `stop`."""
+
+    def __init__(self, stop):
+        self.stop = stop
+
+    def glob(self, pattern):
+        return [f for f in MIGRATIONS.glob(pattern) if f.name < self.stop]
+
+
+def migrate_before_024(db):
+    """These tests are about what the older migrations did to tables that 024 later drops, so they stop short of it."""
+    from app import db as db_mod
+
+    real = db_mod.MIGRATIONS
+    db_mod.MIGRATIONS = _Before("024")
+    try:
+        migrate(db)
+    finally:
+        db_mod.MIGRATIONS = real
+
+
 def _rows(db, table, drop=()):
     cols = [r["name"] for r in db.execute("PRAGMA table_info(%s)" % table) if r["name"] not in drop]
     return sorted(tuple(r) for r in db.execute("SELECT %s FROM %s" % (", ".join(cols), table))), cols
@@ -72,7 +94,7 @@ def migrated(tmp_path, request):
     db = _at_013(tmp_path / "downtimeless.db", request.param)
     before = {t: _rows(db, t) for t in TABLES}
     assert all(before[t][0] for t in TABLES), [t for t in TABLES if not before[t][0]]  # every table really has a row
-    migrate(db)
+    migrate_before_024(db)
     yield db, before
     db.close()
 
@@ -127,7 +149,7 @@ def test_keys_are_per_workspace_now(migrated):
 def test_migrating_twice_changes_nothing(migrated):
     db, _ = migrated
     snap = {t: _rows(db, t) for t in TABLES + ("workspaces", "workspace_members")}
-    migrate(db)
+    migrate_before_024(db)
     assert {t: _rows(db, t) for t in snap} == snap
 
 

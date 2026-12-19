@@ -25,7 +25,6 @@ def test_a_full_key_can_do_everything_the_owner_does(owner):
     jobs = "/api/v1/servers/%d/jobs" % sid
     for kind in ("ping", "reboot", "apt_upgrade_safe", "self_update"):
         assert owner.post(jobs, json={"kind": kind, "args": {"target": "127.0.0.1"}}, headers=h).status_code == 201, kind
-    assert owner.post(jobs, json={"kind": "cert_renew", "args": {"name": "a.example.com"}}, headers=h).status_code == 201
     assert owner.post("/api/v1/servers", json={"name": "new"}, headers=h).status_code == 201
     assert owner.get("/api/v1/keys", headers=h).status_code == 200
     # but a key never mints or revokes keys: that needs the owner signed in

@@ -1,5 +1,4 @@
 import json
-import re
 import sqlite3
 import time
 from typing import List
@@ -37,8 +36,8 @@ def create_server(body: ServerCreate, _: Actor = Depends(require("admin")), ws: 
     token = new_token(24)
     cols = svc.role_columns(body.role)
     cur = db.execute(
-        "INSERT INTO servers (workspace_id, name, alias, role, panel_only, category_id, enroll_hash, created_at, permission, acct_on) "
-        "VALUES (?,?,?,?,?,?,?,?,'full',1)",
+        "INSERT INTO servers (workspace_id, name, alias, role, panel_only, category_id, enroll_hash, created_at, permission) "
+        "VALUES (?,?,?,?,?,?,?,?,'full')",
         (ws, body.name, body.alias, cols["role"], cols["panel_only"], _category(db, ws, body.category_id), digest(token), int(time.time())),
     )
     changelog.record(db, ws, "server_added", "%s (%s)" % (body.name, body.role), cur.lastrowid, {"role": body.role})
@@ -65,9 +64,8 @@ def patch_server(server_id: int, body: ServerPatch, _: Actor = Depends(require("
                  db: sqlite3.Connection = Depends(get_db)):
     before = server_row(db, ws, server_id)
     changes = body.model_dump(exclude_none=True)
-    for flag in ("acct_on", "count_upload"):
-        if flag in changes:
-            changes[flag] = 1 if changes[flag] else 0
+    if "count_upload" in changes:
+        changes["count_upload"] = 1 if changes["count_upload"] else 0
     for nullable in ("quota_gb", "quota_reset_day"):  # null clears these; leaving them out keeps them
         if nullable in body.model_fields_set:
             changes[nullable] = getattr(body, nullable)

@@ -20,14 +20,7 @@ import type {
 	UseQueryResult,
 } from "@tanstack/react-query";
 
-import type {
-	HTTPValidationError,
-	HostHealth,
-	IgnoreOut,
-	IgnoreSet,
-	ListenerDrop,
-	PanelOut,
-} from "../model";
+import type { HTTPValidationError, HostHealth, IgnoreOut, IgnoreSet, ListenerDrop } from "../model";
 
 import { apiFetch } from "../../transport";
 import type { ErrorType } from "../../transport";
@@ -49,119 +42,6 @@ const withQueryKey = <T extends object, K>(query: T, queryKey: K): T & { queryKe
 	}
 	return result;
 };
-
-export const getChecksPanelUrl = () => {
-	return `/api/v1/panel`;
-};
-
-/**
- * @summary Panel View
- */
-export const checksPanel = async (options?: Parameters<typeof apiFetch>[1]): Promise<PanelOut> => {
-	return apiFetch<PanelOut>(getChecksPanelUrl(), {
-		...options,
-		method: "GET",
-	});
-};
-
-export const getChecksPanelQueryKey = () => {
-	return [`/api/v1/panel`] as const;
-};
-
-export const useChecksPanelQueryOptions = <
-	TData = Awaited<ReturnType<typeof checksPanel>>,
-	TError = ErrorType<HTTPValidationError>,
->(options?: {
-	query?: Partial<UseQueryOptions<Awaited<ReturnType<typeof checksPanel>>, TError, TData>>;
-	request?: SecondParameter<typeof apiFetch>;
-}) => {
-	const { query: queryOptions, request: requestOptions } = options ?? {};
-
-	const queryKey = queryOptions?.queryKey ?? getChecksPanelQueryKey();
-
-	const queryFn: QueryFunction<Awaited<ReturnType<typeof checksPanel>>> = ({ signal }) =>
-		checksPanel({ signal, ...requestOptions });
-
-	const customOptions = queryDefaults({ queryKey, queryFn, ...queryOptions });
-
-	return customOptions as UseQueryOptions<
-		Awaited<ReturnType<typeof checksPanel>>,
-		TError,
-		TData
-	> & { queryKey: DataTag<QueryKey, TData, TError> };
-};
-
-export type ChecksPanelQueryResult = NonNullable<Awaited<ReturnType<typeof checksPanel>>>;
-export type ChecksPanelQueryError = ErrorType<HTTPValidationError>;
-
-export function useChecksPanel<
-	TData = Awaited<ReturnType<typeof checksPanel>>,
-	TError = ErrorType<HTTPValidationError>,
->(
-	options: {
-		query: Partial<UseQueryOptions<Awaited<ReturnType<typeof checksPanel>>, TError, TData>> &
-			Pick<
-				DefinedInitialDataOptions<
-					Awaited<ReturnType<typeof checksPanel>>,
-					TError,
-					Awaited<ReturnType<typeof checksPanel>>
-				>,
-				"initialData"
-			>;
-		request?: SecondParameter<typeof apiFetch>;
-	},
-	queryClient?: QueryClient,
-): DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
-export function useChecksPanel<
-	TData = Awaited<ReturnType<typeof checksPanel>>,
-	TError = ErrorType<HTTPValidationError>,
->(
-	options?: {
-		query?: Partial<UseQueryOptions<Awaited<ReturnType<typeof checksPanel>>, TError, TData>> &
-			Pick<
-				UndefinedInitialDataOptions<
-					Awaited<ReturnType<typeof checksPanel>>,
-					TError,
-					Awaited<ReturnType<typeof checksPanel>>
-				>,
-				"initialData"
-			>;
-		request?: SecondParameter<typeof apiFetch>;
-	},
-	queryClient?: QueryClient,
-): UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
-export function useChecksPanel<
-	TData = Awaited<ReturnType<typeof checksPanel>>,
-	TError = ErrorType<HTTPValidationError>,
->(
-	options?: {
-		query?: Partial<UseQueryOptions<Awaited<ReturnType<typeof checksPanel>>, TError, TData>>;
-		request?: SecondParameter<typeof apiFetch>;
-	},
-	queryClient?: QueryClient,
-): UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
-/**
- * @summary Panel View
- */
-
-export function useChecksPanel<
-	TData = Awaited<ReturnType<typeof checksPanel>>,
-	TError = ErrorType<HTTPValidationError>,
->(
-	options?: {
-		query?: Partial<UseQueryOptions<Awaited<ReturnType<typeof checksPanel>>, TError, TData>>;
-		request?: SecondParameter<typeof apiFetch>;
-	},
-	queryClient?: QueryClient,
-): UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
-	const queryOptions = useChecksPanelQueryOptions(options);
-
-	const query = useQuery(queryOptions, queryClient) as UseQueryResult<TData, TError> & {
-		queryKey: DataTag<QueryKey, TData, TError>;
-	};
-
-	return withQueryKey(query, queryOptions.queryKey);
-}
 
 export const getChecksHostHealthUrl = (serverId: number) => {
 	return `/api/v1/servers/${serverId}/host-health`;
@@ -296,7 +176,7 @@ export const getChecksSetIgnoreUrl = (serverId: number) => {
 };
 
 /**
- * Retire a container or a panel node, mark an inbound as group-less on purpose, or accept that DNAT is gone.
+ * Retire a container or accept that DNAT is gone.
  * @summary Set Ignore
  */
 export const checksSetIgnore = async (

@@ -24,8 +24,8 @@ _FEATURES = Path(__file__).resolve().parents[1]
 def _issue_sources() -> str:
     """The text of the files that raise issues, so a detector counts as live only when its code is really there."""
     text = ""
-    for rel in ("overview/service.py", "overview/detectors.py", "overview/forwards.py", "ssl/service.py", "checks/host.py",
-                "checks/panel.py", "checks/drift.py", "checks/quality.py", "overview/matrix.py", "overview/tunnel_events.py"):
+    for rel in ("overview/service.py", "overview/detectors.py", "overview/forwards.py", "checks/host.py",
+                "checks/drift.py", "checks/quality.py", "overview/matrix.py", "overview/tunnel_events.py"):
         try:
             text += (_FEATURES / rel).read_text(encoding="utf-8")
         except OSError:
@@ -208,37 +208,6 @@ _ENTRIES: List[Dict[str, Any]] = [
        ["Never conclude from ping alone and never from a single relay (the panel only raises it when relays agree)",
         "Do not touch DNS before two independent probes and the exit side agree (incident 40)"],
        ["iran-filtering.md sections 1, 3, 4", "incidents.md 8, 40"]),
-
-    _p("ssl_expiry", "cert", "Certificate expiring or invalid",
-       "گواهی نزدیک انقضا یا نامعتبر است؛ علت شکست تمدید را بخوانید و بعد از تمدید در مسیر پنل/نود کپی و ریستارت کنید.", "live",
-       ["Auto-renew off or failing", "Renewal depends on a relay forwarding port 80 that a cleanup removed (incident 11)",
-        "Names now point at in-country relays, so HTTP validation from abroad fails (pasarguard section 20)",
-        "Renewed but never deployed to the panel or node certificate paths"],
-       ["certbot certificates", "systemctl list-timers | grep certbot", "journalctl -u certbot --since -7d --no-pager | tail -50",
-        "openssl s_client -connect HOST:443 -servername HOST </dev/null 2>/dev/null | openssl x509 -noout -dates",
-        "ss -ltn | grep ':80 '"],
-       ["certbot renew (job cert_renew), then copy fullchain.pem and privkey.pem to the paths in UVICORN_SSL_CERTFILE/KEYFILE and restart the panel",
-        "When names point at in-country relays move the certificate to DNS-01 validation before it expires"],
-       ["Never remove a relay's port 80 forward in a cleanup (incident 11)",
-        "Do not turn Cloudflare's proxy off before the panel has its own certificate for the name (pasarguard section 20)"],
-       ["incidents.md 11", "pasarguard.md sections 11, 20", "tunnels.md section 3"]),
-
-    _p("ssl_auto_renew_off", "cert", "Certificate auto-renew not active",
-       "تمدید خودکار گواهی‌ها فعال نیست؛ certbot.timer را بررسی و در صورت تأیید مالک فعال کنید.", "live",
-       ["certbot.timer disabled or not running", "Cron renewal removed", "Certificates from acme.sh without its cron"],
-       ["systemctl list-timers | grep certbot", "systemctl is-enabled certbot.timer", "crontab -l | grep -E 'certbot|acme'"],
-       ["systemctl enable --now certbot.timer, or restore the renewal cron"],
-       ["Do not delete certificates (job cert_delete) unless you proved nothing uses them"],
-       ["pasarguard.md section 20", "incidents.md 11"]),
-
-    _p("ssl_renew_failed", "cert", "Last certbot renewal failed",
-       "آخرین تمدید خودکار certbot ناموفق بوده؛ معمولاً DNS، پورت ۸۰ یا مسیر .well-known علت است.", "live",
-       ["DNS no longer points where validation expects", "Port 80 not forwarded or taken by another service",
-        "The .well-known challenge path blocked", "Names moved behind in-country relays so validators abroad cannot reach them"],
-       ["journalctl -u certbot --no-pager | tail -80", "certbot renew --dry-run", "ss -ltnp | grep ':80 '", "dig +short NAME"],
-       ["Fix the validation path (webroot method when nginx owns port 80), or switch to DNS-01"],
-       ["Do not remove the relay forward of port 80 that renewal relies on (incident 11)"],
-       ["incidents.md 11", "pasarguard.md section 20"]),
 
     # ---- codes added by the sibling detectors (live once their code is in the issue source) ----
     _p("rebooted", "lifecycle", "Server rebooted",
@@ -507,71 +476,6 @@ _ENTRIES: List[Dict[str, Any]] = [
        ["Do not reboot while dpkg --audit is not empty", "Do not reboot several relays of one location at once"],
        ["node-lifecycle.md sections 7, 9, 10", "incidents.md 70"]),
 
-    # ---- PasarGuard panel truth (agent 0.3.x `panel`) ----
-    _p("node_down", "node", "Node not connected in the panel",
-       "نود در پنل بیش از چند دقیقه وصل نیست؛ پیام نود و مسیر پنل تا نود را بررسی کنید.", AUTO,
-       ["Node certificate names the old IP after a move (CERTIFICATE_VERIFY_FAILED, pasarguard section 14)",
-        "failed to listen TCP on PORT: another process owns an inbound port (pasarguard section 13)",
-        "A slow or lossy panel-to-node link: Start times out (pasarguard section 15)", "The exit itself is down"],
-       ["The node's message in the panel (scripts/panel/node_status.py)", "From the panel host: nc -zv -w 5 NODE_IP API_PORT",
-        "On the exit: docker ps ; docker logs --since 10m NODE 2>&1 | tail -50"],
-       ["Fix the cause the message names, then save the node again with the same address and port, with the owner's yes; raise default_timeout for a slow first start"],
-       ["Restarting the panel restarts Xray on every node: only off-peak and announced"],
-       ["pasarguard.md sections 2, 13, 14, 15", "scripts/panel/node_status.py"]),
-
-    _p("node_silent", "node", "Node connected but Xray stopped",
-       "نود در پنل «connected» است ولی Xray متوقف شده (Unavailable در لاگ یا افت کامل کاربران)؛ ذخیرهٔ مجدد نود آن را برمی‌گرداند.", AUTO,
-       ["The panel did not resend Start after an exit reboot (pasarguard section 12, incident 51)",
-        "The core stopped without any reboot (incident 60)", "Panel database lock timeouts: Stream failed ... backend not initialized (incident 63)",
-        "Keep-alive timeout stopped the core (pasarguard section 3)"],
-       ["On the exit: ss -ltn for each inbound port", "docker logs --since 3m NODE 2>&1 | grep -c 'Code: Unavailable'",
-        "Per-node users and GB per hour (scripts/panel/node_usage.py): this node collapsed while its siblings did not"],
-       ["Save each affected node again with the same address and port (scripts/panel/node_edit.sh), with the owner's yes", "Raise keep_alive (for example 600): no restart needed"],
-       ["Do not trust the dashboard's node status", "Restarting the panel restarts Xray on every node: only off-peak and announced"],
-       ["pasarguard.md sections 2, 3, 7, 12", "incidents.md 51, 60, 63", "scripts/panel/node_usage.py"]),
-
-    _p("node_usage_drop", "node", "Node usage collapsed while siblings did not",
-       "کاربران یا حجم نود در ساعت گذشته از میانهٔ خودش خیلی کمتر شده در حالی که بقیهٔ نودها عادی‌اند؛ مسیر آن نود را بررسی کنید.", AUTO,
-       ["The location lost its path: a relay, tunnel or DNS member is dead (incident 75)", "Xray stopped while the node says connected (incident 60)",
-        "Inbound or host lost its group (pasarguard sections 5, 18)", "Exit IP blacklisted in-country (iran-filtering sections 1-4)"],
-       ["Per-node users and GB per hour for the last 24 h (scripts/panel/node_usage.py)", "On the exit: ss -ltn for the inbound ports ; scripts/node/realuse.sh",
-        "dig +short NAME for the location's names, then a data test per address from an in-country server"],
-       ["Fix the path the checks point at; move the location's DNS to healthy relays while every name keeps two relays"],
-       ["Do not call a low reading 'no users' before the relay link, DNS names and node status are checked (capacity section 13)"],
-       ["pasarguard.md section 7", "capacity.md section 13", "incidents.md 60, 75", "scripts/panel/node_usage.py"]),
-
-    _p("inbound_without_group", "panel", "Inbound in no group",
-       "اینباند در هیچ گروهی نیست؛ با وجود هاست، DNS و رلهٔ سالم به هیچ کاربری نمی‌رسد.", AUTO,
-       ["A new node or inbound got hosts and DNS but no group (incident 49)", "The panel's inbound-cleanup deleted new tags before the panel restarted (incident 13)"],
-       ["scripts/panel/inbound_groups.py (read-only listing)", "Per-node user counts staying at zero with healthy paths"],
-       ["Add the inbound to the same groups as the other tunnel inbounds (confirm with the operator which customers should see it), through the API or once with a panel restart off-peak"],
-       ["Do not write nodes to the panel database and forget to restart: the running panel keeps them in memory"],
-       ["pasarguard.md sections 2, 5, 18", "incidents.md 13, 36, 49"]),
-
-    _p("reseller_quota", "panel", "Reseller data limit nearly used up",
-       "حجم نماینده (ریسلر) رو به پایان است؛ با disconnect_users_when_limited همهٔ کاربرانش یک‌جا قطع می‌شوند.", AUTO,
-       ["The reseller's users burn faster than expected; the panel's own Telegram warning may be misconfigured so nobody sees it"],
-       ["Panel: the admin's used_traffic and data_limit", "24-hour usage of the reseller's users from node_user_usages (read-only, recent window only)"],
-       ["Tell the reseller before the limit, or raise the limit with the owner's yes"],
-       ["Do not run unbounded queries on node_user_usages: always a recent created_at window and a statement timeout"],
-       ["pasarguard.md sections 6, 7", "panels.md"]),
-
-    _p("panel_version_changed", "panel", "Panel version changed",
-       "نسخهٔ پنل عوض شد؛ تعداد نودهای connected را با پیش از به‌روزرسانی مقایسه کنید.", AUTO,
-       ["A scheduled or manual panel update (incident 72)", "A rollback re-tagged the old image (pasarguard section 21)"],
-       ["Connected node count now against before the update", "docker logs --since 30m PANEL 2>&1 | tail -80", "One read-only API call before running helper scripts (token minting changed in 5.5)"],
-       ["Read the release notes for a major or minor step; keep the dump until the next day"],
-       ["A rollback cannot undo a schema migration: do not delete the dump", "Do not combine a panel update with a host reboot in the same window"],
-       ["pasarguard.md section 21", "incidents.md 66, 72"]),
-
-    _p("panel_errors", "panel", "Part of the panel read failed",
-       "بخشی از اطلاعات پنل خوانده نشد (ستون یا جدول در این نسخه نیست یا کوئری کند بود)؛ بقیه معتبر است.", AUTO,
-       ["A column or table missing in this panel version", "A query hit the 3-second statement timeout on a busy database", "The panel container was replaced"],
-       ["docker ps --format '{{.Names}} {{.Image}}' | grep -i pasarguard", "cat /code/VERSION inside the panel container (docker exec PANEL cat /code/VERSION)"],
-       ["Nothing to fix on the server; report the version so the reader can be adapted"],
-       ["Do not give the agent a panel password or token to work around it: the reader needs none"],
-       ["pasarguard.md sections 1, 7", "DETECTION-CATALOG.md (panel connector)"]),
-
     # ---- forwards (agent 0.3.3 DNAT rules and relay-to-relay probes) ----
     _p("dnat_dead_target", "tunnel", "DNAT rule forwards to a destination that does not answer",
        "قانون DNAT به مقصدی می‌فرستد که روی آن پورت گوش نمی‌دهد یا جواب نمی‌دهد؛ معمولاً پس از جابه‌جایی هنوز به سرور قدیمی اشاره می‌کند.", AUTO,
@@ -733,7 +637,7 @@ _ENTRIES: List[Dict[str, Any]] = [
        ["Do not judge a tunnel by systemctl is-active", "Do not fix a dropped peer with a live ipset add: the service overwrites it"],
        ["tunnels.md section 15", "incidents.md 67", "scripts/node/bpstatus.sh"]),
 
-    # ---- detectors planned (panel extras, probes) ----
+    # ---- detectors planned (probes) ----
     _p("quota_exhausted", "quota", "Quota exhausted, host dark",
        "سهمیهٔ ترافیک تمام شده و سرور روی همهٔ پورت‌ها از همهٔ مبدأها قطع است؛ اول پنل سرویس‌دهنده را ببینید.", "planned",
        ["The provider suspended the host at its monthly traffic cap (the same relay twice in one week)"],
@@ -741,40 +645,6 @@ _ENTRIES: List[Dict[str, Any]] = [
        ["Top up; tunnel clients that backed off may need a restart; meanwhile add the other relay to the affected names before deleting the dead record"],
        ["Do not debug routes before checking the provider's quota and billing", "Do not judge 'down' by ping or one SSH banner"],
        ["incidents.md 21, 37, 68", "capacity.md section 12"]),
-
-    _p("panel_path_broken", "panel", "Panel or subscription path broken through a relay",
-       "مسیر پنل یا اشتراک از یک آدرس خراب است؛ POST ربات‌ها گیر می‌کند؛ هر آدرس رکورد را با GET کامل و POST تست کنید.", "planned",
-       ["An xDi/ICMP-carried or throttled relay stalls request bodies: POST/PUT answered 400 after about 16 minutes while GET works (incidents 30, 47, 56)",
-        "The direct panel IP answers small requests but delivers 0 bytes of a page from some datacenters (incident 34)", "Panel behind Cloudflare's proxy resolved to throttled addresses (incident 42)"],
-       ["For every address in the panel record: a realistic full-page download and a wrong-password POST login (must return 401 in under a second) (scripts/relay/panel_path_check.sh)",
-        "Panel access log: 400s with huge durations from a relay's tunnel address"],
-       ["Remove the offending address from the record; keep a written list of addresses that must never be in it and re-run the check after anyone edits DNS", "Bots abroad: pin the panel name to the panel IP in /etc/hosts"],
-       ["Never put an xDi/ICMP-carried relay behind the panel domain", "Do not test with a page load only: test a POST and a download"],
-       ["pasarguard.md sections 16, 20", "incidents.md 22, 30, 34, 42, 47, 56"]),
-
-    _p("db_pool_exhausted", "panel", "Panel database pool exhausted",
-       "استخر اتصال دیتابیس پنل پر شده (QueuePool limit)؛ مقدار را بالا ببرید و کانتینر را recreate کنید نه restart.", "planned",
-       ["SQLALCHEMY_POOL_SIZE/MAX_OVERFLOW still at the defaults 5+5 on a busy panel"],
-       ["docker logs --since 3h pasarguard-pasarguard-1 2>&1 | grep -c QueuePool", "Startup line 'Database pool: size=5, max_overflow=5'", "SHOW VARIABLES LIKE 'max_connections' (151 default on MySQL)"],
-       ["Set SQLALCHEMY_POOL_SIZE=20 and SQLALCHEMY_MAX_OVERFLOW=40 after backing up .env, then docker compose up -d --force-recreate pasarguard"],
-       ["docker compose restart does not re-read env_file: the old pool stays", "Do not declare the panel broken before Uvicorn is running or login returns 401 (a restart can take minutes)"],
-       ["pasarguard.md section 19", "incidents.md 41"]),
-
-    _p("backup_old", "panel", "Newest panel backup too old",
-       "جدیدترین بکاپ دیتابیس پنل قدیمی یا خراب است؛ سن و gzip -t را بسنجید.", "planned",
-       ["The dump job stopped", "The dump failed integrity (gzip -t) or is far smaller than usual"],
-       ["ls -l --time-style=full-iso on the dump directory", "gzip -t NEWEST_DUMP ; compare its size with the previous dumps"],
-       ["Take a fresh dump before any panel update; keep it until the next day (a rollback restores code, not schema)"],
-       ["Do not treat a restore as verified: the panel only keeps the record"],
-       ["pasarguard.md section 21", "incidents.md 72"]),
-
-    _p("update_rolled_back", "panel", "Scheduled panel update rolled back",
-       "به‌روزرسانی زمان‌بندی‌شدهٔ پنل برگشت خورده یا ناموفق بود؛ تعداد نودهای متصل را قبل و بعد مقایسه کنید.", "planned",
-       ["Fewer nodes connected after the update, so the script re-tagged the old image and recreated the container", "Dump failed so the update aborted"],
-       ["Update script log (UPDATE FAILED / rollback lines)", "docker ps -a ; docker logs --since 30m pasarguard-pasarguard-1 2>&1 | tail -80", "Connected node count before and after"],
-       ["Read the release notes for a major or minor step, then retry in a quiet window; keep the dump"],
-       ["A rollback cannot undo a schema migration: do not delete the dump", "Do not combine a panel update with a host reboot in the same window"],
-       ["pasarguard.md section 21", "incidents.md 66, 72"]),
 
     _p("dns_dead_relay", "dns", "DNS record points at a dead relay",
        "یکی از رکوردهای DNS یک لوکیشن به رلهٔ مرده اشاره می‌کند و تقریباً هر اتصال دوم گیر می‌کند؛ هر رکورد را جدا تست کنید.", "planned",
@@ -849,22 +719,6 @@ _ENTRIES: List[Dict[str, Any]] = [
        ["Renew the domain, or move the hosts to new names in a live domain"],
        ["Do not touch servers when every config under one domain fails together before checking DNS and registration"],
        ["incidents.md 65"]),
-
-    _p("keepalive_stop", "node", "Node stopped Xray on keep-alive timeout",
-       "نود به‌خاطر keep-alive خودش Xray را متوقف کرده؛ keep_alive را بالا ببرید.", "planned",
-       ["A one-minute network blip between panel and node stops Xray when keep_alive is 60"],
-       ["docker logs --since 168h NODE 2>&1 | grep 'keep alive timeout' (count per week)", "Panel-to-node path: ping and curl -w '%{time_connect} %{time_appconnect}'"],
-       ["Raise keep_alive (for example 600): costs nothing, applies at the next Start"],
-       ["Do not blame the tunnels: they are fine when this happens"],
-       ["pasarguard.md sections 3, 15", "incidents.md 6, 25"]),
-
-    _p("auth_bruteforce", "access", "Failed panel logins from one source",
-       "ورودهای ناموفق مکرر به پنل از یک آدرس؛ ابتدا بپرسید ربات/ریسلر با رمز قدیمی است یا حدس رمز.", "planned",
-       ["A reseller integration with an old password, or password guessing (about 20,000 failures a day went unnoticed for four days)"],
-       ["scripts/panel/auth_failures.sh : failures and successes per source"],
-       ["After the operator confirms, block the source with a dedicated nftables table (scripts/panel/blocklist.sh)"],
-       ["Never block a relay or 127.0.0.1: every user and bot behind a relay shares those addresses"],
-       ["pasarguard.md section 17", "incidents.md 33"]),
 
     _p("stale_tunnel_client", "tunnel", "Retired server's tunnel client still enabled",
        "کلاینت تانل یک سرور بازنشسته هنوز enable است و بعد از ریبوت کانال کنترل رله را می‌دزدد.", "planned",

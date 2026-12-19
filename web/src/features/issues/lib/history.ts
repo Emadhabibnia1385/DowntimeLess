@@ -16,8 +16,8 @@ export const severityTone = (severity: string) =>
 const RANK: Record<string, number> = { critical: 0, warning: 1, info: 2 };
 export const SEVERITY_FILTERS = ["critical", "warning", "info"] as const;
 
-// Certificate and link problems carry names in their own title; the rest use the shared label.
-const OWN_TITLE = new Set(["ssl_expiry", "ping"]);
+// Link problems carry names in their own title; the rest use the shared label.
+const OWN_TITLE = new Set(["ping"]);
 
 /** A short label: the shared one per kind, or the issue's own title when that holds the detail. */
 export function issueLabel(code: string | null, title: string | null): string {

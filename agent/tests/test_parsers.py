@@ -112,30 +112,6 @@ def test_version_matches_user_agent():
     assert agent.UA == "DowntimeLess-Agent/" + agent.VERSION
 
 
-def test_cert_end_and_names_from_openssl_output():
-    out = "notAfter=Feb  4 12:33:37 2027 GMT\nX509v3 Subject Alternative Name: \n    DNS:a.example.com, DNS:*.example.com\n"
-    assert agent.parse_cert_end(out) == 1801744417
-    assert agent.parse_cert_names(out) == ["a.example.com", "*.example.com"]
-    assert agent.parse_cert_end("garbage") is None
-
-
-def test_ssl_report_is_none_without_certs_or_certbot(monkeypatch):
-    monkeypatch.setattr(agent, "CERT_GLOBS", ())
-    monkeypatch.setattr(agent, "renew_status", lambda: {"certbot_installed": False})
-    assert agent.ssl_report() is None
-
-
-def test_ssl_report_lists_days_left(monkeypatch, tmp_path):
-    cert = tmp_path / "live" / "x.example.com" / "cert.pem"
-    cert.parent.mkdir(parents=True)
-    cert.write_text("x")
-    monkeypatch.setattr(agent, "CERT_GLOBS", (str(tmp_path / "live" / "*" / "cert.pem"),))
-    monkeypatch.setattr(agent, "renew_status", lambda: {"certbot_installed": True})
-    monkeypatch.setattr(agent, "run_text", lambda argv, timeout=10: "notAfter=Feb  4 12:33:37 2027 GMT\nDNS:x.example.com\n")
-    rep = agent.ssl_report(now=1801744417 - 10 * 86400 - 5)
-    assert rep["certs"][0]["days_left"] == 10 and rep["certs"][0]["domains"] == ["x.example.com"]
-
-
 def test_own_ipv4_prefers_a_public_local_address(monkeypatch):
     import agent
 
@@ -176,33 +152,6 @@ def test_geo_urls_name_the_address_or_the_caller():
     ipinfo, ipwho = agent.GEO_URLS
     assert (ipinfo(""), ipinfo("1.2.3.4")) == ("https://ipinfo.io/json", "https://ipinfo.io/1.2.3.4/json")
     assert (ipwho(""), ipwho("1.2.3.4")) == ("https://ipwho.is/", "https://ipwho.is/1.2.3.4")
-
-
-NGINX = """
-server { listen 80; server_name app.example.com www.example.com; }
-server {
-    listen 443 ssl;
-    server_name app.example.com *.wild.example.com ~^re.*$ _ localhost 10.0.0.1 Panel.Example.org;
-}
-server { listen [::]:443 ssl; server_name second.example.net; }
-server { server_name no-listen.example.com; ssl_certificate /x.pem; }
-"""
-
-
-def test_nginx_domains_are_the_public_names_of_tls_blocks_only():
-    assert agent.nginx_domains(NGINX) == ["app.example.com", "no-listen.example.com", "panel.example.org", "second.example.net"]
-    assert agent.nginx_domains("") == []
-
-
-def test_backup_folders_are_skipped_by_the_scan(monkeypatch, tmp_path):
-    for name in ("live-a.example.com", "a.example.com.bak-20261103"):
-        d = tmp_path / name
-        d.mkdir()
-        (d / "cert.pem").write_text("x")
-    monkeypatch.setattr(agent, "CERT_GLOBS", (str(tmp_path / "*" / "cert.pem"),))
-    monkeypatch.setattr(agent, "renew_status", lambda: {"certbot_installed": True})
-    monkeypatch.setattr(agent, "run_text", lambda argv, timeout=10: "notAfter=Feb  4 12:33:37 2027 GMT\nDNS:x.example.com\n" if argv[0] == "openssl" else "")
-    assert [c["name"] for c in agent.ssl_report()["certs"]] == ["live-a.example.com"]
 
 
 def test_system_facts_from_proc_and_os_files():

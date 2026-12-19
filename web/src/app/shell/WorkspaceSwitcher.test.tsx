@@ -60,8 +60,6 @@ function boot(path: string) {
 			if (url.includes("/overview/history")) return json({ points: [], rx_total: 0, tx_total: 0 });
 			if (url.endsWith("/overview"))
 				return json({ servers_total: 0, online: 0, offline: 0, pending: 0 });
-			if (url.includes("/traffic/summary"))
-				return json({ fleet: { today: { total: 0 }, yesterday: { total: 0 } }, servers: [] });
 			return json([]);
 		}),
 	);

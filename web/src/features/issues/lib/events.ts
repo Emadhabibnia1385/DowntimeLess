@@ -54,8 +54,6 @@ export function describeEvent(event: EventOut): string {
 				text(d.old) || t.common.none,
 				text(d.new) || t.common.none,
 			);
-		case "acct_toggled":
-			return d.acct_on ? W.acct_on : W.acct_off;
 		case "issue_opened":
 			return W.issue_opened(text(d.code));
 		case "issue_closed":

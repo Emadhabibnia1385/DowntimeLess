@@ -78,41 +78,6 @@ class HealthBrief(BaseModel):
     truncated: bool
 
 
-class ByteSplit(BaseModel):
-    rx: int
-    tx: int
-    total: int
-    relay: int
-    exit: int
-    other: int
-
-
-class ServerBytes(BaseModel):
-    server_id: int
-    server: str
-    role: str
-    rx: int
-    tx: int
-    total: int
-
-
-class LinkPairBytes(BaseModel):
-    server: str
-    server_role: str
-    peer: str
-    in_bytes: int
-    out_bytes: int
-
-
-class TrafficBrief(BaseModel):
-    today: ByteSplit
-    yesterday: ByteSplit
-    last_7d: ByteSplit
-    top_servers: List[ServerBytes]
-    pairs_7d: List[LinkPairBytes]
-    link_counting: bool
-
-
 class QuotaRow(BaseModel):
     server_id: int
     server_name: str
@@ -124,15 +89,6 @@ class QuotaRow(BaseModel):
     resets_in_days: float
     runs_out: bool
     basis: str = "out"  # out, both, or download (upload free on this server)
-
-
-class CertRisk(BaseModel):
-    name: str
-    server: Optional[str]
-    days_left: Optional[int]
-    level: str
-    auto_renew: str
-    error: Optional[str]
 
 
 class AgentsOutdated(BaseModel):
@@ -182,28 +138,6 @@ class HostChecksBrief(BaseModel):
     problems: List[HostProblem]
 
 
-class ResellerBrief(BaseModel):
-    name: str
-    used_pct: float
-    hours_left: Optional[float]
-    level: str
-
-
-class PanelBrief(BaseModel):
-    server: str
-    version: Optional[str]
-    nodes_total: int
-    connected: int
-    disabled: int
-    not_connected: List[str]
-    dropped: List[str]
-    users_last_hour: Optional[int]
-    resellers_near_quota: List[ResellerBrief]
-    user_status: Optional[Dict[str, int]]
-    inbounds_without_group: List[str]
-    errors: List[str]
-
-
 class Briefing(BaseModel):
     generated_at: int
     detail: str
@@ -213,16 +147,13 @@ class Briefing(BaseModel):
     recurring_24h: List[RecurringBrief]
     path_problems: List[PathProblem]
     health: HealthBrief
-    traffic: TrafficBrief
     quota: Optional[List[QuotaRow]]
-    certs_at_risk: List[CertRisk]
     agents_outdated: AgentsOutdated
     changes_24h: List[ChangeBrief]
     issue_events_24h: int
     check_first: List[CheckStep]
     acknowledged: List[AckBrief] = []
     host_checks: HostChecksBrief
-    panel: List[PanelBrief]
     not_measured: List[str]
 
 
@@ -369,15 +300,6 @@ class DailyAvailability(BaseModel):
     below_100: List[AvailabilityRow]
 
 
-class DailyTraffic(BaseModel):
-    total: int
-    previous_total: int
-    change_pct: Optional[float]
-    relay: int
-    exit: int
-    other: int
-
-
 class TopIssue(BaseModel):
     server: str
     code: str
@@ -392,7 +314,6 @@ class DailyOut(BaseModel):
     previous_since: int
     incidents: DailyIncidents
     availability: DailyAvailability
-    traffic: DailyTraffic
     top_issues: List[TopIssue]
     health: Dict[str, int]
     changes: List[ChangeBrief]
@@ -454,37 +375,6 @@ class IncidentsReport(BaseModel):
     truncated: bool
 
 
-# ---- traffic report ----
-class DayBytes(BaseModel):
-    day_start: int
-    rx: int
-    tx: int
-    total: int
-
-
-class PeakDay(BaseModel):
-    day_start: int
-    bytes: int
-
-
-class PeakHour(BaseModel):
-    hour_start: int
-    bytes: int
-
-
-class TrafficReport(BaseModel):
-    since: int
-    until: int
-    fleet: ByteSplit
-    servers: List[ServerBytes]
-    daily: List[DayBytes]
-    peak_day: Optional[PeakDay]
-    peak_hour: Optional[PeakHour]
-    link_pairs: List[LinkPairBytes]
-    truncated: bool
-    note: str
-
-
 # ---- availability ----
 class AvailabilityReport(BaseModel):
     since: int
@@ -509,8 +399,6 @@ class CapacityRow(BaseModel):
     load_per_core_peak: Optional[float]
     conntrack_peak: Optional[float]
     ram_peak: Optional[float]
-    traffic_bytes: int
-    traffic_growth_pct: Optional[float]
     cpu_growth_pct: Optional[float]
     sibling_group: Optional[str]
     vs_sibling_median: Optional[float]
@@ -539,8 +427,6 @@ class RelayPair(BaseModel):
     tcp_samples: int = 0
     tls_failed: int = 0  # TLS handshakes that failed after the TCP connection was accepted
     verdict: str
-    in_bytes: Optional[int]
-    out_bytes: Optional[int]
 
 
 class RelaysReport(BaseModel):

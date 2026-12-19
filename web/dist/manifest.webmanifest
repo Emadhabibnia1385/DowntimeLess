@@ -2,7 +2,7 @@
   "id": "/",
   "name": "DowntimeLess",
   "short_name": "DowntimeLess",
-  "description": "پایش و مدیریت ناوگان VPN: وضعیت سرورها، مشکلات، گواهی‌ها و پینگ بین سرورها در یک پنل.",
+  "description": "پایش و مدیریت ناوگان VPN: وضعیت سرورها، مشکلات و پینگ بین سرورها در یک پنل.",
   "lang": "fa",
   "dir": "rtl",
   "start_url": "/",

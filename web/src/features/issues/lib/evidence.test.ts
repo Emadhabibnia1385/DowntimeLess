@@ -18,7 +18,7 @@ describe("evidenceRows", () => {
 		]);
 	});
 
-	it("labels certificate evidence and keeps an error message in the page direction", () => {
+	it("labels the days left and keeps an error message in the page direction", () => {
 		const rows = evidenceRows({ days_left: 3, error: "اتصال ممکن نشد" });
 		expect(rows).toEqual([
 			{ key: "days_left", label: "روز تا انقضا", value: "۳", ltr: false },

@@ -1,10 +1,8 @@
-"""The doors other features use: issues per server, the server's host-health card and the PasarGuard panel view."""
+"""The doors other features use: issues per server and the server's host-health card."""
 import sqlite3
 from typing import Any, Dict, Iterable, List, Optional
 
-from . import drift, host, memory as m, panel, quality
-
-PANEL_LIMIT = 10  # panel hosts shown per workspace
+from . import drift, host, memory as m, quality
 
 
 def context(servers: Iterable[sqlite3.Row]) -> Dict[str, Any]:
@@ -20,7 +18,7 @@ def context(servers: Iterable[sqlite3.Row]) -> Dict[str, Any]:
 
 
 def has_data(rep: Dict[str, Any]) -> bool:
-    return m.checks_of(rep) is not None or m.panel_of(rep) is not None or isinstance(rep.get("panel_error"), str)
+    return m.checks_of(rep) is not None
 
 
 def server_issues(db: sqlite3.Connection, ws: int, s, th: Dict[str, float], now: int, ctx: Dict[str, Any]) -> List[Dict[str, Any]]:
@@ -30,7 +28,7 @@ def server_issues(db: sqlite3.Connection, ws: int, s, th: Dict[str, float], now:
     state, ignored = m.load(db, ws, s["id"]), m.ignored(db, ws, s["id"])
     rows = m.baseline(db, ws, s["id"]) if m.checks_of(rep) is not None else []
     return (host.issues(s, th, rep, state, rows, ignored, now) + drift.issues(s, th, rep, state, now)
-            + quality.issues(s, th, rep, state, ctx, now) + panel.issues(db, ws, s, th, rep, state, ignored, ctx, now))
+            + quality.issues(s, th, rep, state, ctx, now))
 
 
 def _pct(count: Optional[int], limit: Optional[int]) -> Optional[float]:
@@ -103,18 +101,3 @@ def health_card(db: sqlite3.Connection, ws: int, s, th: Dict[str, float], now: i
                             "password_auth": sec.get("password_auth") if isinstance(sec.get("password_auth"), bool) else None,
                             "sshd_ports": [p for p in ports if m.num(p) is not None][:10] if isinstance(ports, list) else None}
     return card
-
-
-def panel_view(db: sqlite3.Connection, ws: int, th: Dict[str, float], now: int) -> List[Dict[str, Any]]:
-    """Every panel host of the workspace that reports `panel` (or a panel read error), with its tables."""
-    servers = db.execute("SELECT * FROM servers WHERE workspace_id=? AND last_report IS NOT NULL ORDER BY name", (ws,)).fetchall()
-    ctx = context(servers)
-    out = []
-    for s in servers:
-        rep = m.report_of(s)
-        if m.panel_of(rep) is None and not isinstance(rep.get("panel_error"), str):
-            continue
-        out.append(panel.view(db, ws, s, th, rep, m.load(db, ws, s["id"]), m.ignored(db, ws, s["id"]), ctx, now))
-        if len(out) >= PANEL_LIMIT:
-            break
-    return out

@@ -73,7 +73,7 @@ function open(path: string) {
 										...item("disk", "host", "دیسک رو به پر شدن است"),
 										fix_cmd_fa: "journalctl --vacuum-size=200M",
 									},
-									item("node_down", "node", "نود در پنل وصل نیست"),
+									item("path_quality_low", "path", "کیفیت پایین کاربران واقعی از یک رله"),
 									item("quota_exhausted", "quota", null),
 								],
 							}
@@ -117,12 +117,14 @@ describe("fix guides", () => {
 
 	it("lists the guides in their own tab, searchable by code or title", async () => {
 		open("/issues?tab=guides");
-		expect(await screen.findByText("نود در پنل وصل نیست")).toBeTruthy();
+		expect(await screen.findByText("کیفیت پایین کاربران واقعی از یک رله")).toBeTruthy();
 		expect(screen.queryByText("quota_exhausted")).toBeNull();
-		await userEvent.type(screen.getByRole("searchbox", { name: "جستجوی راهنما" }), "node");
+		await userEvent.type(screen.getByRole("searchbox", { name: "جستجوی راهنما" }), "path");
 		await waitFor(() => expect(screen.queryByText("دیسک رو به پر شدن است")).toBeNull());
 		await userEvent.click(
-			screen.getByRole("button", { name: "باز کردن راهنمای «نود در پنل وصل نیست»" }),
+			screen.getByRole("button", {
+				name: "باز کردن راهنمای «کیفیت پایین کاربران واقعی از یک رله»",
+			}),
 		);
 		expect(await within(await screen.findByRole("dialog")).findByText("df -h /")).toBeTruthy();
 	});

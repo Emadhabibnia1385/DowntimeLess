@@ -8,7 +8,6 @@ export type RuleId =
 	| "retrans"
 	| "conntrack"
 	| "ping"
-	| "ssl"
 	| "failed_units"
 	| "reboot"
 	| "rebooted"
@@ -36,13 +35,6 @@ export type RuleId =
 	| "journal_big"
 	| "time_unsynced"
 	| "reboot_pending_pkgs"
-	| "node_down"
-	| "node_silent"
-	| "node_usage_drop"
-	| "inbound_without_group"
-	| "reseller_quota"
-	| "panel_version_changed"
-	| "panel_errors"
 	| "dnat_dead_target"
 	| "dnat_unknown_target"
 	| "relay_forward_broken"
@@ -55,8 +47,8 @@ export type RuleId =
 	| "tunnel_network_event"
 	| "reboot_preflight";
 
-export type RuleUnit = "percent" | "days" | "minutes" | "count" | "mb";
-export type RuleGroup = "host" | "paths" | "services" | "kernel" | "panel";
+export type RuleUnit = "percent" | "minutes" | "count" | "mb";
+export type RuleGroup = "host" | "paths" | "services" | "kernel";
 
 export type Rule = {
 	id: RuleId;
@@ -70,12 +62,11 @@ export type Rule = {
 	unordered?: boolean;
 };
 
-export const RULE_GROUPS: readonly RuleGroup[] = ["host", "paths", "services", "kernel", "panel"];
+export const RULE_GROUPS: readonly RuleGroup[] = ["host", "paths", "services", "kernel"];
 
 /** The largest number each unit accepts in the form. */
 export const UNIT_MAX: Record<RuleUnit, number> = {
 	percent: 100,
-	days: 365,
 	minutes: 1440,
 	count: 67_108_864,
 	mb: 1_000_000,
@@ -104,7 +95,6 @@ export const RULES: readonly Rule[] = [
 	{ id: "path_quality_low", group: "paths", unit: null },
 	{ id: "quota", group: "paths", unit: null },
 	{ id: "quota_pair", group: "paths", unit: null },
-	{ id: "ssl", group: "paths", warn: "ssl_warn_days", crit: "ssl_crit_days", unit: "days" },
 	{ id: "listener_missing", group: "services", unit: null },
 	{ id: "unit_stopped", group: "services", unit: null },
 	{ id: "unit_crashloop", group: "services", unit: null },
@@ -136,26 +126,6 @@ export const RULES: readonly Rule[] = [
 	{ id: "time_unsynced", group: "kernel", warn: "ntp_unsynced_min", unit: "minutes" },
 	{ id: "reboot_pending_pkgs", group: "kernel", unit: null },
 	{ id: "reboot_preflight", group: "kernel", unit: null },
-	{ id: "node_down", group: "panel", crit: "node_down_min", unit: "minutes" },
-	{ id: "node_silent", group: "panel", crit: "node_unavailable", unit: "count" },
-	{
-		id: "node_usage_drop",
-		group: "panel",
-		warn: "node_drop_pct",
-		crit: "node_others_pct",
-		unit: "percent",
-		unordered: true,
-	},
-	{ id: "inbound_without_group", group: "panel", unit: null },
-	{
-		id: "reseller_quota",
-		group: "panel",
-		warn: "reseller_warn",
-		crit: "reseller_crit",
-		unit: "percent",
-	},
-	{ id: "panel_version_changed", group: "panel", unit: null },
-	{ id: "panel_errors", group: "panel", unit: null },
 ];
 
 export const onKey = (id: RuleId) => `on_${id}`;
@@ -174,21 +144,12 @@ export const DEFAULT_SETTINGS: Record<string, number> = {
 	conntrack_crit: 85,
 	loss_warn: 10,
 	loss_crit: 50,
-	ssl_warn_days: 21,
-	ssl_crit_days: 7,
 	ct_max_relay: 65536,
 	ct_max_exit: 262144,
 	ct_timeout_max: 43200,
 	inode_warn: 85,
 	journal_warn_mb: 1024,
 	ntp_unsynced_min: 10,
-	node_down_min: 5,
-	node_unavailable: 5,
-	node_drop_pct: 30,
-	node_others_pct: 70,
-	reseller_warn: 85,
-	reseller_crit: 95,
-	reseller_hours: 24,
 	[QUOTA_BASIS]: 0,
 	...Object.fromEntries(RULES.map((rule) => [onKey(rule.id), 1])),
 };

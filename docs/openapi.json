@@ -502,13 +502,6 @@
           "agents_outdated": {
             "$ref": "#/components/schemas/AgentsOutdated"
           },
-          "certs_at_risk": {
-            "items": {
-              "$ref": "#/components/schemas/CertRisk"
-            },
-            "title": "Certs At Risk",
-            "type": "array"
-          },
           "changes_24h": {
             "items": {
               "$ref": "#/components/schemas/ChangeBrief"
@@ -554,13 +547,6 @@
             "title": "Not Measured",
             "type": "array"
           },
-          "panel": {
-            "items": {
-              "$ref": "#/components/schemas/PanelBrief"
-            },
-            "title": "Panel",
-            "type": "array"
-          },
           "path_problems": {
             "items": {
               "$ref": "#/components/schemas/PathProblem"
@@ -592,9 +578,6 @@
           "timezone_note": {
             "title": "Timezone Note",
             "type": "string"
-          },
-          "traffic": {
-            "$ref": "#/components/schemas/TrafficBrief"
           }
         },
         "required": [
@@ -606,15 +589,12 @@
           "recurring_24h",
           "path_problems",
           "health",
-          "traffic",
           "quota",
-          "certs_at_risk",
           "agents_outdated",
           "changes_24h",
           "issue_events_24h",
           "check_first",
           "host_checks",
-          "panel",
           "not_measured"
         ],
         "title": "Briefing",
@@ -653,44 +633,6 @@
           "state"
         ],
         "title": "Bucket",
-        "type": "object"
-      },
-      "ByteSplit": {
-        "properties": {
-          "exit": {
-            "title": "Exit",
-            "type": "integer"
-          },
-          "other": {
-            "title": "Other",
-            "type": "integer"
-          },
-          "relay": {
-            "title": "Relay",
-            "type": "integer"
-          },
-          "rx": {
-            "title": "Rx",
-            "type": "integer"
-          },
-          "total": {
-            "title": "Total",
-            "type": "integer"
-          },
-          "tx": {
-            "title": "Tx",
-            "type": "integer"
-          }
-        },
-        "required": [
-          "rx",
-          "tx",
-          "total",
-          "relay",
-          "exit",
-          "other"
-        ],
-        "title": "ByteSplit",
         "type": "object"
       },
       "CapacityReport": {
@@ -861,21 +803,6 @@
             ],
             "title": "Steal Peak"
           },
-          "traffic_bytes": {
-            "title": "Traffic Bytes",
-            "type": "integer"
-          },
-          "traffic_growth_pct": {
-            "anyOf": [
-              {
-                "type": "number"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Traffic Growth Pct"
-          },
           "vs_sibling_median": {
             "anyOf": [
               {
@@ -901,8 +828,6 @@
           "load_per_core_peak",
           "conntrack_peak",
           "ram_peak",
-          "traffic_bytes",
-          "traffic_growth_pct",
           "cpu_growth_pct",
           "sibling_group",
           "vs_sibling_median",
@@ -975,65 +900,6 @@
           "server_count"
         ],
         "title": "CategoryOut",
-        "type": "object"
-      },
-      "CertRisk": {
-        "properties": {
-          "auto_renew": {
-            "title": "Auto Renew",
-            "type": "string"
-          },
-          "days_left": {
-            "anyOf": [
-              {
-                "type": "integer"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Days Left"
-          },
-          "error": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Error"
-          },
-          "level": {
-            "title": "Level",
-            "type": "string"
-          },
-          "name": {
-            "title": "Name",
-            "type": "string"
-          },
-          "server": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Server"
-          }
-        },
-        "required": [
-          "name",
-          "server",
-          "days_left",
-          "level",
-          "auto_renew",
-          "error"
-        ],
-        "title": "CertRisk",
         "type": "object"
       },
       "ChangeBrief": {
@@ -1649,9 +1515,6 @@
             "title": "Top Issues",
             "type": "array"
           },
-          "traffic": {
-            "$ref": "#/components/schemas/DailyTraffic"
-          },
           "until": {
             "title": "Until",
             "type": "integer"
@@ -1663,85 +1526,11 @@
           "previous_since",
           "incidents",
           "availability",
-          "traffic",
           "top_issues",
           "health",
           "changes"
         ],
         "title": "DailyOut",
-        "type": "object"
-      },
-      "DailyTraffic": {
-        "properties": {
-          "change_pct": {
-            "anyOf": [
-              {
-                "type": "number"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Change Pct"
-          },
-          "exit": {
-            "title": "Exit",
-            "type": "integer"
-          },
-          "other": {
-            "title": "Other",
-            "type": "integer"
-          },
-          "previous_total": {
-            "title": "Previous Total",
-            "type": "integer"
-          },
-          "relay": {
-            "title": "Relay",
-            "type": "integer"
-          },
-          "total": {
-            "title": "Total",
-            "type": "integer"
-          }
-        },
-        "required": [
-          "total",
-          "previous_total",
-          "change_pct",
-          "relay",
-          "exit",
-          "other"
-        ],
-        "title": "DailyTraffic",
-        "type": "object"
-      },
-      "DayBytes": {
-        "properties": {
-          "day_start": {
-            "title": "Day Start",
-            "type": "integer"
-          },
-          "rx": {
-            "title": "Rx",
-            "type": "integer"
-          },
-          "total": {
-            "title": "Total",
-            "type": "integer"
-          },
-          "tx": {
-            "title": "Tx",
-            "type": "integer"
-          }
-        },
-        "required": [
-          "day_start",
-          "rx",
-          "tx",
-          "total"
-        ],
-        "title": "DayBytes",
         "type": "object"
       },
       "Decision": {
@@ -1858,35 +1647,6 @@
           "zone"
         ],
         "title": "DnsCfg",
-        "type": "object"
-      },
-      "DomainCreate": {
-        "properties": {
-          "host": {
-            "maxLength": 253,
-            "minLength": 3,
-            "pattern": "^[A-Za-z0-9.-]+$",
-            "title": "Host",
-            "type": "string"
-          },
-          "note": {
-            "default": "",
-            "maxLength": 120,
-            "title": "Note",
-            "type": "string"
-          },
-          "port": {
-            "default": 443,
-            "maximum": 65535.0,
-            "minimum": 1.0,
-            "title": "Port",
-            "type": "integer"
-          }
-        },
-        "required": [
-          "host"
-        ],
-        "title": "DomainCreate",
         "type": "object"
       },
       "EnrollRequest": {
@@ -2219,46 +1979,6 @@
           "bars"
         ],
         "title": "FleetRow",
-        "type": "object"
-      },
-      "FleetTraffic": {
-        "properties": {
-          "active_days": {
-            "title": "Active Days",
-            "type": "integer"
-          },
-          "avg_per_day": {
-            "$ref": "#/components/schemas/Volume"
-          },
-          "peak_day": {
-            "anyOf": [
-              {
-                "$ref": "#/components/schemas/app__features__traffic__router__PeakDay"
-              },
-              {
-                "type": "null"
-              }
-            ]
-          },
-          "period": {
-            "$ref": "#/components/schemas/Volume"
-          },
-          "today": {
-            "$ref": "#/components/schemas/Volume"
-          },
-          "yesterday": {
-            "$ref": "#/components/schemas/Volume"
-          }
-        },
-        "required": [
-          "today",
-          "yesterday",
-          "period",
-          "avg_per_day",
-          "active_days",
-          "peak_day"
-        ],
-        "title": "FleetTraffic",
         "type": "object"
       },
       "Gate": {
@@ -2834,29 +2554,6 @@
         "title": "HostProblem",
         "type": "object"
       },
-      "HourProfile": {
-        "properties": {
-          "hour": {
-            "title": "Hour",
-            "type": "integer"
-          },
-          "rx": {
-            "title": "Rx",
-            "type": "integer"
-          },
-          "tx": {
-            "title": "Tx",
-            "type": "integer"
-          }
-        },
-        "required": [
-          "hour",
-          "rx",
-          "tx"
-        ],
-        "title": "HourProfile",
-        "type": "object"
-      },
       "IgnoreOut": {
         "properties": {
           "ignored": {
@@ -2890,8 +2587,6 @@
           "kind": {
             "enum": [
               "container",
-              "node",
-              "inbound",
               "dnat"
             ],
             "title": "Kind",
@@ -2908,24 +2603,6 @@
           "kind"
         ],
         "title": "IgnoreSet",
-        "type": "object"
-      },
-      "InboundTag": {
-        "properties": {
-          "ignored": {
-            "title": "Ignored",
-            "type": "boolean"
-          },
-          "tag": {
-            "title": "Tag",
-            "type": "string"
-          }
-        },
-        "required": [
-          "tag",
-          "ignored"
-        ],
-        "title": "InboundTag",
         "type": "object"
       },
       "IncByCode": {
@@ -4619,172 +4296,6 @@
         "title": "LinkDone",
         "type": "object"
       },
-      "LinkPairBytes": {
-        "properties": {
-          "in_bytes": {
-            "title": "In Bytes",
-            "type": "integer"
-          },
-          "out_bytes": {
-            "title": "Out Bytes",
-            "type": "integer"
-          },
-          "peer": {
-            "title": "Peer",
-            "type": "string"
-          },
-          "server": {
-            "title": "Server",
-            "type": "string"
-          },
-          "server_role": {
-            "title": "Server Role",
-            "type": "string"
-          }
-        },
-        "required": [
-          "server",
-          "server_role",
-          "peer",
-          "in_bytes",
-          "out_bytes"
-        ],
-        "title": "LinkPairBytes",
-        "type": "object"
-      },
-      "LinkPoint": {
-        "properties": {
-          "in_bytes": {
-            "title": "In Bytes",
-            "type": "integer"
-          },
-          "out_bytes": {
-            "title": "Out Bytes",
-            "type": "integer"
-          },
-          "ts": {
-            "title": "Ts",
-            "type": "integer"
-          }
-        },
-        "required": [
-          "ts",
-          "in_bytes",
-          "out_bytes"
-        ],
-        "title": "LinkPoint",
-        "type": "object"
-      },
-      "LinkRow": {
-        "properties": {
-          "in_bytes": {
-            "title": "In Bytes",
-            "type": "integer"
-          },
-          "out_bytes": {
-            "title": "Out Bytes",
-            "type": "integer"
-          },
-          "peer_id": {
-            "anyOf": [
-              {
-                "type": "integer"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Peer Id"
-          },
-          "peer_ip": {
-            "title": "Peer Ip",
-            "type": "string"
-          },
-          "peer_name": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Peer Name"
-          },
-          "peer_role": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Peer Role"
-          },
-          "server_id": {
-            "title": "Server Id",
-            "type": "integer"
-          },
-          "server_name": {
-            "title": "Server Name",
-            "type": "string"
-          },
-          "server_role": {
-            "title": "Server Role",
-            "type": "string"
-          }
-        },
-        "required": [
-          "server_id",
-          "server_name",
-          "server_role",
-          "peer_ip",
-          "peer_id",
-          "peer_name",
-          "peer_role",
-          "in_bytes",
-          "out_bytes"
-        ],
-        "title": "LinkRow",
-        "type": "object"
-      },
-      "LinkSeries": {
-        "properties": {
-          "peer_ip": {
-            "title": "Peer Ip",
-            "type": "string"
-          },
-          "points": {
-            "items": {
-              "$ref": "#/components/schemas/LinkPoint"
-            },
-            "title": "Points",
-            "type": "array"
-          },
-          "server_id": {
-            "title": "Server Id",
-            "type": "integer"
-          },
-          "since": {
-            "title": "Since",
-            "type": "integer"
-          },
-          "until": {
-            "title": "Until",
-            "type": "integer"
-          }
-        },
-        "required": [
-          "server_id",
-          "peer_ip",
-          "since",
-          "until",
-          "points"
-        ],
-        "title": "LinkSeries",
-        "type": "object"
-      },
       "LinkStart": {
         "properties": {
           "deep_link": {
@@ -4878,32 +4389,6 @@
           "expires_at"
         ],
         "title": "LinkView",
-        "type": "object"
-      },
-      "LinksOut": {
-        "properties": {
-          "links": {
-            "items": {
-              "$ref": "#/components/schemas/LinkRow"
-            },
-            "title": "Links",
-            "type": "array"
-          },
-          "since": {
-            "title": "Since",
-            "type": "integer"
-          },
-          "until": {
-            "title": "Until",
-            "type": "integer"
-          }
-        },
-        "required": [
-          "since",
-          "until",
-          "links"
-        ],
-        "title": "LinksOut",
         "type": "object"
       },
       "ListenerDrop": {
@@ -5682,432 +5167,6 @@
         "title": "Overview",
         "type": "object"
       },
-      "PanelBrief": {
-        "properties": {
-          "connected": {
-            "title": "Connected",
-            "type": "integer"
-          },
-          "disabled": {
-            "title": "Disabled",
-            "type": "integer"
-          },
-          "dropped": {
-            "items": {
-              "type": "string"
-            },
-            "title": "Dropped",
-            "type": "array"
-          },
-          "errors": {
-            "items": {
-              "type": "string"
-            },
-            "title": "Errors",
-            "type": "array"
-          },
-          "inbounds_without_group": {
-            "items": {
-              "type": "string"
-            },
-            "title": "Inbounds Without Group",
-            "type": "array"
-          },
-          "nodes_total": {
-            "title": "Nodes Total",
-            "type": "integer"
-          },
-          "not_connected": {
-            "items": {
-              "type": "string"
-            },
-            "title": "Not Connected",
-            "type": "array"
-          },
-          "resellers_near_quota": {
-            "items": {
-              "$ref": "#/components/schemas/ResellerBrief"
-            },
-            "title": "Resellers Near Quota",
-            "type": "array"
-          },
-          "server": {
-            "title": "Server",
-            "type": "string"
-          },
-          "user_status": {
-            "anyOf": [
-              {
-                "additionalProperties": {
-                  "type": "integer"
-                },
-                "type": "object"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "User Status"
-          },
-          "users_last_hour": {
-            "anyOf": [
-              {
-                "type": "integer"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Users Last Hour"
-          },
-          "version": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Version"
-          }
-        },
-        "required": [
-          "server",
-          "version",
-          "nodes_total",
-          "connected",
-          "disabled",
-          "not_connected",
-          "dropped",
-          "users_last_hour",
-          "resellers_near_quota",
-          "user_status",
-          "inbounds_without_group",
-          "errors"
-        ],
-        "title": "PanelBrief",
-        "type": "object"
-      },
-      "PanelHost": {
-        "properties": {
-          "available": {
-            "title": "Available",
-            "type": "boolean"
-          },
-          "errors": {
-            "items": {
-              "type": "string"
-            },
-            "title": "Errors",
-            "type": "array"
-          },
-          "hour_start": {
-            "anyOf": [
-              {
-                "type": "integer"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Hour Start"
-          },
-          "inbounds_without_group": {
-            "items": {
-              "$ref": "#/components/schemas/InboundTag"
-            },
-            "title": "Inbounds Without Group",
-            "type": "array"
-          },
-          "nodes": {
-            "items": {
-              "$ref": "#/components/schemas/PanelNode"
-            },
-            "title": "Nodes",
-            "type": "array"
-          },
-          "panel_error": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Panel Error"
-          },
-          "reported_at": {
-            "anyOf": [
-              {
-                "type": "integer"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Reported At"
-          },
-          "resellers": {
-            "items": {
-              "$ref": "#/components/schemas/Reseller"
-            },
-            "title": "Resellers",
-            "type": "array"
-          },
-          "server_id": {
-            "title": "Server Id",
-            "type": "integer"
-          },
-          "server_name": {
-            "title": "Server Name",
-            "type": "string"
-          },
-          "user_status": {
-            "anyOf": [
-              {
-                "additionalProperties": {
-                  "type": "integer"
-                },
-                "type": "object"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "User Status"
-          },
-          "version": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Version"
-          }
-        },
-        "required": [
-          "server_id",
-          "server_name",
-          "errors",
-          "available",
-          "nodes",
-          "resellers",
-          "inbounds_without_group"
-        ],
-        "title": "PanelHost",
-        "type": "object"
-      },
-      "PanelNode": {
-        "properties": {
-          "address": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Address"
-          },
-          "bytes_last": {
-            "anyOf": [
-              {
-                "type": "integer"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Bytes Last"
-          },
-          "bytes_median": {
-            "anyOf": [
-              {
-                "type": "integer"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Bytes Median"
-          },
-          "bytes_pct": {
-            "anyOf": [
-              {
-                "type": "number"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Bytes Pct"
-          },
-          "down_s": {
-            "anyOf": [
-              {
-                "type": "integer"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Down S"
-          },
-          "dropped": {
-            "title": "Dropped",
-            "type": "boolean"
-          },
-          "enabled": {
-            "title": "Enabled",
-            "type": "boolean"
-          },
-          "id": {
-            "title": "Id",
-            "type": "integer"
-          },
-          "ignored": {
-            "title": "Ignored",
-            "type": "boolean"
-          },
-          "message": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Message"
-          },
-          "name": {
-            "title": "Name",
-            "type": "string"
-          },
-          "others_pct": {
-            "anyOf": [
-              {
-                "type": "number"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Others Pct"
-          },
-          "port": {
-            "anyOf": [
-              {
-                "type": "integer"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Port"
-          },
-          "status": {
-            "title": "Status",
-            "type": "string"
-          },
-          "unavailable_10m": {
-            "anyOf": [
-              {
-                "type": "integer"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Unavailable 10M"
-          },
-          "users_last": {
-            "anyOf": [
-              {
-                "type": "integer"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Users Last"
-          },
-          "users_median": {
-            "anyOf": [
-              {
-                "type": "number"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Users Median"
-          },
-          "users_pct": {
-            "anyOf": [
-              {
-                "type": "number"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Users Pct"
-          }
-        },
-        "required": [
-          "id",
-          "name",
-          "status",
-          "enabled",
-          "ignored",
-          "dropped"
-        ],
-        "title": "PanelNode",
-        "type": "object"
-      },
-      "PanelOut": {
-        "properties": {
-          "generated_at": {
-            "title": "Generated At",
-            "type": "integer"
-          },
-          "node_drop_pct": {
-            "title": "Node Drop Pct",
-            "type": "number"
-          },
-          "panels": {
-            "items": {
-              "$ref": "#/components/schemas/PanelHost"
-            },
-            "title": "Panels",
-            "type": "array"
-          },
-          "reseller_crit": {
-            "title": "Reseller Crit",
-            "type": "number"
-          },
-          "reseller_warn": {
-            "title": "Reseller Warn",
-            "type": "number"
-          }
-        },
-        "required": [
-          "generated_at",
-          "reseller_warn",
-          "reseller_crit",
-          "node_drop_pct",
-          "panels"
-        ],
-        "title": "PanelOut",
-        "type": "object"
-      },
       "PasswordRequest": {
         "properties": {
           "current_password": {
@@ -6180,24 +5239,6 @@
           "source"
         ],
         "title": "PathProblem",
-        "type": "object"
-      },
-      "PeakHour": {
-        "properties": {
-          "bytes": {
-            "title": "Bytes",
-            "type": "integer"
-          },
-          "hour_start": {
-            "title": "Hour Start",
-            "type": "integer"
-          }
-        },
-        "required": [
-          "hour_start",
-          "bytes"
-        ],
-        "title": "PeakHour",
         "type": "object"
       },
       "Penalty": {
@@ -7012,17 +6053,6 @@
             "title": "Exit Id",
             "type": "integer"
           },
-          "in_bytes": {
-            "anyOf": [
-              {
-                "type": "integer"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "In Bytes"
-          },
           "loss_pct": {
             "anyOf": [
               {
@@ -7033,17 +6063,6 @@
               }
             ],
             "title": "Loss Pct"
-          },
-          "out_bytes": {
-            "anyOf": [
-              {
-                "type": "integer"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Out Bytes"
           },
           "relay": {
             "title": "Relay",
@@ -7113,9 +6132,7 @@
           "loss_pct",
           "rtt_ms",
           "samples",
-          "verdict",
-          "in_bytes",
-          "out_bytes"
+          "verdict"
         ],
         "title": "RelayPair",
         "type": "object"
@@ -7336,14 +6353,6 @@
       },
       "ReportResult": {
         "properties": {
-          "acct_peers": {
-            "default": [],
-            "items": {
-              "type": "string"
-            },
-            "title": "Acct Peers",
-            "type": "array"
-          },
           "interval_s": {
             "title": "Interval S",
             "type": "integer"
@@ -7390,96 +6399,6 @@
           "jobs"
         ],
         "title": "ReportResult",
-        "type": "object"
-      },
-      "Reseller": {
-        "properties": {
-          "hours_left": {
-            "anyOf": [
-              {
-                "type": "number"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Hours Left"
-          },
-          "level": {
-            "title": "Level",
-            "type": "string"
-          },
-          "limit": {
-            "title": "Limit",
-            "type": "integer"
-          },
-          "name": {
-            "title": "Name",
-            "type": "string"
-          },
-          "per_hour": {
-            "anyOf": [
-              {
-                "type": "integer"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Per Hour"
-          },
-          "used": {
-            "title": "Used",
-            "type": "integer"
-          },
-          "used_pct": {
-            "title": "Used Pct",
-            "type": "number"
-          }
-        },
-        "required": [
-          "name",
-          "used",
-          "limit",
-          "used_pct",
-          "level"
-        ],
-        "title": "Reseller",
-        "type": "object"
-      },
-      "ResellerBrief": {
-        "properties": {
-          "hours_left": {
-            "anyOf": [
-              {
-                "type": "number"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Hours Left"
-          },
-          "level": {
-            "title": "Level",
-            "type": "string"
-          },
-          "name": {
-            "title": "Name",
-            "type": "string"
-          },
-          "used_pct": {
-            "title": "Used Pct",
-            "type": "number"
-          }
-        },
-        "required": [
-          "name",
-          "used_pct",
-          "hours_left",
-          "level"
-        ],
-        "title": "ResellerBrief",
         "type": "object"
       },
       "RoleCount": {
@@ -7729,44 +6648,6 @@
         "title": "SecurityState",
         "type": "object"
       },
-      "ServerBytes": {
-        "properties": {
-          "role": {
-            "title": "Role",
-            "type": "string"
-          },
-          "rx": {
-            "title": "Rx",
-            "type": "integer"
-          },
-          "server": {
-            "title": "Server",
-            "type": "string"
-          },
-          "server_id": {
-            "title": "Server Id",
-            "type": "integer"
-          },
-          "total": {
-            "title": "Total",
-            "type": "integer"
-          },
-          "tx": {
-            "title": "Tx",
-            "type": "integer"
-          }
-        },
-        "required": [
-          "server_id",
-          "server",
-          "role",
-          "rx",
-          "tx",
-          "total"
-        ],
-        "title": "ServerBytes",
-        "type": "object"
-      },
       "ServerCreate": {
         "properties": {
           "alias": {
@@ -7932,11 +6813,6 @@
       },
       "ServerOut": {
         "properties": {
-          "acct_on": {
-            "default": false,
-            "title": "Acct On",
-            "type": "boolean"
-          },
           "agent_outdated": {
             "default": false,
             "title": "Agent Outdated",
@@ -8110,17 +6986,6 @@
       },
       "ServerPatch": {
         "properties": {
-          "acct_on": {
-            "anyOf": [
-              {
-                "type": "boolean"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Acct On"
-          },
           "alias": {
             "anyOf": [
               {
@@ -8222,102 +7087,6 @@
         "title": "ServerPatch",
         "type": "object"
       },
-      "ServerTraffic": {
-        "properties": {
-          "active_days": {
-            "title": "Active Days",
-            "type": "integer"
-          },
-          "alias": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Alias"
-          },
-          "avg_per_day": {
-            "$ref": "#/components/schemas/Volume"
-          },
-          "category_id": {
-            "anyOf": [
-              {
-                "type": "integer"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Category Id"
-          },
-          "country": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Country"
-          },
-          "name": {
-            "title": "Name",
-            "type": "string"
-          },
-          "peak_day": {
-            "anyOf": [
-              {
-                "$ref": "#/components/schemas/app__features__traffic__router__PeakDay"
-              },
-              {
-                "type": "null"
-              }
-            ]
-          },
-          "period": {
-            "$ref": "#/components/schemas/Volume"
-          },
-          "role": {
-            "title": "Role",
-            "type": "string"
-          },
-          "server_id": {
-            "title": "Server Id",
-            "type": "integer"
-          },
-          "share_pct": {
-            "title": "Share Pct",
-            "type": "number"
-          },
-          "today": {
-            "$ref": "#/components/schemas/Volume"
-          },
-          "yesterday": {
-            "$ref": "#/components/schemas/Volume"
-          }
-        },
-        "required": [
-          "today",
-          "yesterday",
-          "period",
-          "avg_per_day",
-          "active_days",
-          "peak_day",
-          "server_id",
-          "name",
-          "alias",
-          "role",
-          "country",
-          "category_id",
-          "share_pct"
-        ],
-        "title": "ServerTraffic",
-        "type": "object"
-      },
       "Service": {
         "properties": {
           "availability_pct": {
@@ -8380,183 +7149,6 @@
           "points"
         ],
         "title": "Service",
-        "type": "object"
-      },
-      "SslRow": {
-        "properties": {
-          "auto": {
-            "default": false,
-            "title": "Auto",
-            "type": "boolean"
-          },
-          "auto_renew": {
-            "title": "Auto Renew",
-            "type": "string"
-          },
-          "can_delete": {
-            "default": false,
-            "title": "Can Delete",
-            "type": "boolean"
-          },
-          "can_renew": {
-            "default": false,
-            "title": "Can Renew",
-            "type": "boolean"
-          },
-          "checked_at": {
-            "anyOf": [
-              {
-                "type": "integer"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Checked At"
-          },
-          "days_left": {
-            "anyOf": [
-              {
-                "type": "integer"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Days Left"
-          },
-          "domains": {
-            "items": {
-              "type": "string"
-            },
-            "title": "Domains",
-            "type": "array"
-          },
-          "error": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Error"
-          },
-          "id": {
-            "anyOf": [
-              {
-                "type": "integer"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Id"
-          },
-          "issuer": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Issuer"
-          },
-          "key": {
-            "title": "Key",
-            "type": "string"
-          },
-          "kind": {
-            "title": "Kind",
-            "type": "string"
-          },
-          "level": {
-            "title": "Level",
-            "type": "string"
-          },
-          "name": {
-            "title": "Name",
-            "type": "string"
-          },
-          "not_after": {
-            "anyOf": [
-              {
-                "type": "integer"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Not After"
-          },
-          "note": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Note"
-          },
-          "renew_failed": {
-            "title": "Renew Failed",
-            "type": "boolean"
-          },
-          "server_id": {
-            "anyOf": [
-              {
-                "type": "integer"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Server Id"
-          },
-          "server_name": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Server Name"
-          },
-          "source": {
-            "title": "Source",
-            "type": "string"
-          },
-          "stale": {
-            "title": "Stale",
-            "type": "boolean"
-          }
-        },
-        "required": [
-          "key",
-          "kind",
-          "source",
-          "server_id",
-          "server_name",
-          "name",
-          "domains",
-          "not_after",
-          "days_left",
-          "issuer",
-          "error",
-          "auto_renew",
-          "renew_failed",
-          "level",
-          "checked_at",
-          "stale"
-        ],
-        "title": "SslRow",
         "type": "object"
       },
       "StartResult": {
@@ -8672,39 +7264,6 @@
         "title": "SystemInfo",
         "type": "object"
       },
-      "TopDay": {
-        "properties": {
-          "date": {
-            "title": "Date",
-            "type": "string"
-          },
-          "rx": {
-            "title": "Rx",
-            "type": "integer"
-          },
-          "total": {
-            "title": "Total",
-            "type": "integer"
-          },
-          "ts": {
-            "title": "Ts",
-            "type": "integer"
-          },
-          "tx": {
-            "title": "Tx",
-            "type": "integer"
-          }
-        },
-        "required": [
-          "rx",
-          "tx",
-          "total",
-          "date",
-          "ts"
-        ],
-        "title": "TopDay",
-        "type": "object"
-      },
       "TopIssue": {
         "properties": {
           "active_now": {
@@ -8736,262 +7295,6 @@
           "active_now"
         ],
         "title": "TopIssue",
-        "type": "object"
-      },
-      "TrafficBrief": {
-        "properties": {
-          "last_7d": {
-            "$ref": "#/components/schemas/ByteSplit"
-          },
-          "link_counting": {
-            "title": "Link Counting",
-            "type": "boolean"
-          },
-          "pairs_7d": {
-            "items": {
-              "$ref": "#/components/schemas/LinkPairBytes"
-            },
-            "title": "Pairs 7D",
-            "type": "array"
-          },
-          "today": {
-            "$ref": "#/components/schemas/ByteSplit"
-          },
-          "top_servers": {
-            "items": {
-              "$ref": "#/components/schemas/ServerBytes"
-            },
-            "title": "Top Servers",
-            "type": "array"
-          },
-          "yesterday": {
-            "$ref": "#/components/schemas/ByteSplit"
-          }
-        },
-        "required": [
-          "today",
-          "yesterday",
-          "last_7d",
-          "top_servers",
-          "pairs_7d",
-          "link_counting"
-        ],
-        "title": "TrafficBrief",
-        "type": "object"
-      },
-      "TrafficPoint": {
-        "properties": {
-          "rx": {
-            "title": "Rx",
-            "type": "integer"
-          },
-          "ts": {
-            "title": "Ts",
-            "type": "integer"
-          },
-          "tx": {
-            "title": "Tx",
-            "type": "integer"
-          }
-        },
-        "required": [
-          "ts",
-          "rx",
-          "tx"
-        ],
-        "title": "TrafficPoint",
-        "type": "object"
-      },
-      "TrafficReport": {
-        "properties": {
-          "daily": {
-            "items": {
-              "$ref": "#/components/schemas/DayBytes"
-            },
-            "title": "Daily",
-            "type": "array"
-          },
-          "fleet": {
-            "$ref": "#/components/schemas/ByteSplit"
-          },
-          "link_pairs": {
-            "items": {
-              "$ref": "#/components/schemas/LinkPairBytes"
-            },
-            "title": "Link Pairs",
-            "type": "array"
-          },
-          "note": {
-            "title": "Note",
-            "type": "string"
-          },
-          "peak_day": {
-            "anyOf": [
-              {
-                "$ref": "#/components/schemas/app__features__reports__schemas__PeakDay"
-              },
-              {
-                "type": "null"
-              }
-            ]
-          },
-          "peak_hour": {
-            "anyOf": [
-              {
-                "$ref": "#/components/schemas/PeakHour"
-              },
-              {
-                "type": "null"
-              }
-            ]
-          },
-          "servers": {
-            "items": {
-              "$ref": "#/components/schemas/ServerBytes"
-            },
-            "title": "Servers",
-            "type": "array"
-          },
-          "since": {
-            "title": "Since",
-            "type": "integer"
-          },
-          "truncated": {
-            "title": "Truncated",
-            "type": "boolean"
-          },
-          "until": {
-            "title": "Until",
-            "type": "integer"
-          }
-        },
-        "required": [
-          "since",
-          "until",
-          "fleet",
-          "servers",
-          "daily",
-          "peak_day",
-          "peak_hour",
-          "link_pairs",
-          "truncated",
-          "note"
-        ],
-        "title": "TrafficReport",
-        "type": "object"
-      },
-      "TrafficSeries": {
-        "properties": {
-          "bucket_s": {
-            "title": "Bucket S",
-            "type": "integer"
-          },
-          "hour_profile": {
-            "items": {
-              "$ref": "#/components/schemas/HourProfile"
-            },
-            "title": "Hour Profile",
-            "type": "array"
-          },
-          "points": {
-            "items": {
-              "$ref": "#/components/schemas/TrafficPoint"
-            },
-            "title": "Points",
-            "type": "array"
-          },
-          "rx_total": {
-            "title": "Rx Total",
-            "type": "integer"
-          },
-          "server_id": {
-            "anyOf": [
-              {
-                "type": "integer"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Server Id"
-          },
-          "since": {
-            "title": "Since",
-            "type": "integer"
-          },
-          "top_days": {
-            "items": {
-              "$ref": "#/components/schemas/TopDay"
-            },
-            "title": "Top Days",
-            "type": "array"
-          },
-          "tx_total": {
-            "title": "Tx Total",
-            "type": "integer"
-          },
-          "tz_offset_min": {
-            "title": "Tz Offset Min",
-            "type": "integer"
-          },
-          "until": {
-            "title": "Until",
-            "type": "integer"
-          }
-        },
-        "required": [
-          "since",
-          "until",
-          "server_id",
-          "tz_offset_min",
-          "bucket_s",
-          "points",
-          "rx_total",
-          "tx_total",
-          "top_days",
-          "hour_profile"
-        ],
-        "title": "TrafficSeries",
-        "type": "object"
-      },
-      "TrafficSummary": {
-        "properties": {
-          "fleet": {
-            "$ref": "#/components/schemas/FleetTraffic"
-          },
-          "generated_at": {
-            "title": "Generated At",
-            "type": "integer"
-          },
-          "servers": {
-            "items": {
-              "$ref": "#/components/schemas/ServerTraffic"
-            },
-            "title": "Servers",
-            "type": "array"
-          },
-          "since": {
-            "title": "Since",
-            "type": "integer"
-          },
-          "tz_offset_min": {
-            "title": "Tz Offset Min",
-            "type": "integer"
-          },
-          "until": {
-            "title": "Until",
-            "type": "integer"
-          }
-        },
-        "required": [
-          "generated_at",
-          "tz_offset_min",
-          "since",
-          "until",
-          "fleet",
-          "servers"
-        ],
-        "title": "TrafficSummary",
         "type": "object"
       },
       "UnitRow": {
@@ -9224,29 +7527,6 @@
         "title": "ValidationError",
         "type": "object"
       },
-      "Volume": {
-        "properties": {
-          "rx": {
-            "title": "Rx",
-            "type": "integer"
-          },
-          "total": {
-            "title": "Total",
-            "type": "integer"
-          },
-          "tx": {
-            "title": "Tx",
-            "type": "integer"
-          }
-        },
-        "required": [
-          "rx",
-          "tx",
-          "total"
-        ],
-        "title": "Volume",
-        "type": "object"
-      },
       "WebAppRequest": {
         "properties": {
           "init_data": {
@@ -9315,52 +7595,6 @@
           "name"
         ],
         "title": "Zone",
-        "type": "object"
-      },
-      "app__features__reports__schemas__PeakDay": {
-        "properties": {
-          "bytes": {
-            "title": "Bytes",
-            "type": "integer"
-          },
-          "day_start": {
-            "title": "Day Start",
-            "type": "integer"
-          }
-        },
-        "required": [
-          "day_start",
-          "bytes"
-        ],
-        "title": "PeakDay",
-        "type": "object"
-      },
-      "app__features__traffic__router__PeakDay": {
-        "properties": {
-          "date": {
-            "title": "Date",
-            "type": "string"
-          },
-          "rx": {
-            "title": "Rx",
-            "type": "integer"
-          },
-          "total": {
-            "title": "Total",
-            "type": "integer"
-          },
-          "tx": {
-            "title": "Tx",
-            "type": "integer"
-          }
-        },
-        "required": [
-          "rx",
-          "tx",
-          "total",
-          "date"
-        ],
-        "title": "PeakDay",
         "type": "object"
       }
     }
@@ -11646,175 +9880,6 @@
         ]
       }
     },
-    "/api/v1/domains": {
-      "post": {
-        "operationId": "ssl_add_domain",
-        "parameters": [
-          {
-            "in": "header",
-            "name": "authorization",
-            "required": false,
-            "schema": {
-              "anyOf": [
-                {
-                  "type": "string"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "title": "Authorization"
-            }
-          }
-        ],
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/DomainCreate"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "201": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/SslRow"
-                }
-              }
-            },
-            "description": "Successful Response"
-          },
-          "422": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            },
-            "description": "Validation Error"
-          }
-        },
-        "summary": "Add Domain",
-        "tags": [
-          "ssl"
-        ]
-      }
-    },
-    "/api/v1/domains/{domain_id}": {
-      "delete": {
-        "operationId": "ssl_delete_domain",
-        "parameters": [
-          {
-            "in": "path",
-            "name": "domain_id",
-            "required": true,
-            "schema": {
-              "title": "Domain Id",
-              "type": "integer"
-            }
-          },
-          {
-            "in": "header",
-            "name": "authorization",
-            "required": false,
-            "schema": {
-              "anyOf": [
-                {
-                  "type": "string"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "title": "Authorization"
-            }
-          }
-        ],
-        "responses": {
-          "204": {
-            "description": "Successful Response"
-          },
-          "422": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            },
-            "description": "Validation Error"
-          }
-        },
-        "summary": "Delete Domain",
-        "tags": [
-          "ssl"
-        ]
-      }
-    },
-    "/api/v1/domains/{domain_id}/check": {
-      "post": {
-        "description": "Probe one domain again now; a read-only check, so an operator may run it.",
-        "operationId": "ssl_check_domain",
-        "parameters": [
-          {
-            "in": "path",
-            "name": "domain_id",
-            "required": true,
-            "schema": {
-              "title": "Domain Id",
-              "type": "integer"
-            }
-          },
-          {
-            "in": "header",
-            "name": "authorization",
-            "required": false,
-            "schema": {
-              "anyOf": [
-                {
-                  "type": "string"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "title": "Authorization"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/SslRow"
-                }
-              }
-            },
-            "description": "Successful Response"
-          },
-          "422": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            },
-            "description": "Validation Error"
-          }
-        },
-        "summary": "Check Domain",
-        "tags": [
-          "ssl"
-        ]
-      }
-    },
     "/api/v1/health": {
       "get": {
         "operationId": "meta_health",
@@ -12216,203 +10281,6 @@
         "summary": "Delete Key",
         "tags": [
           "keys"
-        ]
-      }
-    },
-    "/api/v1/links/traffic": {
-      "get": {
-        "description": "Bytes each server exchanged with each peer server in a window (hour resolution), biggest first.\n\nWith `category` (an id or 'none') only links where the server or its peer is in that category.",
-        "operationId": "links_traffic",
-        "parameters": [
-          {
-            "in": "query",
-            "name": "since",
-            "required": false,
-            "schema": {
-              "anyOf": [
-                {
-                  "type": "integer"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "title": "Since"
-            }
-          },
-          {
-            "in": "query",
-            "name": "until",
-            "required": false,
-            "schema": {
-              "anyOf": [
-                {
-                  "type": "integer"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "title": "Until"
-            }
-          },
-          {
-            "in": "query",
-            "name": "category",
-            "required": false,
-            "schema": {
-              "anyOf": [
-                {
-                  "type": "string"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "title": "Category"
-            }
-          },
-          {
-            "in": "header",
-            "name": "authorization",
-            "required": false,
-            "schema": {
-              "anyOf": [
-                {
-                  "type": "string"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "title": "Authorization"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/LinksOut"
-                }
-              }
-            },
-            "description": "Successful Response"
-          },
-          "422": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            },
-            "description": "Validation Error"
-          }
-        },
-        "summary": "Traffic",
-        "tags": [
-          "links"
-        ]
-      }
-    },
-    "/api/v1/links/traffic/series": {
-      "get": {
-        "operationId": "links_series",
-        "parameters": [
-          {
-            "in": "query",
-            "name": "server_id",
-            "required": true,
-            "schema": {
-              "title": "Server Id",
-              "type": "integer"
-            }
-          },
-          {
-            "in": "query",
-            "name": "peer_ip",
-            "required": true,
-            "schema": {
-              "title": "Peer Ip",
-              "type": "string"
-            }
-          },
-          {
-            "in": "query",
-            "name": "since",
-            "required": false,
-            "schema": {
-              "anyOf": [
-                {
-                  "type": "integer"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "title": "Since"
-            }
-          },
-          {
-            "in": "query",
-            "name": "until",
-            "required": false,
-            "schema": {
-              "anyOf": [
-                {
-                  "type": "integer"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "title": "Until"
-            }
-          },
-          {
-            "in": "header",
-            "name": "authorization",
-            "required": false,
-            "schema": {
-              "anyOf": [
-                {
-                  "type": "string"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "title": "Authorization"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/LinkSeries"
-                }
-              }
-            },
-            "description": "Successful Response"
-          },
-          "422": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            },
-            "description": "Validation Error"
-          }
-        },
-        "summary": "Series",
-        "tags": [
-          "links"
         ]
       }
     },
@@ -13018,55 +10886,6 @@
         "summary": "History",
         "tags": [
           "overview"
-        ]
-      }
-    },
-    "/api/v1/panel": {
-      "get": {
-        "operationId": "checks_panel",
-        "parameters": [
-          {
-            "in": "header",
-            "name": "authorization",
-            "required": false,
-            "schema": {
-              "anyOf": [
-                {
-                  "type": "string"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "title": "Authorization"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/PanelOut"
-                }
-              }
-            },
-            "description": "Successful Response"
-          },
-          "422": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            },
-            "description": "Validation Error"
-          }
-        },
-        "summary": "Panel View",
-        "tags": [
-          "checks"
         ]
       }
     },
@@ -13986,98 +11805,6 @@
         ]
       }
     },
-    "/api/v1/reports/traffic": {
-      "get": {
-        "description": "Fleet and per-server bytes, peak day and hour, relay-exit pair bytes (default 7 days).",
-        "operationId": "reports_traffic",
-        "parameters": [
-          {
-            "in": "query",
-            "name": "since",
-            "required": false,
-            "schema": {
-              "anyOf": [
-                {
-                  "type": "integer"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "title": "Since"
-            }
-          },
-          {
-            "in": "query",
-            "name": "until",
-            "required": false,
-            "schema": {
-              "anyOf": [
-                {
-                  "type": "integer"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "title": "Until"
-            }
-          },
-          {
-            "in": "query",
-            "name": "format",
-            "required": false,
-            "schema": {
-              "default": "json",
-              "title": "Format",
-              "type": "string"
-            }
-          },
-          {
-            "in": "header",
-            "name": "authorization",
-            "required": false,
-            "schema": {
-              "anyOf": [
-                {
-                  "type": "string"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "title": "Authorization"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/TrafficReport"
-                }
-              }
-            },
-            "description": "Successful Response"
-          },
-          "422": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            },
-            "description": "Validation Error"
-          }
-        },
-        "summary": "Traffic",
-        "tags": [
-          "reports"
-        ]
-      }
-    },
     "/api/v1/servers": {
       "get": {
         "operationId": "servers_list",
@@ -14479,7 +12206,7 @@
     },
     "/api/v1/servers/{server_id}/ignores": {
       "patch": {
-        "description": "Retire a container or a panel node, mark an inbound as group-less on purpose, or accept that DNAT is gone.",
+        "description": "Retire a container or accept that DNAT is gone.",
         "operationId": "checks_set_ignore",
         "parameters": [
           {
@@ -15054,59 +12781,6 @@
         ]
       }
     },
-    "/api/v1/ssl": {
-      "get": {
-        "operationId": "ssl_list",
-        "parameters": [
-          {
-            "in": "header",
-            "name": "authorization",
-            "required": false,
-            "schema": {
-              "anyOf": [
-                {
-                  "type": "string"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "title": "Authorization"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "items": {
-                    "$ref": "#/components/schemas/SslRow"
-                  },
-                  "title": "Response Ssl List",
-                  "type": "array"
-                }
-              }
-            },
-            "description": "Successful Response"
-          },
-          "422": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            },
-            "description": "Validation Error"
-          }
-        },
-        "summary": "List Ssl",
-        "tags": [
-          "ssl"
-        ]
-      }
-    },
     "/api/v1/telegram/channels": {
       "get": {
         "operationId": "telegram_list_channels",
@@ -15436,254 +13110,6 @@
         "summary": "Put Routes",
         "tags": [
           "telegram"
-        ]
-      }
-    },
-    "/api/v1/traffic/series": {
-      "get": {
-        "description": "Traffic over time for a window [since, until) or a preset range (24h, 7d, 30d, 90d), with the busiest days and hours.\n\nHourly buckets for windows up to 8 days, daily ones beyond, aligned to the UTC offset. Without server_id: the whole fleet.",
-        "operationId": "traffic_series",
-        "parameters": [
-          {
-            "in": "query",
-            "name": "since",
-            "required": false,
-            "schema": {
-              "anyOf": [
-                {
-                  "type": "integer"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "title": "Since"
-            }
-          },
-          {
-            "in": "query",
-            "name": "until",
-            "required": false,
-            "schema": {
-              "anyOf": [
-                {
-                  "type": "integer"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "title": "Until"
-            }
-          },
-          {
-            "in": "query",
-            "name": "range",
-            "required": false,
-            "schema": {
-              "anyOf": [
-                {
-                  "type": "string"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "title": "Range"
-            }
-          },
-          {
-            "in": "query",
-            "name": "server_id",
-            "required": false,
-            "schema": {
-              "anyOf": [
-                {
-                  "type": "integer"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "title": "Server Id"
-            }
-          },
-          {
-            "in": "query",
-            "name": "tz_offset_min",
-            "required": false,
-            "schema": {
-              "default": 210,
-              "title": "Tz Offset Min",
-              "type": "integer"
-            }
-          },
-          {
-            "in": "query",
-            "name": "category",
-            "required": false,
-            "schema": {
-              "anyOf": [
-                {
-                  "type": "string"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "title": "Category"
-            }
-          },
-          {
-            "in": "header",
-            "name": "authorization",
-            "required": false,
-            "schema": {
-              "anyOf": [
-                {
-                  "type": "string"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "title": "Authorization"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/TrafficSeries"
-                }
-              }
-            },
-            "description": "Successful Response"
-          },
-          "422": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            },
-            "description": "Validation Error"
-          }
-        },
-        "summary": "Series",
-        "tags": [
-          "traffic"
-        ]
-      }
-    },
-    "/api/v1/traffic/summary": {
-      "get": {
-        "description": "Traffic per server and for the fleet (only one category when `category` is an id or 'none') over a window [since, until) in unix seconds (default: the last 30 days).\n\nAlways today and yesterday; for the window the total, daily average, peak day and share of the fleet.\nDays are local days at the UTC offset in minutes (default +03:30) and the window is counted in whole days (at most 366).\nDownload is rx (into the server), upload is tx (out of it).",
-        "operationId": "traffic_summary",
-        "parameters": [
-          {
-            "in": "query",
-            "name": "since",
-            "required": false,
-            "schema": {
-              "anyOf": [
-                {
-                  "type": "integer"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "title": "Since"
-            }
-          },
-          {
-            "in": "query",
-            "name": "until",
-            "required": false,
-            "schema": {
-              "anyOf": [
-                {
-                  "type": "integer"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "title": "Until"
-            }
-          },
-          {
-            "in": "query",
-            "name": "tz_offset_min",
-            "required": false,
-            "schema": {
-              "default": 210,
-              "title": "Tz Offset Min",
-              "type": "integer"
-            }
-          },
-          {
-            "in": "query",
-            "name": "category",
-            "required": false,
-            "schema": {
-              "anyOf": [
-                {
-                  "type": "string"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "title": "Category"
-            }
-          },
-          {
-            "in": "header",
-            "name": "authorization",
-            "required": false,
-            "schema": {
-              "anyOf": [
-                {
-                  "type": "string"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "title": "Authorization"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/TrafficSummary"
-                }
-              }
-            },
-            "description": "Successful Response"
-          },
-          "422": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            },
-            "description": "Validation Error"
-          }
-        },
-        "summary": "Summary",
-        "tags": [
-          "traffic"
         ]
       }
     },

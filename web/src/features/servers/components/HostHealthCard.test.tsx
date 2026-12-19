@@ -27,7 +27,6 @@ const server = {
 	hostname: "ir-1",
 	public_ip: "203.0.113.9",
 	last_seen: NOW - 10,
-	acct_on: true,
 	quota_gb: null,
 	quota_reset_day: null,
 	system: { os: null, kernel: null, cpu_model: null, cpu_cores: 2, boot_ts: null, ipv6: null },
@@ -64,16 +63,7 @@ function open(health: HostHealth, role = "owner") {
 								? noUptime
 								: path === "/servers/1/metrics"
 									? { points: [], range: "24h", rx_total: 0, tx_total: 0 }
-									: path === "/traffic/summary"
-										? {
-												generated_at: NOW,
-												tz_offset_min: 210,
-												since: NOW - 86_400,
-												until: NOW,
-												fleet: {},
-												servers: [],
-											}
-										: [];
+									: [];
 			return new Response(JSON.stringify(body), {
 				status: 200,
 				headers: { "Content-Type": "application/json" },

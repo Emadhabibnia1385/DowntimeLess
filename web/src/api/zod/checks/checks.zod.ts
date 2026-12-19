@@ -7,72 +7,6 @@
 import * as zod from "zod";
 
 /**
- * @summary Panel View
- */
-export const ChecksPanelHeader = zod.object({
-	authorization: zod.union([zod.string(), zod.null()]).optional(),
-});
-
-export const ChecksPanelResponse = zod.object({
-	generated_at: zod.int(),
-	node_drop_pct: zod.number(),
-	panels: zod.array(
-		zod.object({
-			available: zod.boolean(),
-			errors: zod.array(zod.string()),
-			hour_start: zod.union([zod.int(), zod.null()]).optional(),
-			inbounds_without_group: zod.array(
-				zod.object({
-					ignored: zod.boolean(),
-					tag: zod.string(),
-				}),
-			),
-			nodes: zod.array(
-				zod.object({
-					address: zod.union([zod.string(), zod.null()]).optional(),
-					bytes_last: zod.union([zod.int(), zod.null()]).optional(),
-					bytes_median: zod.union([zod.int(), zod.null()]).optional(),
-					bytes_pct: zod.union([zod.number(), zod.null()]).optional(),
-					down_s: zod.union([zod.int(), zod.null()]).optional(),
-					dropped: zod.boolean(),
-					enabled: zod.boolean(),
-					id: zod.int(),
-					ignored: zod.boolean(),
-					message: zod.union([zod.string(), zod.null()]).optional(),
-					name: zod.string(),
-					others_pct: zod.union([zod.number(), zod.null()]).optional(),
-					port: zod.union([zod.int(), zod.null()]).optional(),
-					status: zod.string(),
-					unavailable_10m: zod.union([zod.int(), zod.null()]).optional(),
-					users_last: zod.union([zod.int(), zod.null()]).optional(),
-					users_median: zod.union([zod.number(), zod.null()]).optional(),
-					users_pct: zod.union([zod.number(), zod.null()]).optional(),
-				}),
-			),
-			panel_error: zod.union([zod.string(), zod.null()]).optional(),
-			reported_at: zod.union([zod.int(), zod.null()]).optional(),
-			resellers: zod.array(
-				zod.object({
-					hours_left: zod.union([zod.number(), zod.null()]).optional(),
-					level: zod.string(),
-					limit: zod.int(),
-					name: zod.string(),
-					per_hour: zod.union([zod.int(), zod.null()]).optional(),
-					used: zod.int(),
-					used_pct: zod.number(),
-				}),
-			),
-			server_id: zod.int(),
-			server_name: zod.string(),
-			user_status: zod.union([zod.record(zod.string(), zod.int()), zod.null()]).optional(),
-			version: zod.union([zod.string(), zod.null()]).optional(),
-		}),
-	),
-	reseller_crit: zod.number(),
-	reseller_warn: zod.number(),
-});
-
-/**
  * @summary Host Health
  */
 export const ChecksHostHealthParams = zod.object({
@@ -206,7 +140,7 @@ export const ChecksHostHealthResponse = zod.object({
 });
 
 /**
- * Retire a container or a panel node, mark an inbound as group-less on purpose, or accept that DNAT is gone.
+ * Retire a container or accept that DNAT is gone.
  * @summary Set Ignore
  */
 export const ChecksSetIgnoreParams = zod.object({
@@ -223,7 +157,7 @@ export const checksSetIgnoreBodyNameMax = 128;
 
 export const ChecksSetIgnoreBody = zod.object({
 	ignored: zod.boolean().default(checksSetIgnoreBodyIgnoredDefault),
-	kind: zod.enum(["container", "node", "inbound", "dnat"]),
+	kind: zod.enum(["container", "dnat"]),
 	name: zod.string().max(checksSetIgnoreBodyNameMax).default(checksSetIgnoreBodyNameDefault),
 });
 

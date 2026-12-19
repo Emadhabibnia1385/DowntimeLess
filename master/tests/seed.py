@@ -1,5 +1,4 @@
 """A realistic 16-server fleet with ten-odd open issues, a week of metrics, incidents and events."""
-import json
 import time
 
 from app.db import connect
@@ -34,10 +33,6 @@ def seed_fleet(owner):
         report(owner, key, hostname=name, public_ip=IPS.get(name), geo={"country": "DE" if name.startswith("de") else "IR" if name.startswith("ir") else "NL"}, agent_version="0.2.8", **extra)
     db = connect()
     db.execute("UPDATE servers SET last_seen=? WHERE id=?", (now - 1000, ids["ir-3"]))  # offline
-    certs = [{"name": "panel.example.com", "source": "certbot", "not_after": now + 5 * 86400, "domains": ["panel.example.com"]}]
-    rep = json.loads(db.execute("SELECT last_report FROM servers WHERE id=?", (ids["panel-1"],)).fetchone()["last_report"])
-    rep["ssl"] = {"certs": certs, "renew": {"certbot_timer_enabled": True, "certbot_timer_active": True}}
-    db.execute("UPDATE servers SET last_report=? WHERE id=?", (json.dumps(rep), ids["panel-1"]))
     # pings and TCP probes (port 443, proven) from every online relay to every exit, 8 samples inside the last 10 minutes
     for r in ("ir-1", "ir-2", "ir-4", "ir-5"):
         for e in EXITS:

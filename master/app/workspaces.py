@@ -11,7 +11,6 @@ PERSONAL_FALLBACK = "فضای کار شخصی"
 PANEL_WORKSPACE = 1  # the installer's workspace; its owner is the panel owner
 MAX_MEMBERS = 50
 MAX_SERVERS = 200
-MAX_DOMAINS = 300
 SELF_SERVERS, SELF_DOMAINS = 20, 30  # caps of a workspace made by self-registration
 ROLE_RANK = {"viewer": 1, "operator": 2, "admin": 3, "owner": 4}
 
@@ -19,11 +18,6 @@ ROLE_RANK = {"viewer": 1, "operator": 2, "admin": 3, "owner": 4}
 def server_cap(db: sqlite3.Connection, ws: int) -> int:
     row = db.execute("SELECT server_cap FROM workspaces WHERE id=?", (ws,)).fetchone()
     return row["server_cap"] if row and row["server_cap"] is not None else MAX_SERVERS
-
-
-def domain_cap(db: sqlite3.Connection, ws: int) -> int:
-    row = db.execute("SELECT domain_cap FROM workspaces WHERE id=?", (ws,)).fetchone()
-    return row["domain_cap"] if row and row["domain_cap"] is not None else MAX_DOMAINS
 
 
 def panel_owner_id(db: sqlite3.Connection) -> Optional[int]:

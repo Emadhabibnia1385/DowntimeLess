@@ -7,7 +7,6 @@ import {
 	formatDateTime,
 	formatDecimal,
 	formatDuration,
-	formatHour,
 	formatMs,
 	formatNumber,
 	formatPercent,
@@ -51,12 +50,6 @@ describe("sizes and rates", () => {
 		expect(formatBytes(100 * 1024 ** 3)).toBe("۱۰۰ گیگابایت");
 		expect(formatBytes(1.2 * 1024 ** 4)).toBe("۱٫۲ ترابایت");
 		expect(formatBytes(2 * 1024 ** 4)).toBe("۲ ترابایت");
-	});
-
-	it("writes an hour of the day as a clock time", () => {
-		expect(formatHour(0)).toBe("۰۰:۰۰");
-		expect(formatHour(9)).toBe("۰۹:۰۰");
-		expect(formatHour(23)).toBe("۲۳:۰۰");
 	});
 
 	it("never goes past terabytes and ignores negatives", () => {

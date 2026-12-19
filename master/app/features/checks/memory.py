@@ -14,11 +14,6 @@ EPHEMERAL_UDP = 32768  # xray keeps one UDP socket per client flow up here: neve
 MAX_BASELINE = 300
 RISE_WINDOW_S = 600  # restart counters are compared over this window
 EVENT_KEEP_S = 1800  # a counter that rose (drops, OOM kills) stays an issue this long
-ADMIN_SAMPLE_S = 300
-ADMIN_KEEP_S = 7200
-USAGE_KEEP_S = 8 * 86400
-NODE_OK = "connected"
-NODE_OFF = "disabled"
 
 
 def num(value: Any) -> Optional[int]:
@@ -35,11 +30,6 @@ def dicts(value: Any) -> Optional[List[Dict[str, Any]]]:
 
 def text(value: Any, limit: int = 120) -> Optional[str]:
     return value[:limit] if isinstance(value, str) and value else None
-
-
-def node_status(value: Any) -> str:
-    """'NodeStatus.connected', 'Connected' and 'connected' are the same status."""
-    return str(value or "").split(".")[-1].strip().lower()
 
 
 def report_of(row: sqlite3.Row) -> Dict[str, Any]:
@@ -59,11 +49,6 @@ def part(rep: Dict[str, Any], name: str) -> Dict[str, Any]:
     """One object block of `checks` (kernel, nft, conntrack, apt, ...), empty when missing or not an object."""
     value = (checks_of(rep) or {}).get(name)
     return value if isinstance(value, dict) else {}
-
-
-def panel_of(rep: Dict[str, Any]) -> Optional[Dict[str, Any]]:
-    p = rep.get("panel")
-    return p if isinstance(p, dict) else None
 
 
 IPV4 = re.compile(r"^(25[0-5]|2[0-4]\d|1?\d?\d)(\.(25[0-5]|2[0-4]\d|1?\d?\d)){3}$")
@@ -312,60 +297,6 @@ def _kernel(state: Dict[str, Any], kernel: Any, now: int) -> None:
         state["ntp_false_since"] = None
 
 
-def _panel(db: sqlite3.Connection, ws: int, sid: int, state: Dict[str, Any], panel: Dict[str, Any], now: int) -> None:
-    nodes = dicts(panel.get("nodes"))
-    if nodes is not None:
-        old = state.get("node_bad_since") if isinstance(state.get("node_bad_since"), dict) else {}
-        bad = {}
-        for n in nodes:
-            nid, st = num(n.get("id")), node_status(n.get("status"))
-            if nid is None or st in (NODE_OK, NODE_OFF):
-                continue
-            bad[str(nid)] = num(old.get(str(nid))) or now
-        state["node_bad_since"] = bad
-    usage = panel.get("usage") if isinstance(panel.get("usage"), dict) else None
-    hour = num(usage.get("hour_start")) if usage else None
-    if usage and hour is not None and hour % 3600 == 0 and abs(now - hour) <= 3 * 3600:
-        known = {num(n.get("id")) for n in nodes or []} - {None}
-        for start, key in ((hour, "last"), (hour - 3600, "prev")):
-            rows = dicts(usage.get(key))
-            if rows is None:
-                continue
-            got = {num(r.get("node_id")): r for r in rows if num(r.get("node_id")) is not None}
-            for nid in known | set(got):
-                r = got.get(nid, {})
-                db.execute(
-                    "INSERT INTO node_usage (workspace_id, server_id, node_id, hour, users, bytes) VALUES (?,?,?,?,?,?) "
-                    "ON CONFLICT(server_id, node_id, hour) DO UPDATE SET users=excluded.users, bytes=excluded.bytes "
-                    "WHERE node_usage.workspace_id=excluded.workspace_id",
-                    (ws, sid, nid, start, max(0, num(r.get("users")) or 0), max(0, num(r.get("bytes")) or 0)),
-                )
-        db.execute("DELETE FROM node_usage WHERE workspace_id=? AND server_id=? AND hour<?", (ws, sid, now - USAGE_KEEP_S))
-    admins = dicts(panel.get("admins"))
-    if admins is not None:
-        old = state.get("admin_used") if isinstance(state.get("admin_used"), dict) else {}
-        new = {}
-        for a in admins:
-            name, used = text(a.get("name"), 64), num(a.get("used"))
-            if not name or used is None:
-                continue
-            hist = [h for h in old.get(name) or [] if isinstance(h, list) and len(h) == 2 and now - h[0] <= ADMIN_KEEP_S]
-            if hist and used < hist[-1][1]:
-                hist = []  # usage was reset
-            if not hist or now - hist[-1][0] >= ADMIN_SAMPLE_S:
-                hist.append([now, used])
-            else:
-                hist[-1][1] = used
-            new[name] = hist
-        state["admin_used"] = new
-    version = panel.get("version")
-    if isinstance(version, str) and version:
-        before = state.get("panel_version")
-        if isinstance(before, str) and before and before != version:
-            state["version_changed"] = {"at": now, "old": before, "new": version}
-        state["panel_version"] = version
-
-
 def observe(db: sqlite3.Connection, server: sqlite3.Row, rep: Dict[str, Any], now: int) -> None:
     """Fold one report into the server's memory. `server` is the row as it was before this report."""
     ws, sid = server["workspace_id"], server["id"]
@@ -386,9 +317,6 @@ def observe(db: sqlite3.Connection, server: sqlite3.Row, rep: Dict[str, Any], no
         from ..settings.router import thresholds
         drift.observe(state, checks, now)
         quality.observe(state, checks, thresholds(db, ws), now)
-    panel = panel_of(rep)
-    if panel is not None:
-        _panel(db, ws, sid, state, panel, now)
     save(db, ws, sid, state, now)
 
 

@@ -8,7 +8,7 @@ from app.db import connect
 from conftest import make_server, report
 
 ENDPOINTS = [
-    "briefing", "health", "playbooks", "playbooks/offline", "changes", "daily", "incidents", "traffic", "availability", "capacity", "relays",
+    "briefing", "health", "playbooks", "playbooks/offline", "changes", "daily", "incidents", "availability", "capacity", "relays",
 ]
 
 
@@ -24,16 +24,15 @@ def test_briefing_shape_and_content(owner):
     assert b["fleet"]["total"] == 16 and (b["fleet"]["online"], b["fleet"]["offline"], b["fleet"]["pending"]) == (14, 1, 1)
     roles = {r["role"]: r for r in b["fleet"]["by_role"]}
     assert roles["relay"]["offline"] == 1 and roles["exit"]["pending"] == 1
-    assert (b["issues"]["critical"], b["issues"]["warning"], b["issues"]["info"]) == (5, 8, 1)
+    assert (b["issues"]["critical"], b["issues"]["warning"], b["issues"]["info"]) == (4, 8, 1)
     first = b["issues"]["items"][0]
     assert first["severity"] == "critical" and {"server", "code", "evidence", "suggestion", "title"} <= set(first)
     assert [r["code"] for r in b["recurring_24h"]] == ["cpu"] and b["recurring_24h"][0]["flapping"]
     kinds = {p["kind"]: p for p in b["path_problems"]}
     assert kinds["blacklisted"]["server"] == "de-1" and "relay_egress" in kinds
     assert b["health"]["counts"]["failing"] == 3
-    assert b["traffic"]["today"]["total"] >= 0 and b["traffic"]["last_7d"]["total"] > 0 and len(b["traffic"]["top_servers"]) == 5
+    assert not {"traffic", "certs_at_risk", "panel"} & set(b)
     assert b["quota"] == [] and any("quota" in x for x in b["not_measured"])
-    assert [c["name"] for c in b["certs_at_risk"]] == ["panel.example.com"]
     assert b["changes_24h"] and b["check_first"][0]["code"] == "offline"
     assert len(b["check_first"]) <= 5 and all(s["first_check"] for s in b["check_first"][:3])
 
@@ -43,7 +42,7 @@ def test_briefing_markdown_is_dense_and_under_budget(owner):
     r = owner.get("/api/v1/reports/briefing?format=md")
     assert r.status_code == 200 and r.headers["content-type"].startswith("text/markdown")
     md = r.text
-    for heading in ("## Check first", "## Open issues", "### critical", "## Path problems", "## Health", "## Traffic", "## Certificates at risk", "## Changes in 24h"):
+    for heading in ("## Check first", "## Open issues", "### critical", "## Path problems", "## Health", "## Changes in 24h"):
         assert heading in md, heading
     assert "ir-3" in md and "conntrack_pct=91.0" in md
     assert len(md) // 4 < 2500, len(md) // 4  # tokens by the chars/4 rule, 16 servers with 12 issues
@@ -60,7 +59,7 @@ def test_detail_full_lifts_caps_and_keeps_whole_suggestions(owner):
         report(owner, key, disk_used_gb=97)
     brief, full = (owner.get("/api/v1/reports/briefing?detail=" + d).json() for d in ("brief", "full"))
     assert len(brief["issues"]["items"]) == 15 and brief["issues"]["truncated"]
-    assert len(full["issues"]["items"]) == 34 and not full["issues"]["truncated"]
+    assert len(full["issues"]["items"]) == 33 and not full["issues"]["truncated"]
     assert brief["issues"]["critical"] == full["issues"]["critical"]
     md = owner.get("/api/v1/reports/briefing?format=md").text
     assert "(list truncated" in md
@@ -127,5 +126,5 @@ def test_llms_txt_points_an_assistant_at_the_briefing_first_and_lists_every_repo
     text = owner.get("/llms.txt").text
     assert text.index("/api/v1/reports/briefing?format=md") < text.index("/api/v1/snapshot")
     assert "/api/v1/reports/playbooks/{code}" in text
-    for name in ("briefing", "playbooks", "health", "changes", "daily", "incidents", "traffic", "availability", "capacity", "relays"):
+    for name in ("briefing", "playbooks", "health", "changes", "daily", "incidents", "availability", "capacity", "relays"):
         assert "/api/v1/reports/" + name in text, name

@@ -7,7 +7,6 @@ from app import alerts, monitor
 from app.db import connect
 from app.features.issues import acks
 from app.features.issues import service as svc
-from app.features.ssl import service as ssl_svc
 from conftest import make_server, report
 from test_ws_roles import team  # noqa: F401  (fixture)
 from ws_world import build
@@ -248,9 +247,7 @@ def test_health_keeps_a_penalty_another_loud_issue_stands_behind():
 # ---- workspaces and roles -----------------------------------------------------------------------------
 
 @pytest.fixture
-def world(owner, tg, monkeypatch):
-    monkeypatch.setattr(ssl_svc, "is_public_host", lambda h: True)
-    monkeypatch.setattr(ssl_svc, "probe", lambda h, p: {"not_after": int(time.time()) + 40 * 86400, "issuer": "LE", "error": None})
+def world(owner, tg):
     return build(owner, tg)
 
 

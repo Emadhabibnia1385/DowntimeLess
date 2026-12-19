@@ -106,16 +106,6 @@ export const ReportsBriefingResponse = zod.object({
 		latest: zod.union([zod.string(), zod.null()]),
 		servers: zod.array(zod.string()),
 	}),
-	certs_at_risk: zod.array(
-		zod.object({
-			auto_renew: zod.string(),
-			days_left: zod.union([zod.int(), zod.null()]),
-			error: zod.union([zod.string(), zod.null()]),
-			level: zod.string(),
-			name: zod.string(),
-			server: zod.union([zod.string(), zod.null()]),
-		}),
-	),
 	changes_24h: zod.array(
 		zod.object({
 			kind: zod.string(),
@@ -206,29 +196,6 @@ export const ReportsBriefingResponse = zod.object({
 		warning: zod.int(),
 	}),
 	not_measured: zod.array(zod.string()),
-	panel: zod.array(
-		zod.object({
-			connected: zod.int(),
-			disabled: zod.int(),
-			dropped: zod.array(zod.string()),
-			errors: zod.array(zod.string()),
-			inbounds_without_group: zod.array(zod.string()),
-			nodes_total: zod.int(),
-			not_connected: zod.array(zod.string()),
-			resellers_near_quota: zod.array(
-				zod.object({
-					hours_left: zod.union([zod.number(), zod.null()]),
-					level: zod.string(),
-					name: zod.string(),
-					used_pct: zod.number(),
-				}),
-			),
-			server: zod.string(),
-			user_status: zod.union([zod.record(zod.string(), zod.int()), zod.null()]),
-			users_last_hour: zod.union([zod.int(), zod.null()]),
-			version: zod.union([zod.string(), zod.null()]),
-		}),
-	),
 	path_problems: zod.array(
 		zod.object({
 			detail: zod.string(),
@@ -265,52 +232,6 @@ export const ReportsBriefingResponse = zod.object({
 		}),
 	),
 	timezone_note: zod.string(),
-	traffic: zod.object({
-		last_7d: zod.object({
-			exit: zod.int(),
-			other: zod.int(),
-			relay: zod.int(),
-			rx: zod.int(),
-			total: zod.int(),
-			tx: zod.int(),
-		}),
-		link_counting: zod.boolean(),
-		pairs_7d: zod.array(
-			zod.object({
-				in_bytes: zod.int(),
-				out_bytes: zod.int(),
-				peer: zod.string(),
-				server: zod.string(),
-				server_role: zod.string(),
-			}),
-		),
-		today: zod.object({
-			exit: zod.int(),
-			other: zod.int(),
-			relay: zod.int(),
-			rx: zod.int(),
-			total: zod.int(),
-			tx: zod.int(),
-		}),
-		top_servers: zod.array(
-			zod.object({
-				role: zod.string(),
-				rx: zod.int(),
-				server: zod.string(),
-				server_id: zod.int(),
-				total: zod.int(),
-				tx: zod.int(),
-			}),
-		),
-		yesterday: zod.object({
-			exit: zod.int(),
-			other: zod.int(),
-			relay: zod.int(),
-			rx: zod.int(),
-			total: zod.int(),
-			tx: zod.int(),
-		}),
-	}),
 });
 
 /**
@@ -348,8 +269,6 @@ export const ReportsCapacityResponse = zod.object({
 			server_id: zod.int(),
 			sibling_group: zod.union([zod.string(), zod.null()]),
 			steal_peak: zod.union([zod.number(), zod.null()]),
-			traffic_bytes: zod.int(),
-			traffic_growth_pct: zod.union([zod.number(), zod.null()]),
 			vs_sibling_median: zod.union([zod.number(), zod.null()]),
 		}),
 	),
@@ -454,14 +373,6 @@ export const ReportsDailyResponse = zod.object({
 			total_s: zod.int(),
 		}),
 	),
-	traffic: zod.object({
-		change_pct: zod.union([zod.number(), zod.null()]),
-		exit: zod.int(),
-		other: zod.int(),
-		previous_total: zod.int(),
-		relay: zod.int(),
-		total: zod.int(),
-	}),
 	until: zod.int(),
 });
 
@@ -708,9 +619,7 @@ export const ReportsRelaysResponse = zod.object({
 		zod.object({
 			exit: zod.string(),
 			exit_id: zod.int(),
-			in_bytes: zod.union([zod.int(), zod.null()]),
 			loss_pct: zod.union([zod.number(), zod.null()]),
-			out_bytes: zod.union([zod.int(), zod.null()]),
 			relay: zod.string(),
 			relay_id: zod.int(),
 			rtt_ms: zod.union([zod.number(), zod.null()]),
@@ -724,78 +633,6 @@ export const ReportsRelaysResponse = zod.object({
 	),
 	ping_window_s: zod.int(),
 	problems: zod.int(),
-	since: zod.int(),
-	truncated: zod.boolean(),
-	until: zod.int(),
-});
-
-/**
- * Fleet and per-server bytes, peak day and hour, relay-exit pair bytes (default 7 days).
- * @summary Traffic
- */
-export const reportsTrafficQueryFormatDefault = `json`;
-
-export const ReportsTrafficQueryParams = zod.object({
-	since: zod.union([zod.int(), zod.null()]).optional(),
-	until: zod.union([zod.int(), zod.null()]).optional(),
-	format: zod.string().default(reportsTrafficQueryFormatDefault),
-});
-
-export const ReportsTrafficHeader = zod.object({
-	authorization: zod.union([zod.string(), zod.null()]).optional(),
-});
-
-export const ReportsTrafficResponse = zod.object({
-	daily: zod.array(
-		zod.object({
-			day_start: zod.int(),
-			rx: zod.int(),
-			total: zod.int(),
-			tx: zod.int(),
-		}),
-	),
-	fleet: zod.object({
-		exit: zod.int(),
-		other: zod.int(),
-		relay: zod.int(),
-		rx: zod.int(),
-		total: zod.int(),
-		tx: zod.int(),
-	}),
-	link_pairs: zod.array(
-		zod.object({
-			in_bytes: zod.int(),
-			out_bytes: zod.int(),
-			peer: zod.string(),
-			server: zod.string(),
-			server_role: zod.string(),
-		}),
-	),
-	note: zod.string(),
-	peak_day: zod.union([
-		zod.object({
-			bytes: zod.int(),
-			day_start: zod.int(),
-		}),
-		zod.null(),
-	]),
-	peak_hour: zod.union([
-		zod.object({
-			bytes: zod.int(),
-			hour_start: zod.int(),
-		}),
-		zod.null(),
-	]),
-	servers: zod.array(
-		zod.object({
-			role: zod.string(),
-			rx: zod.int(),
-			server: zod.string(),
-			server_id: zod.int(),
-			total: zod.int(),
-			tx: zod.int(),
-		}),
-	),
 	since: zod.int(),
 	truncated: zod.boolean(),
 	until: zod.int(),

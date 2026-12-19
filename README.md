@@ -11,7 +11,7 @@
 
 <p align="center">
   Monitor and manage a VPN fleet from one panel:<br>
-  servers, relays, tunnels, traffic quotas, DNS failover and panels, with an API your AI agent can read.
+  servers, relays, tunnels, traffic quotas and DNS failover, with an API your AI agent can read.
 </p>
 
 <p align="center">
@@ -58,7 +58,6 @@ curl -fsSL https://panel.example.com/agent/install.sh | sudo bash -s -- --master
 
 - **Fleet view.** CPU, RAM, disk, steal, TCP retransmits, conntrack, uptime, public IP, country, city and datacenter for every server.
 - **Link matrix.** Every server pings every other one; a cut relay-to-exit link shows up with loss and latency.
-- **Traffic.** Per-server download and upload by hour, day, week and month, from NIC counters that survive reboots.
 - **Problems, not just numbers.** `/issues` lists what is wrong with evidence and a suggested next step in Persian.
 - **Telegram.** Login approval, offline and recovery alerts, and a channel for the developer log.
 - **Uptime.** Availability for 24 h, 7 d and 30 d from three separate sources (agent heartbeat, real service connections, ping), with outages, percentiles and honest "partial coverage" notes.
@@ -66,7 +65,7 @@ curl -fsSL https://panel.example.com/agent/install.sh | sudo bash -s -- --master
 - **Safe actions.** Ping, TCP checks and speed tests run from any agent. Upgrade and reboot exist only behind a per-server permission level and a signed-in human.
 - **API first.** Everything in the panel is a documented JSON endpoint.
 
-Coming next, in this order: purchased-traffic ledger with "N days left" alerts, HTTP/TCP/keyword/DNS/certificate monitors from several probe locations, Cloudflare tokens with DNS failover and weighted load balancing, PasarGuard / 3x-ui / Marzban / Marzneshin / Hiddify connectors, and an AI operator. See [docs/ROADMAP.md](docs/ROADMAP.md).
+Coming next, in this order: purchased-traffic ledger with "N days left" alerts, HTTP/TCP/keyword/DNS monitors from several probe locations, weighted load balancing for the DNS failover, and an AI operator. See [docs/ROADMAP.md](docs/ROADMAP.md).
 
 ## How it works
 

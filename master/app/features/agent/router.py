@@ -12,10 +12,9 @@ from ...settings import get_settings
 from ..checks import memory as checks_memory
 from ..servers import events
 from ..servers.service import swap_pct
-from ..links import service as links_svc
 from ..overview import probes as probes_svc
 from ..reports import events as changelog
-from ..ssl.service import adopt_domains
+from .peers import workspace_peers
 from .schemas import EnrollRequest, EnrollResult, Report, ReportResult
 
 router = APIRouter(prefix="/agent/v1", tags=["agent"])
@@ -74,10 +73,6 @@ def report(body: Report, x_agent_key: str = Header(default=""), db: sqlite3.Conn
         (sid, now, body.cpu_pct, body.steal_pct, ram_pct, disk_pct, net.get("rx_bps"), net.get("tx_bps"), rx_d, tx_d, body.tcp_retrans_pct, body.conntrack_pct,
          extra.get("load1"), swap_pct(extra), extra.get("tcp_established")),
     )
-    links_svc.record(db, sid, extra.get("acct"), now)
-    found = ((body.model_extra or {}).get("ssl") or {}).get("domains")
-    if isinstance(found, list):
-        adopt_domains(db, server, found)
     for p in body.ping:
         if "target" in p:
             db.execute(  # ws: agent_server - readers join targets inside the same workspace
@@ -108,4 +103,4 @@ def report(body: Report, x_agent_key: str = Header(default=""), db: sqlite3.Conn
         db.execute("UPDATE jobs SET status='sent' WHERE server_id=? AND status='queued'", (sid,))  # ws: agent_server - its own jobs
     probe_targets = probes_svc.targets_for_relay(db, ws, now, sid) if server["role"] == "relay" else []
     return {"interval_s": get_settings().interval_s, "permission": server["permission"], "ping_targets": targets, "probe_targets": probe_targets, "jobs": jobs,
-            "acct_peers": links_svc.peers_for(db, server), "peers": links_svc.workspace_peers(db, server)}
+            "peers": workspace_peers(db, server)}

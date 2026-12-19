@@ -8,9 +8,7 @@
 export interface RelayPair {
 	exit: string;
 	exit_id: number;
-	in_bytes: number | null;
 	loss_pct: number | null;
-	out_bytes: number | null;
 	relay: string;
 	relay_id: number;
 	rtt_ms: number | null;

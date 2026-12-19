@@ -29,9 +29,8 @@ describe("tabs", () => {
 });
 
 describe("issueLabel", () => {
-	it("uses the shared label, but the own title for certificates and links", () => {
+	it("uses the shared label, but the own title for links", () => {
 		expect(issueLabel("disk", "x")).toBe("دیسک رو به پر شدن");
-		expect(issueLabel("ssl_expiry", "گواهی a.com")).toBe("گواهی a.com");
 		expect(issueLabel("ping:1.2.3.4", "اتصال به x")).toBe("اتصال به x");
 		expect(issueLabel("odd", "عنوان")).toBe("عنوان");
 	});

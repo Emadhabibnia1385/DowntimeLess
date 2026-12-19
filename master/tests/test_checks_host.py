@@ -244,7 +244,7 @@ def test_a_retired_container_never_alarms(owner, clock):
     assert owner.get("/api/v1/servers/%d/host-health" % sid).json()["containers"][0]["retired"] is True
     owner.patch("/api/v1/servers/%d/ignores" % sid, json={"kind": "container", "name": "node-b", "ignored": False})
     assert "container_down" in found(owner)
-    assert owner.patch("/api/v1/servers/%d/ignores" % sid, json={"kind": "node", "name": "abc"}).json()["code"] == "check.invalid"
+    assert owner.patch("/api/v1/servers/%d/ignores" % sid, json={"kind": "node", "name": "abc"}).status_code == 422
 
 
 def test_restarting_unhealthy_and_revived_containers(owner, clock):
@@ -366,11 +366,10 @@ def test_oddly_shaped_fields_never_break_the_report_or_the_issues(owner, clock):
              "containers": [{"name": None}, {"name": "a", "state": 3, "restarts": "many"}], "nft": {"relay_dnat": "yes"},
              "conntrack": {"module_loaded": "true", "max": "big"}, "kernel": {"oom_kill": None, "inode_pct": "90"},
              "apt": [], "tunnels": "none"}
-    send(owner, key, clock, checks=weird, panel=[1, 2], panel_error=5)
+    send(owner, key, clock, checks=weird)
     send(owner, key, clock, checks=weird)
     assert owner.get("/api/v1/issues").status_code == 200
     assert owner.get("/api/v1/servers/%d/host-health" % sid).status_code == 200
-    assert owner.get("/api/v1/panel").json()["panels"] == []
 
 
 def test_briefing_and_health_carry_the_new_issues(owner, clock):
@@ -396,11 +395,10 @@ def test_every_new_rule_has_a_switch_a_route_and_its_codes_map_to_it():
     from app.features.reports import playbooks
     from app.features.settings.router import DEFAULTS, RULES
     raised = set(playbooks.raised_codes())
-    for code in ("listener_missing", "unit_stopped", "container_down", "dnat_missing", "node_down", "node_silent", "reseller_quota",
-                 "conntrack_drops", "oom_kill", "panel_errors"):
+    for code in ("listener_missing", "unit_stopped", "container_down", "dnat_missing", "conntrack_drops", "oom_kill"):
         assert code in RULES and DEFAULTS["on_" + code] == 1 and code in raised
-    assert rule_of("node_down:5") == "node_down" and rule_of("reseller_quota:reseller03") == "reseller_quota"
-    assert DEFAULT_ROUTES["listener_missing"] == "admins" and DEFAULT_ROUTES["panel_errors"] == "panel"
+    assert rule_of("container_down:7") == "container_down"
+    assert DEFAULT_ROUTES["listener_missing"] == "admins"
 
 
 def test_a_critical_check_issue_reaches_telegram(owner, clock, tg):

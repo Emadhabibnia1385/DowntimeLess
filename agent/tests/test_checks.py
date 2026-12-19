@@ -1,8 +1,5 @@
 """The 0.3.0 read-only checks: parsers, collectors on a fake host, cadence, time budget, caps and secret hygiene."""
 import json
-import os
-import re
-import subprocess
 import threading
 import time
 
@@ -146,26 +143,11 @@ def test_containers_report_state_restarts_health_and_tag_only(monkeypatch):
     assert "Env" not in inspect[3] and "Cmd" not in inspect[3]  # never asked for, so never held
 
 
-def test_container_log_counts_only_pasarguard_containers_and_only_numbers(monkeypatch):
-    log = ("2026/11/09 10:00:01 Method: SyncUser, Code: Unavailable token=SECRET-in-log\n" * 4 +
-           "disconnect automatically due to keep alive timeout\n" +
-           "sqlalchemy.exc.TimeoutError: QueuePool limit of size 5 overflow 5 reached\n" * 2 +
-           "ssl.SSLCertVerificationError: CERTIFICATE_VERIFY_FAILED IP address mismatch\n")
-    host = docker_host().on(["docker", "logs"], log).install(monkeypatch)
-    got = agent.collect_container_logs({})
-    assert got == [
-        {"container": "pasarguard-pasarguard-1", "unavailable": 4, "keepalive": 1, "queuepool": 2, "certfail": 1},
-        {"container": "node-de", "unavailable": 4, "keepalive": 1, "queuepool": 2, "certfail": 1},
-    ]
-    assert all(t == 8 for c, t, _ in host.calls if c[:2] == ["docker", "logs"])
-    assert "SECRET" not in json.dumps(got)
-
-
 def test_nft_tables_relay_dnat_and_rule_count(monkeypatch):
     FakeHost({"nft"}).on(["nft", "list", "tables"], cx.NFT_TABLES).on(["nft", "list", "ruleset"], cx.NFT_RULESET) \
         .install(monkeypatch, {"/proc/sys/net/ipv4/ip_forward": "1\n"})
     got = agent.collect_nft({})
-    assert got == {"tables": ["inet filter", "ip relay_dnat", "ip nat", "inet dl_acct"], "relay_dnat": True, "dnat_rules": 3,
+    assert got == {"tables": ["inet filter", "ip relay_dnat", "ip nat"], "relay_dnat": True, "dnat_rules": 3,
                    "dnat_by_table": {"relay_dnat": 2, "nat": 1}, "ip_forward": 1, "dnat_unparsed": 0,
                    "dnat": [{"table": "relay_dnat", "proto": "tcp", "port": 21001, "to": "198.51.100.10", "to_port": 21001},
                             {"table": "relay_dnat", "proto": "tcp", "port": 21002, "to": "10.77.1.2", "to_port": 21002}]}
@@ -335,167 +317,6 @@ def test_secret_scrubber():
     assert agent.clean_text(None) is None and len(agent.clean_text("a" * 500)) == agent.STR_MAX
 
 
-# ---- certificates ----
-
-def test_node_certs_are_listed_apart_with_san_ips(tmp_path, monkeypatch):
-    cert = tmp_path / "pg-node-de" / "certs" / "ssl_cert.pem"
-    cert.parent.mkdir(parents=True)
-    cert.write_text("x")
-    monkeypatch.setattr(agent, "NODE_CERT_GLOBS", (str(tmp_path / "*" / "certs" / "ssl_cert.pem"),))
-    monkeypatch.setattr(agent, "CERT_GLOBS", (str(tmp_path / "live" / "*" / "cert.pem"),))
-    monkeypatch.setattr(agent, "renew_status", lambda: {"certbot_installed": False})
-    out = ("notAfter=Feb  4 12:33:37 2027 GMT\nX509v3 Subject Alternative Name:\n"
-           "    IP Address:198.51.100.10, IP Address:127.0.0.1, DNS:localhost\n")
-    monkeypatch.setattr(agent, "run_text", lambda argv, timeout=10: out if argv[0] == "openssl" else "")
-    rep = agent.ssl_report(now=1801744417 - 10 * 86400 - 5)
-    assert rep["certs"] == [] and rep["node_certs"] == [{
-        "name": "pg-node-de", "source": "pasarguard-node", "not_after": 1801744417, "days_left": 10,
-        "ips": ["198.51.100.10", "127.0.0.1"], "domains": ["localhost"]}]
-
-
-def test_ssl_report_unchanged_without_node_certs(monkeypatch, tmp_path):
-    monkeypatch.setattr(agent, "NODE_CERT_GLOBS", (str(tmp_path / "none" / "*.pem"),))
-    monkeypatch.setattr(agent, "CERT_GLOBS", ())
-    monkeypatch.setattr(agent, "renew_status", lambda: {"certbot_installed": True})
-    monkeypatch.setattr(agent, "run_text", lambda argv, timeout=10: "")
-    assert set(agent.ssl_report()) == {"certs", "renew", "domains"}
-
-
-# ---- panel ----
-
-PANEL_EXEC = ["docker", "exec", "-i", "-w", "/code", "pasarguard-pasarguard-1", "python", "-"]
-
-
-def panel_host():
-    return docker_host().on(["docker", "exec", "pasarguard-pasarguard-1", "test"], "", code=0).on(PANEL_EXEC, cx.PANEL_OUTPUT)
-
-
-def test_panel_script_has_no_write_verbs_and_compiles():
-    assert not re.search(r"\b(INSERT|UPDATE|DELETE|DROP|ALTER|CREATE|GRANT|TRUNCATE)\b", agent.PANEL_SCRIPT, re.I)
-    assert "READ ONLY" in agent.PANEL_SCRIPT and "statement_timeout" in agent.PANEL_SCRIPT
-    assert "max_execution_time" in agent.PANEL_SCRIPT and "query_only" in agent.PANEL_SCRIPT
-    assert "`groups`" in agent.PANEL_SCRIPT
-    compile(agent.PANEL_SCRIPT, "<panel>", "exec")
-    # it prints class names only, never an exception text or the database address
-    assert "str(e)" not in agent.PANEL_SCRIPT and "print(db_url" not in agent.PANEL_SCRIPT
-
-
-def test_panel_discovery_is_none_without_docker_or_without_a_panel(monkeypatch):
-    FakeHost().install(monkeypatch)
-    assert agent.find_panel_container() is None and agent.collect_panel({}) is None
-    FakeHost({"docker"}).on(["docker", "ps"], "abc\tnginx-1\tnginx:1.27\trunning\tUp 1 hour\n").install(monkeypatch)
-    assert agent.find_panel_container() is None
-
-
-def test_panel_discovery_skips_node_and_database_containers(monkeypatch):
-    host = panel_host().install(monkeypatch)
-    assert agent.find_panel_container() == "pasarguard-pasarguard-1"
-    execs = [c for c, _, _ in host.calls if c[:2] == ["docker", "exec"]]
-    assert execs == [["docker", "exec", "pasarguard-pasarguard-1", "test", "-d", "/code"]]
-
-
-def test_panel_without_code_dir_is_not_a_panel(monkeypatch):
-    docker_host().on(["docker", "exec"], "", code=1).install(monkeypatch)
-    assert agent.find_panel_container() is None
-
-
-def test_panel_reader_keeps_known_fields_and_drops_every_secret(monkeypatch):
-    host = panel_host().install(monkeypatch)
-    memo = {}
-    got = agent.collect_panel(memo)
-    assert got["container"] == "pasarguard-pasarguard-1" and got["version"] == "5.6.0"
-    assert got["nodes"][0] == {"id": 1, "name": "de-1", "address": "198.51.100.10", "port": 62050, "status": "connected",
-                               "message": None, "keep_alive": 60}
-    assert got["nodes"][1]["status"] == "error" and "auth failed" in got["nodes"][1]["message"]
-    assert got["usage"] == {"hour_start": 1762646400, "last": [{"node_id": 1, "users": 812, "bytes": 51234567890}],
-                            "prev": [{"node_id": 1, "users": 790, "bytes": 49000000000}, {"node_id": 2, "users": 3, "bytes": 1200}]}
-    assert got["admins"] == [{"name": "reseller-a", "used": 900000000000, "limit": 1000000000000},
-                             {"name": "root", "used": None, "limit": None}]
-    assert got["inbounds_without_group"] == ["tunnel-fi"]
-    assert got["user_status"] == {"active": 5200, "limited": 40, "expired": 310, "on_hold": 12, "disabled": 7, "other": 2}
-    assert got["errors"] == ["admins:OperationalError"]
-    dumped = json.dumps(got)
-    assert "SECRET" not in dumped and "asyncmy" not in dumped and "hashed" not in dumped and "api_key" not in dumped
-    (argv, timeout, stdin), = [c for c in host.calls if c[0][:3] == ["docker", "exec", "-i"]]
-    assert timeout == 8 and stdin == agent.PANEL_SCRIPT
-    # discovery is cached: a second read does not look for the container again
-    agent.collect_panel(memo)
-    assert len([c for c, _, _ in host.calls if c[-3:] == ["test", "-d", "/code"]]) == 1
-
-
-@pytest.mark.parametrize("out,short", [
-    ('{"error": "OperationalError"}\n', "OperationalError"),
-    ('{"error": "mysql://root:SECRET@db"}\n', "PanelError"),
-    ("Traceback (most recent call last):\n  password=SECRET\n", "BadOutput"),
-    ("{not json\n", "BadOutput"),
-])
-def test_panel_errors_are_short_class_names(monkeypatch, out, short):
-    panel_host().on(PANEL_EXEC, out).install(monkeypatch)
-    monkeypatch.setattr(agent, "COLLECTORS", ())
-    st = {}
-    agent.start_checks(st)
-    fields = agent.checks_fields(st, time.monotonic())
-    assert fields["panel_error"] == short and "panel" not in fields and "SECRET" not in json.dumps(fields)
-
-
-def test_panel_exec_timeout_and_failure(monkeypatch):
-    panel_host().on(PANEL_EXEC, subprocess.TimeoutExpired("docker", 8)).install(monkeypatch)
-    with pytest.raises(agent.PanelError) as e:
-        agent.collect_panel({})
-    assert e.value.short == "Timeout"
-    panel_host().on(PANEL_EXEC, RuntimeError("docker exited 1")).install(monkeypatch)
-    memo = {}
-    with pytest.raises(agent.PanelError) as e:
-        agent.collect_panel(memo)
-    assert e.value.short == "ExecFailed" and memo["found_at"] < 0  # looks for the container again next time
-
-
-PANEL_PYTHON = os.environ.get("DL_PANEL_PYTHON")  # an interpreter with sqlalchemy + aiosqlite, to run the real script
-
-
-@pytest.mark.skipif(not PANEL_PYTHON, reason="set DL_PANEL_PYTHON to a python with sqlalchemy and aiosqlite")
-def test_panel_script_runs_read_only_against_sqlite(tmp_path):
-    import datetime
-    import sqlite3
-    db = tmp_path / "db.sqlite3"
-    c = sqlite3.connect(db)
-    hour = datetime.datetime.utcnow().replace(minute=0, second=0, microsecond=0)
-    c.executescript("""
-        CREATE TABLE nodes (id INTEGER PRIMARY KEY, name TEXT, address TEXT, port INT, status TEXT, message TEXT, keep_alive INT);
-        CREATE TABLE node_user_usages (id INTEGER PRIMARY KEY, created_at DATETIME, user_id INT, node_id INT, used_traffic INT);
-        CREATE TABLE admins (id INTEGER PRIMARY KEY, username TEXT, hashed_password TEXT, used_traffic INT, data_limit INT);
-        CREATE TABLE inbounds (id INTEGER PRIMARY KEY, tag TEXT);
-        CREATE TABLE groups (id INTEGER PRIMARY KEY, name TEXT, is_disabled BOOLEAN);
-        CREATE TABLE inbounds_groups_association (inbound_id INT, group_id INT);
-        CREATE TABLE users (id INTEGER PRIMARY KEY, username TEXT, status TEXT);
-        INSERT INTO nodes VALUES (1, 'de-1', '198.51.100.10', 62050, 'connected', NULL, 60);
-        INSERT INTO admins VALUES (1, 'reseller-a', 'SECRET-hash', 900, 1000);
-        INSERT INTO inbounds VALUES (1, 'vless-de'), (2, 'tunnel-fi'), (3, 'only-disabled');
-        INSERT INTO groups VALUES (1, 'main', 0), (2, 'old', 1);
-        INSERT INTO inbounds_groups_association VALUES (1, 1), (3, 2);
-        INSERT INTO users VALUES (1, 'a', 'active'), (2, 'b', 'active'), (3, 'c', 'on_hold');
-    """)
-    one = datetime.timedelta(hours=1)
-    rows = [(hour - one, 1, 1, 100), (hour - one, 2, 1, 50), (hour - 2 * one, 1, 1, 7), (hour, 1, 1, 999)]
-    c.executemany("INSERT INTO node_user_usages (created_at, user_id, node_id, used_traffic) VALUES (?,?,?,?)",
-                  [(t.strftime("%Y-%m-%d %H:%M:%S.000000"), u, n, b) for t, u, n, b in rows])
-    c.commit()
-    c.close()
-    before = db.read_bytes()
-    env = dict(os.environ, SQLALCHEMY_DATABASE_URL="sqlite+aiosqlite:///%s" % db)
-    r = subprocess.run([PANEL_PYTHON, "-"], input=agent.PANEL_SCRIPT, capture_output=True, text=True, timeout=20, env=env)
-    got = agent.parse_panel_output(r.stdout, "pasarguard-pasarguard-1")
-    assert got["errors"] == [], r.stdout + r.stderr
-    assert got["nodes"][0]["name"] == "de-1" and got["nodes"][0]["keep_alive"] == 60
-    assert got["usage"]["last"] == [{"node_id": 1, "users": 2, "bytes": 150}]
-    assert got["usage"]["prev"] == [{"node_id": 1, "users": 1, "bytes": 7}]
-    assert got["admins"] == [{"name": "reseller-a", "used": 900, "limit": 1000}]
-    assert got["inbounds_without_group"] == ["only-disabled", "tunnel-fi"]
-    assert got["user_status"]["active"] == 2 and got["user_status"]["on_hold"] == 1
-    assert "SECRET" not in r.stdout and str(db) not in r.stdout
-    assert db.read_bytes() == before
-
-
 # ---- runner: cadence, cache, budget, caps ----
 
 class Clock:
@@ -521,15 +342,14 @@ def run_once(st, clock, budget=1.0):
 def test_cadence_and_cache_with_a_fake_clock(monkeypatch):
     calls = []
     monkeypatch.setattr(agent, "COLLECTORS", (("fast", counting("fast", calls), 0), ("slow", counting("slow", calls), 60)))
-    monkeypatch.setattr(agent, "PANEL_COLLECTOR", ("panel", lambda memo: None, 60))
     clock, st = Clock(), {}
-    checks, errors, _, _ = run_once(st, clock)
+    checks, errors = run_once(st, clock)
     assert checks == {"fast": {"n": 1}, "slow": {"n": 1}} and errors == []
     clock.t += 30
-    checks, _, _, _ = run_once(st, clock)
+    checks, _ = run_once(st, clock)
     assert checks == {"fast": {"n": 2}, "slow": {"n": 1}}  # slow is served from the cache
     clock.t += 31
-    checks, _, _, _ = run_once(st, clock)
+    checks, _ = run_once(st, clock)
     assert checks == {"fast": {"n": 3}, "slow": {"n": 2}}
     assert calls.count("slow") == 2 and calls.count("fast") == 3
 
@@ -538,9 +358,8 @@ def test_a_failing_collector_is_null_and_named(monkeypatch):
     def boom(memo):
         raise ValueError("secret detail token=SECRET")
     monkeypatch.setattr(agent, "COLLECTORS", (("ok", lambda m: [1], 0), ("bad", boom, 60)))
-    monkeypatch.setattr(agent, "PANEL_COLLECTOR", ("panel", lambda memo: None, 60))
-    checks, errors, panel, panel_error = run_once({}, Clock())
-    assert checks == {"ok": [1], "bad": None} and errors == ["bad"] and panel is None and panel_error is None
+    checks, errors = run_once({}, Clock())
+    assert checks == {"ok": [1], "bad": None} and errors == ["bad"]
 
 
 def test_a_hanging_collector_is_cut_by_the_budget_and_does_not_delay_the_report(monkeypatch):
@@ -550,11 +369,10 @@ def test_a_hanging_collector_is_cut_by_the_budget_and_does_not_delay_the_report(
         release.wait(10)
         return {"late": True}
     monkeypatch.setattr(agent, "COLLECTORS", (("ok", lambda m: {"fine": 1}, 0), ("hang", hang, 0)))
-    monkeypatch.setattr(agent, "PANEL_COLLECTOR", ("panel", lambda memo: None, 60))
     st = {}
     t0 = time.monotonic()
     agent.start_checks(st)
-    checks, errors, _, _ = agent.finish_checks(st, t0 + 0.3)
+    checks, errors = agent.finish_checks(st, t0 + 0.3)
     took = time.monotonic() - t0
     assert took < 1.0
     assert checks == {"ok": {"fine": 1}, "hang": None} and errors == ["hang"]
@@ -563,7 +381,7 @@ def test_a_hanging_collector_is_cut_by_the_budget_and_does_not_delay_the_report(
     assert agent.finish_checks(st, time.monotonic() + 0.1)[1] == ["hang"]
     release.set()
     time.sleep(0.05)
-    checks, errors, _, _ = agent.finish_checks(st, time.monotonic() + 0.5)
+    checks, errors = agent.finish_checks(st, time.monotonic() + 0.5)
     assert checks["hang"] == {"late": True} and errors == []
 
 
@@ -575,12 +393,11 @@ def test_a_busy_collector_with_a_recent_value_keeps_it(monkeypatch):
         gate.wait(10)
         return {"v": 1}
     monkeypatch.setattr(agent, "COLLECTORS", (("slow", slow, 60),))
-    monkeypatch.setattr(agent, "PANEL_COLLECTOR", ("panel", lambda memo: None, 60))
     assert run_once(st, clock)[0] == {"slow": {"v": 1}}
     gate.clear()
     clock.t += 61
     agent.start_checks(st, clock)
-    checks, errors, _, _ = agent.finish_checks(st, time.monotonic() + 0.05, clock)
+    checks, errors = agent.finish_checks(st, time.monotonic() + 0.05, clock)
     assert checks == {"slow": {"v": 1}} and errors == []
     gate.set()
 
@@ -593,7 +410,6 @@ def test_a_stuck_collector_is_given_up_and_restarted(monkeypatch):
         runs.append(1)
         gate.wait(10)
     monkeypatch.setattr(agent, "COLLECTORS", (("stuck", stuck, 0),))
-    monkeypatch.setattr(agent, "PANEL_COLLECTOR", ("panel", lambda memo: None, 60))
     agent.start_checks(st, clock)
     clock.t += agent.STUCK_S + 1
     agent.start_checks(st, clock)
@@ -605,18 +421,15 @@ def test_a_stuck_collector_is_given_up_and_restarted(monkeypatch):
 def test_outputs_are_capped(monkeypatch):
     monkeypatch.setattr(agent, "COLLECTORS", (("big", lambda m: {"items": list(range(1000)), "s": "x" * 1000,
                                                                   "nested": [["y" * 999] * 999]}, 0),))
-    monkeypatch.setattr(agent, "PANEL_COLLECTOR", ("panel", lambda memo: {"nodes": [{"n": "z" * 500}] * 900}, 60))
-    checks, _, panel, _ = run_once({}, Clock())
+    checks, _ = run_once({}, Clock())
     assert len(checks["big"]["items"]) == 300 and len(checks["big"]["s"]) == 200
     assert len(checks["big"]["nested"][0]) == 300 and len(checks["big"]["nested"][0][0]) == 200
-    assert len(panel["nodes"]) == 300 and len(panel["nodes"][0]["n"]) == 200
 
 
 def test_sshd_ports_come_from_the_listeners(monkeypatch):
     monkeypatch.setattr(agent, "COLLECTORS", (("listeners", lambda m: agent.parse_ss_listeners(cx.SS_TULNP), 0),
                                               ("security", lambda m: {"ufw": None}, 300)))
-    monkeypatch.setattr(agent, "PANEL_COLLECTOR", ("panel", lambda memo: None, 60))
-    checks, _, _, _ = run_once({}, Clock())
+    checks, _ = run_once({}, Clock())
     assert checks["security"]["sshd_ports"] == [22, 2222]
 
 
@@ -625,11 +438,11 @@ def test_real_collectors_on_a_host_without_any_tool_give_none_or_empty_parts(mon
     monkeypatch.setattr(agent, "TUNNEL_GLOBS", ())
     monkeypatch.setattr(agent, "SYS_NET", str(tmp_path))
     monkeypatch.setattr(agent, "SYSCTL_FILES", ())
-    checks, errors, panel, panel_error = run_once({}, Clock())
+    checks, errors = run_once({}, Clock())
     assert set(checks) == {"listeners", "units", "conntrack", "containers", "nft", "tunnels", "kernel", "security",
-                           "container_logs", "apt", "drift", "paths", "tunnel_logs"}
-    assert errors == [] and panel is None and panel_error is None
-    for name in ("listeners", "units", "containers", "nft", "tunnels", "container_logs", "apt", "drift", "paths", "tunnel_logs"):
+                           "apt", "drift", "paths", "tunnel_logs"}
+    assert errors == []
+    for name in ("listeners", "units", "containers", "nft", "tunnels", "apt", "drift", "paths", "tunnel_logs"):
         assert checks[name] is None
     assert checks["security"]["sshd_ports"] is None
 
@@ -637,9 +450,8 @@ def test_real_collectors_on_a_host_without_any_tool_give_none_or_empty_parts(mon
 def test_docker_daemon_down_is_an_error_not_absence(monkeypatch):
     FakeHost({"docker"}).on(["docker"], RuntimeError("docker exited 1")).install(monkeypatch, {})
     monkeypatch.setattr(agent, "COLLECTORS", (("containers", agent.collect_containers, 60),))
-    checks, errors, panel, panel_error = run_once({}, Clock())
+    checks, errors = run_once({}, Clock())
     assert checks == {"containers": None} and errors == ["containers"]
-    assert panel is None and panel_error == "RuntimeError"
 
 
 # ---- the whole report ----
@@ -654,7 +466,7 @@ def master():
 @pytest.fixture
 def full_host(tunnel_dirs, monkeypatch):
     host = systemd_host()
-    for prefix, out, code in panel_host().handlers:
+    for prefix, out, code in docker_host().handlers:
         host.on(prefix, out, code)
     host.tools |= {"docker", "ss", "nft"}
     host.on(["ss"], cx.SS_TULNP).on(["nft", "list", "tables"], cx.NFT_TABLES).on(["nft", "list", "ruleset"], cx.NFT_RULESET)
@@ -666,32 +478,32 @@ def full_host(tunnel_dirs, monkeypatch):
     return host
 
 
-def test_report_carries_checks_and_panel_and_no_secret(full_host, master):
+def test_report_carries_checks_and_no_secret(full_host, master):
     st = agent.new_state({"master": master.url, "agent_key": "k-123"})
     master.responses = [{"interval_s": 30}]  # an older master: none of the newer response fields
     assert agent.run_cycle(st) == 30
     body = master.reports[0][1]
     assert body["agent_version"] == agent.VERSION
     assert body["checks"]["nft"]["relay_dnat"] is True and body["checks"]["listeners"][0]["port"] == 22
-    assert body["checks"]["container_logs"][0]["unavailable"] == 1
-    assert body["panel"]["nodes"][0]["name"] == "de-1" and "panel_error" not in body
     assert body["checks_error"] == []
     dumped = json.dumps(body)
-    for leak in ("SECRET", "wat1", "asyncmy", "hashed_password", "api_key"):
+    for leak in ("SECRET", "wat1"):
         assert leak not in dumped
     # existing fields are unchanged
-    for key in ("cpu_pct", "ram_total_mb", "failed_units", "ssl", "ping", "jobs_done", "info", "conntrack_pct"):
+    for key in ("cpu_pct", "ram_total_mb", "failed_units", "ping", "jobs_done", "info", "conntrack_pct"):
         assert key in body
 
 
-def test_report_without_a_panel_has_no_panel_key(master, monkeypatch):
+def test_report_has_none_of_the_dropped_collector_keys(master, monkeypatch):
     monkeypatch.setattr(agent, "lookup_geo", lambda ip="": (None, None))
     real_sleep = time.sleep
     monkeypatch.setattr(agent.time, "sleep", lambda s: real_sleep(min(s, 0.01)))
     st = agent.new_state({"master": master.url, "agent_key": "k-123"})
     agent.run_cycle(st)
     body = master.reports[0][1]
-    assert "panel" not in body and "panel_error" not in body and isinstance(body["checks"], dict)
+    for gone in ("acct", "acct_error", "ssl", "panel", "panel_error"):
+        assert gone not in body, gone
+    assert isinstance(body["checks"], dict)
 
 
 def test_checks_never_hold_the_report_past_the_budget(master, monkeypatch):
@@ -835,6 +647,12 @@ def test_paths_sum_per_listening_port_and_known_peer_and_hide_user_addresses(mon
         {"port": 53671, "peer": "10.77.1.2", "conns": 1, "mb_per_conn": 0.5, "rtt_ms": 50.0, "retrans_pct": 0.0},
     ]
     assert "192.0.2.99" not in json.dumps(got)  # a user's address never leaves the server
+
+
+def test_peers_are_validated_deduplicated_and_capped():
+    assert agent.peer_ips(["1.2.3.4", "1.2.3.4", "bad", "::1", 5, "10.0.0.256", "5.6.7.8"]) == ["1.2.3.4", "5.6.7.8"]
+    assert agent.peer_ips(None) == [] and agent.peer_ips("1.2.3.4") == []
+    assert len(agent.peer_ips(["10.0.%d.%d" % (i // 250, i % 250 + 1) for i in range(500)])) == agent.PEERS_MAX == 64
 
 
 def test_tunnel_logs_count_backpack_signatures_per_active_unit(monkeypatch):

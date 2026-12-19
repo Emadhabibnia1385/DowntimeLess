@@ -2,10 +2,10 @@ import { Button, Notice, SectionCard, StaticTable, StatusChip, toast } from "@ny
 import { useChecksDropListener, useChecksHostHealth } from "@/api/generated/checks/checks";
 import type { HostHealth, MissingPort } from "@/api/generated/model";
 import { errorMessage } from "@/api/transport";
-import { IgnoreButton } from "@/features/panel";
 import { useRefreshAll } from "@/shared/useRefreshAll";
 import { formatNumber, t } from "@/strings";
 import { healthRows } from "../lib/hostHealth";
+import { IgnoreButton } from "./IgnoreButton";
 
 const H = t.server.hostHealth;
 

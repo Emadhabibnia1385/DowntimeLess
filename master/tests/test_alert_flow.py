@@ -96,10 +96,10 @@ def test_a_rule_switched_off_neither_opens_nor_recovers(owner, tg):
     db.close()
 
 
-def test_offline_and_ssl_incidents_are_not_sent_twice(owner, tg):
+def test_offline_incidents_are_not_sent_twice(owner, tg):
     db = connect()
-    step(db, tg, [issue("offline", severity="critical"), issue("ssl_expiry", key="ssl:a", severity="critical")], NOW)
-    assert sent(tg) == []  # their own flows in the monitor already tell the admins
+    step(db, tg, [issue("offline", severity="critical")], NOW)
+    assert sent(tg) == []  # its own flow in the monitor already tells the admins
     db.close()
 
 
@@ -234,17 +234,3 @@ def test_offline_and_online_messages_follow_the_offline_route(owner, tg):
     before = len(tg.sent)
     sweep(tg)
     assert len(tg.sent) == before
-
-
-def test_ssl_alerts_follow_the_ssl_route(owner, tg):
-    from app import monitor
-    from test_ssl import cert
-
-    ch = owner.post("/api/v1/telegram/channels", json={"name": "کانال", "chat_id": "@ssl_alerts"}).json()
-    route(owner, "ssl", "channel:%d" % ch["id"])
-    sid, key = make_server(owner)
-    report(owner, key, ssl={"certs": [cert("x.example.com", 3)], "renew": {"certbot_installed": True}})
-    db = connect()
-    monitor._ssl_alerts(db, tg, 1)
-    db.close()
-    assert [m[0] for m in tg.sent if "x.example.com" in m[1]] == ["@ssl_alerts"]

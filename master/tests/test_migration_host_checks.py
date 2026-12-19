@@ -3,8 +3,7 @@ import sqlite3
 
 import pytest
 
-from app.db import migrate
-from test_migration_workspaces import MIGRATIONS, TABLES, _at_013, _rows
+from test_migration_workspaces import MIGRATIONS, TABLES, _at_013, _rows, migrate_before_024
 
 
 def _at_015(path):
@@ -30,7 +29,7 @@ def test_016_keeps_every_row_and_adds_the_check_tables(at_015):
     db = at_015
     before = {t: _rows(db, t)[0] for t in TABLES}
     assert all(before.values())
-    migrate(db)
+    migrate_before_024(db)
     assert "016_host_checks.sql" in [r[0] for r in db.execute("SELECT name FROM schema_migrations")]
     for t in TABLES:
         after = _rows(db, t)[0]  # later migrations may add columns
@@ -45,7 +44,7 @@ def test_016_keeps_every_row_and_adds_the_check_tables(at_015):
 
 def test_016_rows_follow_their_server_and_refuse_unknown_kinds(at_015):
     db = at_015
-    migrate(db)
+    migrate_before_024(db)
     db.execute("INSERT INTO listener_baseline (workspace_id, server_id, proto, port, first_seen, last_seen) VALUES (1, 5, 'tcp', 443, 1, 2)")
     db.execute("INSERT INTO check_state (workspace_id, server_id, data, updated_at) VALUES (1, 5, '{}', 1)")
     db.execute("INSERT INTO check_ignores (workspace_id, server_id, kind, name, created_at) VALUES (1, 5, 'container', 'x', 1)")

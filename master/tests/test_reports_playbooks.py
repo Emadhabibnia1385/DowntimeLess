@@ -4,22 +4,21 @@ from app.features.reports import playbooks
 
 SIBLING_CODES = ["quota_pair", "rebooted", "ip_changed", "resized", "blacklisted", "relay_egress", "relay_filtered", "quota", "load_per_core"]
 PLANNED_THEMES = [
-    "quota_exhausted", "panel_path_broken", "db_pool_exhausted", "backup_old", "update_rolled_back", "dns_dead_relay",
+    "quota_exhausted", "dns_dead_relay",
 ]
-# phase 2 (host checks) and phase 3 (panel truth): live because their codes are in checks/host.py and checks/panel.py
+# phase 2 (host checks): live because their codes are in checks/host.py
 CHECK_CODES = [
     "listener_missing", "unit_stopped", "unit_crashloop", "container_down", "container_restarting", "container_unhealthy",
     "container_revived", "dnat_missing", "ip_forward_off", "conntrack_limits_reset", "conntrack_drops", "oom_kill", "inode_high",
-    "journal_big", "time_unsynced", "reboot_pending_pkgs", "node_down", "node_silent", "node_usage_drop", "inbound_without_group",
-    "reseller_quota", "panel_version_changed", "panel_errors",
+    "journal_big", "time_unsynced", "reboot_pending_pkgs",
 ]
-LIVE = ["offline", "disk", "ram", "cpu", "steal", "retrans", "conntrack", "failed_units", "reboot_required", "ping", "agent_missing", "ssl_expiry", "ssl_auto_renew_off", "ssl_renew_failed"]
+LIVE = ["offline", "disk", "ram", "cpu", "steal", "retrans", "conntrack", "failed_units", "reboot_required", "ping", "agent_missing"]
 CHANGES_A_SERVER = re.compile(r"(^|[;|]\s*|&&\s*)(rm|reboot|shutdown|kill|pkill)\s|systemctl (restart|stop|start|enable|disable)|sysctl -w|nft (-f|delete|add|flush)|docker (compose|restart|stop|rm|prune)|apt(-get)? (install|upgrade|remove)|certbot renew\b(?! --dry-run)|>\s*/(?!dev/null)")
 
 
 def test_every_code_the_issue_source_raises_has_its_own_playbook():
     codes = playbooks.raised_codes()
-    assert {"offline", "disk", "ram", "cpu", "steal", "retrans", "conntrack", "failed_units", "reboot_required", "agent_missing", "ping", "ssl_expiry"} <= set(codes)
+    assert {"offline", "disk", "ram", "cpu", "steal", "retrans", "conntrack", "failed_units", "reboot_required", "agent_missing", "ping"} <= set(codes)
     for code in codes:
         pb, matched = playbooks.find(code)
         assert matched and pb["code"] == playbooks.normalise(code), code
@@ -71,8 +70,8 @@ def test_unknown_codes_fall_back_and_ping_ip_is_the_ping_guide(owner):
 from app.features.reports import guides_fa  # noqa: E402
 
 PERSIAN = re.compile(r"[؀-ۿ]")
-ISSUE_SOURCES = ("overview/service.py", "overview/detectors.py", "overview/forwards.py", "ssl/service.py", "checks/host.py",
-                 "checks/panel.py", "checks/drift.py", "checks/quality.py")
+ISSUE_SOURCES = ("overview/service.py", "overview/detectors.py", "overview/forwards.py", "checks/host.py",
+                 "checks/drift.py", "checks/quality.py")
 
 
 def test_the_code_scan_sees_every_issue_constructor():
@@ -122,8 +121,8 @@ def test_lang_fa_over_the_api(owner):
     assert set(playbooks.raised_codes()) <= set(titled)
     assert all(PERSIAN.search(p["meaning_fa"]) for p in titled.values())
     assert all(p["title_fa"] is None for p in owner.get("/api/v1/reports/playbooks").json()["playbooks"])
-    r = owner.get("/api/v1/reports/playbooks/node_down:7?lang=fa").json()
-    assert r["matched"] and r["guide_fa"]["code"] == "node_down" and r["guide_fa"]["fixed_when"]
+    r = owner.get("/api/v1/reports/playbooks/container_down:7?lang=fa").json()
+    assert r["matched"] and r["guide_fa"]["code"] == "container_down" and r["guide_fa"]["fixed_when"]
     assert owner.get("/api/v1/reports/playbooks/disk").json()["guide_fa"] is None
     r = owner.get("/api/v1/reports/playbooks/never_heard_of_it?lang=fa").json()
     assert not r["matched"] and r["guide_fa"]["code"] == "generic"

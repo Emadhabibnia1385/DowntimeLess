@@ -18,12 +18,9 @@ import { Route as AppAssistantRouteImport } from './routes/_app/assistant'
 import { Route as AppAutomationRouteImport } from './routes/_app/automation'
 import { Route as AppIssuesRouteImport } from './routes/_app/issues'
 import { Route as AppMembersRouteImport } from './routes/_app/members'
-import { Route as AppPanelRouteImport } from './routes/_app/panel'
 import { Route as AppPingMatrixRouteImport } from './routes/_app/ping-matrix'
 import { Route as AppReportsRouteImport } from './routes/_app/reports'
 import { Route as AppSettingsRouteImport } from './routes/_app/settings'
-import { Route as AppSslRouteImport } from './routes/_app/ssl'
-import { Route as AppTrafficRouteImport } from './routes/_app/traffic'
 import { Route as AppServersIndexRouteImport } from './routes/_app/servers.index'
 import { Route as AppServersServerIdRouteImport } from './routes/_app/servers.$serverId'
 
@@ -71,11 +68,6 @@ const AppMembersRoute = AppMembersRouteImport.update({
   path: '/members',
   getParentRoute: () => AppRoute,
 } as any)
-const AppPanelRoute = AppPanelRouteImport.update({
-  id: '/panel',
-  path: '/panel',
-  getParentRoute: () => AppRoute,
-} as any)
 const AppPingMatrixRoute = AppPingMatrixRouteImport.update({
   id: '/ping-matrix',
   path: '/ping-matrix',
@@ -89,16 +81,6 @@ const AppReportsRoute = AppReportsRouteImport.update({
 const AppSettingsRoute = AppSettingsRouteImport.update({
   id: '/settings',
   path: '/settings',
-  getParentRoute: () => AppRoute,
-} as any)
-const AppSslRoute = AppSslRouteImport.update({
-  id: '/ssl',
-  path: '/ssl',
-  getParentRoute: () => AppRoute,
-} as any)
-const AppTrafficRoute = AppTrafficRouteImport.update({
-  id: '/traffic',
-  path: '/traffic',
   getParentRoute: () => AppRoute,
 } as any)
 const AppServersIndexRoute = AppServersIndexRouteImport.update({
@@ -121,12 +103,9 @@ export interface FileRoutesByFullPath {
   '/automation': typeof AppAutomationRoute
   '/issues': typeof AppIssuesRoute
   '/members': typeof AppMembersRoute
-  '/panel': typeof AppPanelRoute
   '/ping-matrix': typeof AppPingMatrixRoute
   '/reports': typeof AppReportsRoute
   '/settings': typeof AppSettingsRoute
-  '/ssl': typeof AppSslRoute
-  '/traffic': typeof AppTrafficRoute
   '/servers/$serverId': typeof AppServersServerIdRoute
   '/servers/': typeof AppServersIndexRoute
 }
@@ -138,12 +117,9 @@ export interface FileRoutesByTo {
   '/automation': typeof AppAutomationRoute
   '/issues': typeof AppIssuesRoute
   '/members': typeof AppMembersRoute
-  '/panel': typeof AppPanelRoute
   '/ping-matrix': typeof AppPingMatrixRoute
   '/reports': typeof AppReportsRoute
   '/settings': typeof AppSettingsRoute
-  '/ssl': typeof AppSslRoute
-  '/traffic': typeof AppTrafficRoute
   '/': typeof AppIndexRoute
   '/servers/$serverId': typeof AppServersServerIdRoute
   '/servers': typeof AppServersIndexRoute
@@ -158,12 +134,9 @@ export interface FileRoutesById {
   '/_app/automation': typeof AppAutomationRoute
   '/_app/issues': typeof AppIssuesRoute
   '/_app/members': typeof AppMembersRoute
-  '/_app/panel': typeof AppPanelRoute
   '/_app/ping-matrix': typeof AppPingMatrixRoute
   '/_app/reports': typeof AppReportsRoute
   '/_app/settings': typeof AppSettingsRoute
-  '/_app/ssl': typeof AppSslRoute
-  '/_app/traffic': typeof AppTrafficRoute
   '/_app/': typeof AppIndexRoute
   '/_app/servers/$serverId': typeof AppServersServerIdRoute
   '/_app/servers/': typeof AppServersIndexRoute
@@ -179,12 +152,9 @@ export interface FileRouteTypes {
     | '/automation'
     | '/issues'
     | '/members'
-    | '/panel'
     | '/ping-matrix'
     | '/reports'
     | '/settings'
-    | '/ssl'
-    | '/traffic'
     | '/servers/$serverId'
     | '/servers/'
   fileRoutesByTo: FileRoutesByTo
@@ -196,12 +166,9 @@ export interface FileRouteTypes {
     | '/automation'
     | '/issues'
     | '/members'
-    | '/panel'
     | '/ping-matrix'
     | '/reports'
     | '/settings'
-    | '/ssl'
-    | '/traffic'
     | '/'
     | '/servers/$serverId'
     | '/servers'
@@ -215,12 +182,9 @@ export interface FileRouteTypes {
     | '/_app/automation'
     | '/_app/issues'
     | '/_app/members'
-    | '/_app/panel'
     | '/_app/ping-matrix'
     | '/_app/reports'
     | '/_app/settings'
-    | '/_app/ssl'
-    | '/_app/traffic'
     | '/_app/'
     | '/_app/servers/$serverId'
     | '/_app/servers/'
@@ -296,13 +260,6 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AppMembersRouteImport
       parentRoute: typeof AppRoute
     }
-    '/_app/panel': {
-      id: '/_app/panel'
-      path: '/panel'
-      fullPath: '/panel'
-      preLoaderRoute: typeof AppPanelRouteImport
-      parentRoute: typeof AppRoute
-    }
     '/_app/ping-matrix': {
       id: '/_app/ping-matrix'
       path: '/ping-matrix'
@@ -322,20 +279,6 @@ declare module '@tanstack/react-router' {
       path: '/settings'
       fullPath: '/settings'
       preLoaderRoute: typeof AppSettingsRouteImport
-      parentRoute: typeof AppRoute
-    }
-    '/_app/ssl': {
-      id: '/_app/ssl'
-      path: '/ssl'
-      fullPath: '/ssl'
-      preLoaderRoute: typeof AppSslRouteImport
-      parentRoute: typeof AppRoute
-    }
-    '/_app/traffic': {
-      id: '/_app/traffic'
-      path: '/traffic'
-      fullPath: '/traffic'
-      preLoaderRoute: typeof AppTrafficRouteImport
       parentRoute: typeof AppRoute
     }
     '/_app/servers/': {
@@ -362,12 +305,9 @@ interface AppRouteChildren {
   AppAutomationRoute: typeof AppAutomationRoute
   AppIssuesRoute: typeof AppIssuesRoute
   AppMembersRoute: typeof AppMembersRoute
-  AppPanelRoute: typeof AppPanelRoute
   AppPingMatrixRoute: typeof AppPingMatrixRoute
   AppReportsRoute: typeof AppReportsRoute
   AppSettingsRoute: typeof AppSettingsRoute
-  AppSslRoute: typeof AppSslRoute
-  AppTrafficRoute: typeof AppTrafficRoute
   AppIndexRoute: typeof AppIndexRoute
   AppServersServerIdRoute: typeof AppServersServerIdRoute
   AppServersIndexRoute: typeof AppServersIndexRoute
@@ -380,12 +320,9 @@ const AppRouteChildren: AppRouteChildren = {
   AppAutomationRoute: AppAutomationRoute,
   AppIssuesRoute: AppIssuesRoute,
   AppMembersRoute: AppMembersRoute,
-  AppPanelRoute: AppPanelRoute,
   AppPingMatrixRoute: AppPingMatrixRoute,
   AppReportsRoute: AppReportsRoute,
   AppSettingsRoute: AppSettingsRoute,
-  AppSslRoute: AppSslRoute,
-  AppTrafficRoute: AppTrafficRoute,
   AppIndexRoute: AppIndexRoute,
   AppServersServerIdRoute: AppServersServerIdRoute,
   AppServersIndexRoute: AppServersIndexRoute,

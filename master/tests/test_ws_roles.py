@@ -4,7 +4,6 @@ import time
 import pytest
 
 from app.db import connect
-from app.features.ssl import service as ssl_svc
 from conftest import make_server
 from ws_world import invite, login, switch
 
@@ -12,9 +11,7 @@ RANK = {"viewer": 1, "operator": 2, "admin": 3, "owner": 4}
 
 
 @pytest.fixture
-def team(owner, tg, monkeypatch):
-    monkeypatch.setattr(ssl_svc, "is_public_host", lambda h: True)
-    monkeypatch.setattr(ssl_svc, "probe", lambda h, p: {"not_after": int(time.time()) + 40 * 86400, "issuer": "LE", "error": None})
+def team(owner, tg):
     clients = {"owner": owner}
     for tg_id, role in ((401, "admin"), (402, "operator"), (403, "viewer")):
         invite(owner, tg_id, role)
@@ -30,10 +27,7 @@ def _fresh(owner):
     cat = owner.post("/api/v1/categories", json={"name": "c-%d" % time.monotonic_ns()}).json()["id"]
     chan = owner.post("/api/v1/telegram/channels", json={"name": "c", "chat_id": "-100%d" % (time.monotonic_ns() % 10 ** 12)}).json()["id"]
     key = owner.post("/api/v1/keys", json={"name": "k", "scope": "read"}).json()["id"]
-    db = connect()
-    dom = db.execute("INSERT INTO domains (workspace_id, host, created_at) VALUES (1, ?, 1)", ("d%d.example.com" % time.monotonic_ns(),)).lastrowid
-    db.close()
-    return {"sid": sid, "cat": cat, "chan": chan, "key": key, "dom": dom}
+    return {"sid": sid, "cat": cat, "chan": chan, "key": key}
 
 
 # (method, path, body, the lowest role that may)
@@ -45,28 +39,24 @@ MATRIX = [
     ("GET", "/api/v1/overview", None, "viewer"),
     ("GET", "/api/v1/snapshot", None, "viewer"),
     ("GET", "/api/v1/settings", None, "viewer"),
-    ("GET", "/api/v1/ssl", None, "viewer"),
     ("GET", "/api/v1/reports/briefing", None, "viewer"),
     ("GET", "/api/v1/reports/changes", None, "viewer"),
     ("POST", "/api/v1/changes", {"text": "Arno DNAT changed"}, "admin"),
     ("POST", "/api/v1/issues/ack", {"key": "server:0:cpu", "mode": "24h"}, "operator"),
     ("DELETE", "/api/v1/issues/ack?key=server:{sid}:cpu", None, "operator"),
     ("GET", "/api/v1/servers/{sid}/host-health", None, "viewer"),
-    ("GET", "/api/v1/panel", None, "viewer"),
     ("PATCH", "/api/v1/servers/{sid}/listeners", {"proto": "tcp", "port": 22}, "admin"),
     ("PATCH", "/api/v1/servers/{sid}/ignores", {"kind": "container", "name": "x"}, "admin"),
     ("POST", "/api/v1/servers/{sid}/jobs", {"kind": "ping"}, "operator"),
     ("POST", "/api/v1/servers/{sid}/jobs", {"kind": "speedtest_down"}, "operator"),
     ("POST", "/api/v1/servers/{sid}/jobs", {"kind": "processes"}, "operator"),
     ("POST", "/api/v1/servers/{sid}/jobs", {"kind": "traceroute", "args": {"target": "1.1.1.1"}}, "operator"),
-    ("POST", "/api/v1/domains/{dom}/check", None, "operator"),
     ("POST", "/api/v1/servers/{sid}/jobs", {"kind": "reboot"}, "admin"),
     ("POST", "/api/v1/servers/{sid}/jobs", {"kind": "nft_reload"}, "admin"),
     ("POST", "/api/v1/servers/{sid}/jobs", {"kind": "sysctl_apply"}, "admin"),
     ("POST", "/api/v1/servers/{sid}/jobs", {"kind": "ipset_sync"}, "admin"),
     ("POST", "/api/v1/servers/{sid}/jobs", {"kind": "apt_upgrade_safe"}, "admin"),
     ("POST", "/api/v1/servers/{sid}/jobs", {"kind": "self_update"}, "admin"),
-    ("POST", "/api/v1/servers/{sid}/jobs", {"kind": "cert_delete", "args": {"name": "a.example.com"}}, "admin"),
     ("POST", "/api/v1/servers/{sid}/jobs", {"kind": "service_restart", "args": {"unit": "xray"}}, "admin"),
     ("POST", "/api/v1/servers/{sid}/jobs", {"kind": "vacuum_logs"}, "admin"),
     ("POST", "/api/v1/servers", {"name": "n"}, "admin"),
@@ -78,8 +68,6 @@ MATRIX = [
     ("PATCH", "/api/v1/categories/{cat}", {"name": "renamed"}, "admin"),
     ("DELETE", "/api/v1/categories/{cat}", None, "admin"),
     ("PUT", "/api/v1/settings", {"cpu_warn": 80}, "admin"),
-    ("POST", "/api/v1/domains", {"host": "new.example.com"}, "admin"),
-    ("DELETE", "/api/v1/domains/{dom}", None, "admin"),
     ("GET", "/api/v1/telegram/channels", None, "admin"),
     ("POST", "/api/v1/telegram/channels", {"name": "n", "chat_id": "-1007777777777"}, "admin"),
     ("DELETE", "/api/v1/telegram/channels/{chan}", None, "admin"),

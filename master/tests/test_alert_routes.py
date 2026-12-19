@@ -76,14 +76,14 @@ def test_nothing_the_api_returns_carries_the_bot_token(owner, tg, monkeypatch):
 def test_routes_default_then_follow_the_choice_and_reject_unknown_input(owner):
     routes = owner.get(API + "/routes").json()
     assert set(routes) == set(RULES)
-    for rule in ("offline", "ssl", "conntrack", "ping", "disk", "rebooted", "ip_changed"):
+    for rule in ("offline", "blacklisted", "conntrack", "ping", "disk", "rebooted", "ip_changed"):
         assert routes[rule] == "admins", rule
     for rule in ("cpu", "ram", "steal", "retrans", "failed_units", "reboot", "resized", "load_per_core"):
         assert routes[rule] == "panel", rule
     ch = add_channel(owner).json()
     cid = "channel:%d" % ch["id"]
-    after = owner.put(API + "/routes", json={"cpu": cid, "disk": "panel", "ssl": "admins"}).json()
-    assert after["cpu"] == cid and after["disk"] == "panel" and after["ssl"] == "admins"
+    after = owner.put(API + "/routes", json={"cpu": cid, "disk": "panel", "retrans": "admins"}).json()
+    assert after["cpu"] == cid and after["disk"] == "panel" and after["retrans"] == "admins"
     assert owner.get(API + "/routes").json()["cpu"] == cid
     assert owner.put(API + "/routes", json={"nonsense": "panel"}).json()["code"] == "route.unknown_rule"
     assert owner.put(API + "/routes", json={"cpu": "channel:9999"}).json()["code"] == "route.unknown_channel"
@@ -154,7 +154,7 @@ def test_a_route_to_a_vanished_channel_falls_back_instead_of_breaking(owner, tg)
 def test_rule_of_maps_issue_codes_to_rules():
     cases = {
         "cpu": "cpu", "ram": "ram", "disk": "disk", "steal": "steal", "retrans": "retrans", "conntrack": "conntrack",
-        "ping:198.51.100.2": "ping", "ssl_expiry": "ssl", "ssl_auto_renew_off": "ssl", "failed_units": "failed_units",
+        "ping:198.51.100.2": "ping", "failed_units": "failed_units",
         "reboot_required": "reboot", "offline": "offline", "rebooted": "rebooted", "ip_changed": "ip_changed",
         "resized": "resized", "blacklisted": "blacklisted", "relay_egress": "relay_egress", "relay_filtered": "relay_filtered",
         "load_per_core": "load_per_core", "quota": "quota", "quota_pair": "quota_pair", "agent_missing": None, "mystery": None,

@@ -26,7 +26,7 @@ import urllib.error
 import urllib.parse
 import urllib.request
 
-VERSION = "0.3.4"
+VERSION = "0.3.5"
 UA = "DowntimeLess-Agent/" + VERSION
 SELF_PATH = os.path.realpath(__file__)
 # With no address they describe the caller's outbound address; with one, that address itself.
@@ -36,17 +36,8 @@ GEO_URLS = (
 )
 GEO_TTL_S = 6 * 3600
 GEO_RETRY_S = 900
-SSL_TTL_S = 1800
-CERT_GLOBS = ("/etc/letsencrypt/live/*/cert.pem", "/root/.acme.sh/*/*.cer")
-# PasarGuard node certificates (/var/lib/<node>/certs): listed apart, the master offers no certbot action on them
-NODE_CERT_GLOBS = ("/var/lib/*/certs/ssl_cert.pem",)
-ACME_SKIP = ("ca.cer", "fullchain.cer")
-# a folder like "example.com.bak-20261103" is a backup of a certificate, not one
-BACKUP_RE = re.compile(r"\.bak|\.old$|\.orig$|backup", re.I)
-CERT_NAME_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]{0,200}$")
-DOMAIN_RE = re.compile(r"^(?=.{4,253}$)([a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}$")
 # self_update only swaps this file for the master's copy, so it needs no permission level (the master agrees)
-MUTATING = ("apt_upgrade_safe", "reboot", "cert_renew", "cert_delete", "service_restart", "vacuum_logs",
+MUTATING = ("apt_upgrade_safe", "reboot", "service_restart", "vacuum_logs",
             "nft_reload", "sysctl_apply", "ipset_sync", "tunnel_restart")
 HOLD_PKGS = ("docker-ce", "docker-ce-cli", "containerd.io", "docker-compose-plugin", "docker-buildx-plugin")
 # Hold only what is not held already, and release only our own holds afterwards.
@@ -560,11 +551,9 @@ def build_report(state):
                                        read("/proc/sys/net/netfilter/nf_conntrack_max")),
         "failed_units": failed_units(),
         "reboot_required": os.path.exists("/var/run/reboot-required"),
-        "ssl": ssl_cached(state),
         "ping": run_pings(state["ping_targets"]),
         "probes": _joined(prober, probes),
         "jobs_done": list(state["jobs_done"]),
-        **acct_fields(state),
         **checks_fields(state, checks_at),
     }
 
@@ -574,13 +563,12 @@ def _joined(thread, box):
     return box.get("out") or []
 
 
-# ---- link accounting: counter-only nftables table, one in/out counter per peer server ----
+# ---- peers: the master's list of its own servers, used to label the path-quality rows ----
 
-ACCT_TABLE = "dl_acct"
-ACCT_MAX_PEERS = 64
+PEERS_MAX = 64
 
 
-def acct_peers(values):
+def peer_ips(values):
     """The valid, unique IPv4 peers out of what the master sent."""
     out = []
     for v in values if isinstance(values, list) else []:
@@ -592,101 +580,7 @@ def acct_peers(values):
             continue
         if ip not in out:
             out.append(ip)
-    return out[:ACCT_MAX_PEERS]
-
-
-def acct_ruleset(peers):
-    """A table that only counts: it never accepts, drops or changes a packet (policy accept, counters only).
-
-    Inbound is counted before NAT (source = peer), outbound after NAT (destination = peer), so traffic that
-    this server forwards or tunnels to a peer is counted too.
-    """
-    pre = "\n".join('    ip saddr %s counter comment "dl:in:%s"' % (ip, ip) for ip in peers)
-    post = "\n".join('    ip daddr %s counter comment "dl:out:%s"' % (ip, ip) for ip in peers)
-    return (
-        "add table inet %(t)s\ndelete table inet %(t)s\n"
-        "table inet %(t)s {\n"
-        "  chain dl_in { type filter hook prerouting priority -300; policy accept;\n%(pre)s\n  }\n"
-        "  chain dl_out { type filter hook postrouting priority 300; policy accept;\n%(post)s\n  }\n}\n"
-    ) % {"t": ACCT_TABLE, "pre": pre, "post": post}
-
-
-def parse_acct(text):
-    """{ip: {"in": bytes, "out": bytes}} from `nft -j list table`; None when the text is not that listing."""
-    try:
-        items = json.loads(text)["nftables"]
-    except (ValueError, KeyError, TypeError):
-        return None
-    out = {}
-    for item in items:
-        rule = item.get("rule") if isinstance(item, dict) else None
-        if not rule:
-            continue
-        m = re.fullmatch(r"dl:(in|out):(\d+\.\d+\.\d+\.\d+)", str(rule.get("comment") or ""))
-        if not m:
-            continue
-        for expr in rule.get("expr") or []:
-            counter = expr.get("counter") if isinstance(expr, dict) else None
-            if isinstance(counter, dict) and isinstance(counter.get("bytes"), int):
-                out.setdefault(m.group(2), {"in": 0, "out": 0})[m.group(1)] = counter["bytes"]
-    return out
-
-
-def nft_run(args, text=None):
-    r = subprocess.run(["nft"] + args, input=text, capture_output=True, text=True, timeout=15)
-    return r.returncode, (r.stdout if r.returncode == 0 else r.stderr).strip()
-
-
-def acct_remove(state):
-    if shutil.which("nft"):
-        nft_run(["delete", "table", "inet", ACCT_TABLE])
-    state["acct_sig"] = None
-
-
-def acct_fields(state):
-    counters, error = acct_report(state)
-    out = {}
-    if counters is not None:
-        out["acct"] = counters
-    if error:
-        out["acct_error"] = error
-    return out
-
-
-def acct_report(state):
-    """Keeps the counting table in step with the peers the master asks for and returns its counters."""
-    peers = acct_peers(state.get("acct_peers"))
-    if not peers:
-        if state.get("acct_sig") is not None or not state.get("acct_checked"):
-            state["acct_checked"] = True
-            try:
-                acct_remove(state)
-            except (OSError, subprocess.SubprocessError) as e:
-                log("acct remove failed: %s" % e)
-        return None, None
-    state["acct_checked"] = True
-    if not shutil.which("nft"):
-        return None, "nft is not installed on this server"
-    sig = tuple(sorted(peers))
-    try:
-        for attempt in (1, 2):
-            if state.get("acct_sig") != sig or attempt == 2:
-                script = acct_ruleset(peers)
-                code, msg = nft_run(["-c", "-f", "-"], script)
-                if code == 0:
-                    code, msg = nft_run(["-f", "-"], script)
-                if code != 0:
-                    state["acct_sig"] = None
-                    return None, ("nft refused the counting table: %s" % msg)[:200]
-                state["acct_sig"] = sig
-            code, text = nft_run(["-j", "list", "table", "inet", ACCT_TABLE])
-            counters = parse_acct(text) if code == 0 else None
-            if counters is not None:
-                return counters, None
-            state["acct_sig"] = None  # the table vanished (a ruleset flush): build it again once
-        return None, "counting table could not be read"
-    except (OSError, subprocess.SubprocessError) as e:
-        return None, ("%s: %s" % (type(e).__name__, e))[:200]
+    return out[:PEERS_MAX]
 
 
 # ---- system info ----
@@ -707,121 +601,11 @@ def system_info(state, uptime):
     }
 
 
-# ---- ssl ----
-
-def parse_cert_end(text):
-    m = re.search(r"notAfter=(.+)", text)
-    if not m:
-        return None
-    try:
-        return calendar.timegm(time.strptime(m.group(1).strip(), "%b %d %H:%M:%S %Y %Z"))
-    except ValueError:
-        return None
-
-
-def parse_cert_names(text):
-    return re.findall(r"DNS:([^\s,]+)", text)
-
-
 def run_text(argv, timeout=10):
     try:
         return subprocess.run(argv, capture_output=True, text=True, timeout=timeout).stdout
     except (OSError, subprocess.SubprocessError):
         return ""
-
-
-def read_cert(path, now):
-    out = run_text(["openssl", "x509", "-noout", "-enddate", "-ext", "subjectAltName", "-in", path])
-    end = parse_cert_end(out)
-    if end is None:
-        return None
-    source = "acme.sh" if "/.acme.sh/" in path else "certbot"
-    name = os.path.basename(os.path.dirname(path)).replace("_ecc", "")
-    return {"name": name, "source": source, "domains": parse_cert_names(out) or [name],
-            "not_after": end, "days_left": int((end - now) // 86400)}
-
-
-def renew_status():
-    def unit(verb, name):
-        return run_text(["systemctl", verb, name]).strip()
-    crontab = run_text(["crontab", "-l"])
-    return {
-        "certbot_installed": bool(shutil.which("certbot")) or os.path.isdir("/etc/letsencrypt"),
-        "certbot_timer_enabled": unit("is-enabled", "certbot.timer") == "enabled",
-        "certbot_timer_active": unit("is-active", "certbot.timer") == "active",
-        "certbot_last_run_failed": unit("is-failed", "certbot.service") == "failed",
-        "certbot_cron": os.path.exists("/etc/cron.d/certbot"),
-        "acme_sh_cron": "acme.sh" in crontab,
-    }
-
-
-def nginx_domains(config):
-    """Public host names that a TLS server block of the nginx config answers for."""
-    names = set()
-    config = re.sub(r"(?m)#.*$", "", config)
-    for block in re.split(r"\bserver\s*\{", config)[1:]:
-        if not (re.search(r"\blisten\s+[^;]*\b443\b", block) or "ssl_certificate" in block):
-            continue
-        for line in re.findall(r"\bserver_name\s+([^;]+);", block):
-            for name in line.split():
-                name = name.lower().strip(".")
-                if DOMAIN_RE.match(name):
-                    names.add(name)
-    return sorted(names)
-
-
-def ssl_report(now=None):
-    now = now or time.time()
-    certs = []
-    for pattern in CERT_GLOBS:
-        for path in sorted(glob.glob(pattern)):
-            if os.path.basename(path) in ACME_SKIP or BACKUP_RE.search(os.path.basename(os.path.dirname(path))):
-                continue
-            c = read_cert(path, now)
-            if c:
-                certs.append(c)
-    renew = renew_status()
-    domains = nginx_domains(run_text(["nginx", "-T"], timeout=15))
-    nodes = node_certs(now)
-    if not certs and not renew["certbot_installed"] and not domains and not nodes:
-        return None
-    out = {"certs": certs, "renew": renew, "domains": domains}
-    if nodes:
-        out["node_certs"] = nodes
-    return out
-
-
-def parse_cert_ips(text):
-    return re.findall(r"IP Address:([0-9A-Fa-f.:]+)", text)
-
-
-def node_certs(now):
-    """PasarGuard node certificates: name of the node directory, expiry and the IPs they were issued for."""
-    out = []
-    for pattern in NODE_CERT_GLOBS:
-        for path in sorted(glob.glob(pattern))[:50]:
-            name = os.path.basename(os.path.dirname(os.path.dirname(path)))
-            if BACKUP_RE.search(name):
-                continue
-            text = run_text(["openssl", "x509", "-noout", "-enddate", "-ext", "subjectAltName", "-in", path], timeout=5)
-            end = parse_cert_end(text)
-            if end is None:
-                continue
-            out.append({"name": clean_text(name, 64), "source": "pasarguard-node", "not_after": end,
-                        "days_left": int((end - now) // 86400), "ips": parse_cert_ips(text)[:20],
-                        "domains": parse_cert_names(text)[:20]})
-    return out
-
-
-def ssl_cached(state):
-    at, value = state.get("ssl") or (0, None)
-    if time.time() - at > SSL_TTL_S:
-        try:
-            value = ssl_report()
-        except Exception as e:  # a broken cert file must never stop the report
-            log("ssl scan failed: %s" % e)
-        state["ssl"] = (time.time(), value)
-    return value
 
 
 # ---- read-only checks (0.3.0): what the server listens on, runs and is configured with ----
@@ -1079,8 +863,6 @@ INSPECT_FORMATS = (
     _INSPECT_HEAD + '"health":null,' + _INSPECT_TAIL,
 )
 INSPECT_FORMAT = INSPECT_FORMATS[0]
-DB_IMAGE_RE = re.compile(r"mysql|mariadb|postgres|timescale|redis|pgbouncer|adminer|phpmyadmin", re.I)
-NODE_IMAGE_RE = re.compile(r"(^|/)node(:|@|$)")
 CONTAINER_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9_.-]{0,127}$")
 
 
@@ -1142,34 +924,6 @@ def collect_containers(memo):
                     "health": clean_text(d.get("health"), 20), "policy": clean_text(d.get("policy"), 20),
                     "exit_code": num(d.get("exit_code")), "oom_killed": d.get("oom") if isinstance(d.get("oom"), bool) else None,
                     "started_at": parse_docker_time(d.get("started"))})
-    return out
-
-
-def pasarguard_containers(rows):
-    """Running PasarGuard panel and node containers (database containers of the same project excluded)."""
-    return [r for r in rows if "pasarguard" in (r["name"] + " " + r["image"]).lower() and not DB_IMAGE_RE.search(r["image"])
-            and r["state"] == "running"]
-
-
-LOG_SIGNATURES = (("unavailable", b"Code: Unavailable"), ("keepalive", b"keep alive timeout"),
-                  ("queuepool", b"QueuePool limit"), ("certfail", b"CERTIFICATE_VERIFY_FAILED"))
-
-
-def collect_container_logs(memo):
-    """Per PasarGuard container, how many log lines of the last 10 minutes match each known failure. Counts only."""
-    if not has("docker"):
-        return None
-    rows = pasarguard_containers(parse_docker_ps(check_out(["docker", "ps", "--no-trunc", "--format", PS_FORMAT],
-                                                           timeout=SLOW_TIMEOUT_S)))
-    if not rows:
-        return None
-    out, until = [], time.monotonic() + 30
-    for r in rows[:20]:
-        if time.monotonic() > until:
-            break
-        counts, _ = count_lines(["docker", "logs", "--since", "10m", r["name"]], [s for _, s in LOG_SIGNATURES],
-                                SLOW_TIMEOUT_S, merge_stderr=True)
-        out.append(dict({"container": r["name"]}, **{k: n for (k, _), n in zip(LOG_SIGNATURES, counts)}))
     return out
 
 
@@ -1379,6 +1133,8 @@ HOST_RE = re.compile(r"^[A-Za-z0-9.:\[\]_-]{1,100}$")
 IFACE_RE = re.compile(r"^[A-Za-z0-9_.@-]{1,15}$")
 WORD_RE = re.compile(r"^[A-Za-z0-9_-]{1,24}$")
 TUNNEL_NAME_RE = re.compile(r"^[A-Za-z0-9@._-]{1,64}$")
+# a file like "de1.toml.bak-20261103" is a backup of a tunnel config, not one
+BACKUP_RE = re.compile(r"\.bak|\.old$|\.orig$|backup", re.I)
 LINK_KINDS = {768: "ipip", 776: "sit", 778: "gre", 823: "ip6gre", 65534: "tun"}
 SYS_NET = "/sys/class/net"
 
@@ -1614,7 +1370,7 @@ def collect_paths(memo):
              if x["proto"] == "tcp" and x["port"] and x["proc"] != "sshd"}
     if not ports:
         return []
-    sums, on_line = quality_counter(ports, set(acct_peers(memo.get("peers"))))
+    sums, on_line = quality_counter(ports, set(peer_ips(memo.get("peers"))))
     stream_lines(["ss", "-Htin", "state", "established"], on_line, CMD_TIMEOUT_S)
     return quality_rows(sums)
 
@@ -1850,216 +1606,6 @@ def collect_drift(memo):
     return out if any(v is not None for v in out.values()) else None
 
 
-# -- PasarGuard panel: one fixed read-only script inside the panel's own container --
-
-# Runs as `docker exec -i -w /code CONTAINER python -`. It reads the panel's own database settings inside the
-# container, makes every session read-only with a short statement timeout, uses windowed queries on indexed
-# columns, and prints one JSON object of names, states and numbers. It never prints the database address or
-# an exception message, only exception class names.
-PANEL_SCRIPT = r'''
-import asyncio, datetime, json, os, signal, sys
-signal.alarm(7)
-OUT, ERRORS = {}, []
-
-
-def db_url():
-    url = os.environ.get("SQLALCHEMY_DATABASE_URL")
-    if not url and os.path.exists("/code/.env"):
-        for line in open("/code/.env"):
-            k, _, v = line.partition("=")
-            if k.strip() == "SQLALCHEMY_DATABASE_URL":
-                url = v.strip().strip("'\"")
-    return url or "sqlite+aiosqlite:///db.sqlite3"
-
-
-async def main():
-    from sqlalchemy import text
-    from sqlalchemy.ext.asyncio import create_async_engine
-    engine = create_async_engine(db_url(), pool_pre_ping=False)
-    dialect = engine.dialect.name
-    groups = "`groups`" if dialect in ("mysql", "mariadb") else "groups"
-
-    async def read_only(c):
-        if dialect == "postgresql":
-            await c.execute(text("SET SESSION CHARACTERISTICS AS TRANSACTION READ ONLY"))
-            await c.execute(text("SET statement_timeout = 3000"))
-        elif dialect in ("mysql", "mariadb"):
-            await c.execute(text("SET SESSION TRANSACTION READ ONLY"))
-            try:
-                await c.execute(text("SET SESSION max_execution_time = 3000"))
-            except Exception:
-                await c.execute(text("SET SESSION max_statement_time = 3"))
-        elif dialect == "sqlite":
-            await c.execute(text("PRAGMA query_only = ON"))
-        await c.commit()  # the session settings apply from the next transaction on
-
-    async def fetch(*queries, **params):
-        last = None
-        for sql in queries:
-            try:
-                async with engine.connect() as c:
-                    await read_only(c)
-                    return (await c.execute(text(sql), params)).all()
-            except Exception as e:
-                last = e
-        raise last
-
-    async def part(name, coro):
-        try:
-            OUT[name] = await coro
-        except Exception as e:
-            ERRORS.append(name + ":" + type(e).__name__)
-
-    async def nodes():
-        rows = await fetch("SELECT id, name, address, port, status, message, keep_alive FROM nodes ORDER BY id LIMIT 300",
-                           "SELECT id, name, address, port, status, message, NULL FROM nodes ORDER BY id LIMIT 300")
-        return [{"id": r[0], "name": r[1], "address": r[2], "port": r[3], "status": str(r[4] or ""),
-                 "message": str(r[5] or "")[:120], "keep_alive": r[6]} for r in rows]
-
-    hour = datetime.datetime.utcnow().replace(minute=0, second=0, microsecond=0)
-
-    async def usage_between(start, end):
-        rows = await fetch("SELECT node_id, COUNT(DISTINCT user_id), SUM(used_traffic) FROM node_user_usages "
-                           "WHERE created_at >= :a AND created_at < :b GROUP BY node_id", a=start, b=end)
-        return [{"node_id": r[0], "users": int(r[1] or 0), "bytes": int(r[2] or 0)} for r in rows]
-
-    async def usage():
-        one = datetime.timedelta(hours=1)
-        last = await usage_between(hour - one, hour)
-        prev = await usage_between(hour - 2 * one, hour - one)
-        start = hour - one
-        epoch = int((start - datetime.datetime(1970, 1, 1)).total_seconds())
-        return {"hour_start": epoch, "last": last, "prev": prev}
-
-    async def admins():
-        rows = await fetch("SELECT username, used_traffic, data_limit FROM admins ORDER BY username LIMIT 300",
-                           "SELECT username, NULL, NULL FROM admins ORDER BY username LIMIT 300")
-        return [{"name": r[0], "used": r[1], "limit": r[2]} for r in rows]
-
-    async def inbounds_without_group():
-        rows = await fetch(
-            "SELECT i.tag FROM inbounds i WHERE NOT EXISTS (SELECT 1 FROM inbounds_groups_association a JOIN %s g "
-            "ON g.id = a.group_id WHERE a.inbound_id = i.id AND NOT g.is_disabled) ORDER BY i.tag LIMIT 300" % groups,
-            "SELECT i.tag FROM inbounds i WHERE NOT EXISTS (SELECT 1 FROM inbounds_groups_association a "
-            "WHERE a.inbound_id = i.id) ORDER BY i.tag LIMIT 300")
-        return [r[0] for r in rows]
-
-    async def user_status():
-        rows = await fetch("SELECT status, COUNT(*) FROM users GROUP BY status")
-        return {str(r[0]).split(".")[-1].lower(): int(r[1]) for r in rows}
-
-    await part("nodes", nodes())
-    await part("usage", usage())
-    await part("admins", admins())
-    await part("inbounds_without_group", inbounds_without_group())
-    await part("user_status", user_status())
-    await engine.dispose()
-
-
-try:
-    try:
-        OUT["version"] = open("/code/VERSION").read().strip()[:40]
-    except OSError:
-        OUT["version"] = None
-    asyncio.run(main())
-    OUT["errors"] = ERRORS
-    print(json.dumps(OUT, default=lambda v: int(v) if hasattr(v, "__int__") else None, separators=(",", ":")))
-except BaseException as e:
-    print(json.dumps({"error": type(e).__name__}))
-'''
-PANEL_FIND_S = 300
-USER_STATUSES = ("active", "limited", "expired", "on_hold", "disabled")
-CLASS_RE = re.compile(r"^[A-Za-z_][A-Za-z0-9_]{0,59}$")
-PART_ERROR_RE = re.compile(r"^[a-z_]{1,40}:[A-Za-z_][A-Za-z0-9_]{0,59}$")
-VERSION_RE = re.compile(r"^[A-Za-z0-9.+_-]{1,40}$")
-
-
-class PanelError(Exception):
-    """A panel read failed; `short` is the only text that reaches the report."""
-
-    def __init__(self, short):
-        super().__init__(short)
-        self.short = short if CLASS_RE.match(str(short)) else "PanelError"
-
-
-def find_panel_container():
-    """Name of a running PasarGuard panel container (one with /code), or None."""
-    if not has("docker"):
-        return None
-    rows = pasarguard_containers(parse_docker_ps(check_out(["docker", "ps", "--no-trunc", "--format", PS_FORMAT],
-                                                           timeout=SLOW_TIMEOUT_S)))
-    for r in [r for r in rows if not NODE_IMAGE_RE.search(r["image"])][:5]:
-        code, _ = run_check(["docker", "exec", r["name"], "test", "-d", "/code"], ok=(0, 1))
-        if code == 0:
-            return r["name"]
-    return None
-
-
-def as_int(v):
-    return v if isinstance(v, int) and not isinstance(v, bool) else None
-
-
-def clean_panel(d, container):
-    """Only known fields of the panel script's answer, each type-checked, capped and scrubbed."""
-    if not isinstance(d, dict):
-        raise PanelError("BadOutput")
-    if "error" in d:
-        raise PanelError(d.get("error"))
-    rows = lambda v: [x for x in v if isinstance(x, dict)][:LIST_MAX] if isinstance(v, list) else None  # noqa: E731
-    nodes = [{"id": as_int(n.get("id")), "name": clean_text(n.get("name"), 64, scrub=True),
-              "address": n.get("address") if isinstance(n.get("address"), str) and HOST_RE.match(n["address"]) else None,
-              "port": as_int(n.get("port")), "status": clean_text(n.get("status"), 20, scrub=True),
-              "message": clean_text(n.get("message"), 120, scrub=True), "keep_alive": as_int(n.get("keep_alive"))}
-             for n in rows(d.get("nodes")) or []] if "nodes" in d else None
-    usage = None
-    if isinstance(d.get("usage"), dict):
-        u = d["usage"]
-        usage = {"hour_start": as_int(u.get("hour_start"))}
-        for k in ("last", "prev"):
-            usage[k] = [{"node_id": as_int(x.get("node_id")), "users": as_int(x.get("users")), "bytes": as_int(x.get("bytes"))}
-                        for x in rows(u.get(k)) or []]
-    admins = [{"name": clean_text(a.get("name"), 64, scrub=True), "used": as_int(a.get("used")), "limit": as_int(a.get("limit"))}
-              for a in rows(d.get("admins")) or []] if "admins" in d else None
-    tags = d.get("inbounds_without_group")
-    tags = [clean_text(t, 64, scrub=True) for t in tags[:LIST_MAX] if isinstance(t, str)] if isinstance(tags, list) else None
-    status = None
-    if isinstance(d.get("user_status"), dict):
-        raw = {str(k): v for k, v in d["user_status"].items() if as_int(v) is not None}
-        status = {k: raw.get(k, 0) for k in USER_STATUSES}
-        status["other"] = sum(v for k, v in raw.items() if k not in USER_STATUSES)
-    version = d.get("version") if isinstance(d.get("version"), str) and VERSION_RE.match(d["version"]) else None
-    errors = [e for e in d.get("errors") or [] if isinstance(e, str) and PART_ERROR_RE.match(e)][:20]
-    return {"container": container, "version": version, "nodes": nodes, "usage": usage, "admins": admins,
-            "inbounds_without_group": tags, "user_status": status, "errors": errors}
-
-
-def parse_panel_output(text, container):
-    lines = [line for line in text.splitlines() if line.strip().startswith("{")]
-    try:
-        d = json.loads(lines[-1]) if lines else None
-    except ValueError:
-        raise PanelError("BadOutput")
-    return clean_panel(d, container)
-
-
-def collect_panel(memo):
-    now = time.monotonic()
-    if now - memo.get("found_at", -1e9) > PANEL_FIND_S:
-        memo["container"], memo["found_at"] = find_panel_container(), now
-    name = memo.get("container")
-    if not name:
-        return None
-    try:
-        _, out = run_check(["docker", "exec", "-i", "-w", "/code", name, "python", "-"], timeout=SLOW_TIMEOUT_S,
-                           input=PANEL_SCRIPT)
-    except subprocess.TimeoutExpired:
-        raise PanelError("Timeout")
-    except (OSError, RuntimeError):
-        memo["found_at"] = -1e9  # the container may have been replaced: look again next time
-        raise PanelError("ExecFailed")
-    return parse_panel_output(out, name)
-
-
 # -- runner: cadence, cache, time budget --
 
 # name, collector, seconds between runs (0 = every report)
@@ -2072,22 +1618,14 @@ COLLECTORS = (
     ("tunnels", collect_tunnels, 60),
     ("kernel", collect_kernel, 300),
     ("security", collect_security, 300),
-    ("container_logs", collect_container_logs, 300),
     ("apt", collect_apt, 600),
     ("drift", collect_drift, 300),
     ("paths", collect_paths, 60),
     ("tunnel_logs", collect_tunnel_logs, 300),
 )
-PANEL_COLLECTOR = ("panel", collect_panel, 60)
-
-
-def all_collectors():
-    return COLLECTORS + (PANEL_COLLECTOR,)
 
 
 def short_error(e):
-    if isinstance(e, PanelError):
-        return e.short
     if isinstance(e, subprocess.TimeoutExpired):
         return "Timeout"
     return type(e).__name__
@@ -2111,7 +1649,7 @@ def start_checks(state, clock=time.monotonic):
     """Starts every collector that is due and not still running; returns at once."""
     ck = state.setdefault("checks", {})
     now = clock()
-    for name, fn, every in all_collectors():
+    for name, fn, every in COLLECTORS:
         s = ck.setdefault(name, {"next": 0.0, "value": None, "error": None, "at": None, "job": None, "memo": {}})
         if s["job"] is not None and now - s["started"] > STUCK_S:
             s["job"], s["error"], s["next"] = None, "Timeout", now + every
@@ -2122,14 +1660,14 @@ def start_checks(state, clock=time.monotonic):
 
 
 def finish_checks(state, deadline, clock=time.monotonic):
-    """Waits for running collectors until the deadline; returns (checks, checks_error, panel, panel_error)."""
+    """Waits for running collectors until the deadline; returns (checks, checks_error)."""
     ck = state.get("checks") or {}
     for s in ck.values():
         if s["job"] is not None:
             s["job"]["done"].wait(max(0.0, deadline - clock()))
     now = clock()
-    out, errors, panel, panel_error = {}, [], None, None
-    for name, fn, every in all_collectors():
+    out, errors = {}, []
+    for name, fn, every in COLLECTORS:
         s = ck.get(name)
         if s is None:
             value, err = None, None
@@ -2143,9 +1681,6 @@ def finish_checks(state, deadline, clock=time.monotonic):
                 value, err = None, "Timeout"  # still running and nothing recent to show
             if err:
                 value = None
-        if name == "panel":
-            panel, panel_error = value, err
-            continue
         out[name] = bounded(value)
         if err:
             errors.append(name)
@@ -2153,17 +1688,12 @@ def finish_checks(state, deadline, clock=time.monotonic):
         listeners = out.get("listeners")
         out["security"]["sshd_ports"] = sorted({x["port"] for x in listeners if x["proto"] == "tcp" and x["proc"] == "sshd"}) \
             if isinstance(listeners, list) else None
-    return out, errors, bounded(panel), panel_error
+    return out, errors
 
 
 def checks_fields(state, started):
-    checks, errors, panel, panel_error = finish_checks(state, started + CHECKS_BUDGET_S)
-    out = {"checks": checks, "checks_error": errors}
-    if panel is not None:
-        out["panel"] = panel
-    if panel_error:
-        out["panel_error"] = panel_error
-    return out
+    checks, errors = finish_checks(state, started + CHECKS_BUDGET_S)
+    return {"checks": checks, "checks_error": errors}
 
 
 # ---- jobs ----
@@ -2227,27 +1757,6 @@ def job_apt_upgrade_safe(args, state):
                  "--setenv=DEBIAN_FRONTEND=noninteractive", "--setenv=NEEDRESTART_MODE=l",
                  "/bin/sh", "-c", APT_SCRIPT.format(pkgs=" ".join(HOLD_PKGS))])
     return {"unit": "dl-apt-upgrade", "started": True}
-
-
-def certbot_job(verb, args, state):
-    name = args.get("name")
-    if not isinstance(name, str) or not CERT_NAME_RE.match(name):
-        raise ValueError("bad certificate name")
-    r = subprocess.run(["certbot", verb, "--cert-name", name, "--non-interactive"],
-                       capture_output=True, text=True, timeout=300)
-    state["ssl"] = (0, None)  # rescan on the next report so the change shows at once
-    tail = (r.stdout + r.stderr).strip()[-400:]
-    if r.returncode != 0:
-        raise RuntimeError(tail or "certbot failed")
-    return {"name": name, "output": tail}
-
-
-def job_cert_renew(args, state):
-    return certbot_job("renew", args, state)
-
-
-def job_cert_delete(args, state):
-    return certbot_job("delete", args, state)
 
 
 def job_reboot(args, state):
@@ -2567,8 +2076,6 @@ JOBS = {
     "speedtest_up": job_speedtest_up,
     "apt_upgrade_safe": job_apt_upgrade_safe,
     "reboot": job_reboot,
-    "cert_renew": job_cert_renew,
-    "cert_delete": job_cert_delete,
     "self_update": job_self_update,
     "processes": job_processes,
     "ports": job_ports,
@@ -2616,8 +2123,7 @@ def run_cycle(state):
         state["permission"] = resp["permission"]
     state["ping_targets"] = [t for t in resp.get("ping_targets") or [] if isinstance(t, dict)]
     state["probe_targets"] = probe_targets(resp.get("probe_targets"))
-    state["acct_peers"] = resp.get("acct_peers") or []
-    state["peers"] = acct_peers(resp.get("peers"))
+    state["peers"] = peer_ips(resp.get("peers"))
     for job in resp.get("jobs") or []:
         if state["restart"]:  # the master marked it sent: say so instead of dropping it
             state["jobs_done"].append({"id": job.get("id"), "status": "rejected", "result": {}, "error": "agent restarting"})

@@ -23,7 +23,6 @@ describe("describeEvent", () => {
 		expect(describeEvent(event("job_done", { job_kind: "ping", status: "ok" }))).toBe(
 			"کار ping تمام شد: موفق",
 		);
-		expect(describeEvent(event("acct_toggled", { acct_on: false }))).toContain("خاموش");
 	});
 
 	it("names a removed server from the title and falls back to the title for unknown kinds", () => {
@@ -63,7 +62,7 @@ describe("describeEvent", () => {
 	});
 
 	it("labels every kind the master can write", () => {
-		expect(EVENT_KINDS).toHaveLength(17);
+		expect(EVENT_KINDS).toHaveLength(16);
 		for (const kind of EVENT_KINDS) expect(kindLabel(kind)).not.toBe(kind);
 		expect(kindLabel("mystery")).toBe("mystery");
 	});

@@ -53,7 +53,7 @@ describe("the phone bottom bar", () => {
 			"گزارشات",
 			"داشبورد",
 			"ماتریس پینگ",
-			"ترافیک",
+			"حساب من",
 		]);
 		expect(items[2]?.hasAttribute("data-center")).toBe(true);
 		expect(items.filter((item) => item.hasAttribute("data-center"))).toHaveLength(1);

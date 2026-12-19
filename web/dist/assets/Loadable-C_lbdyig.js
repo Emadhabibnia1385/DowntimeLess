@@ -1,1 +1,0 @@
-import{$ as e,La as t,Yi as n,mt as r}from"./auth-DpP3nVuw.js";var i=t();function a({query:t,children:a,skeleton:o=(0,i.jsx)(e,{})}){return t.isPending?o:t.isError?(0,i.jsx)(r,{message:n(t.error),onRetry:()=>void t.refetch()}):a(t.data)}export{a as t};

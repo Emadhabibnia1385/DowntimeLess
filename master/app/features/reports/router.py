@@ -1,6 +1,5 @@
 import json
 import sqlite3
-import time
 from typing import Any, Callable, Dict, Optional
 
 from fastapi import APIRouter, Depends
@@ -109,13 +108,6 @@ def incidents(since: Optional[int] = None, until: Optional[int] = None, format: 
               ws: int = Depends(current_workspace), db: sqlite3.Connection = Depends(get_db)):
     """Incident counts by code and server, MTTR, flapping issues and the longest outages (default 7 days)."""
     return _periodic(format, since, until, 7 * DAY, lambda s, u: periodic.incidents_report(db, ws, s, u), render.incidents_md)
-
-
-@router.get("/traffic", response_model=schemas.TrafficReport, operation_id="reports_traffic")
-def traffic(since: Optional[int] = None, until: Optional[int] = None, format: str = "json", _: Actor = Depends(require("viewer")),
-              ws: int = Depends(current_workspace), db: sqlite3.Connection = Depends(get_db)):
-    """Fleet and per-server bytes, peak day and hour, relay-exit pair bytes (default 7 days)."""
-    return _periodic(format, since, until, 7 * DAY, lambda s, u: periodic.traffic_report(db, ws, s, u), render.traffic_md)
 
 
 @router.get("/availability", response_model=schemas.AvailabilityReport, operation_id="reports_availability")

@@ -1,4 +1,4 @@
-import type { IncidentOut, Issue, IssueSummary, ServerOut, SslRow } from "@/api/generated/model";
+import type { IncidentOut, Issue, IssueSummary, ServerOut } from "@/api/generated/model";
 
 export type Averages = {
 	cpu: number | null;
@@ -76,16 +76,6 @@ export function topServers(servers: readonly ServerOut[], by: SortBy, limit: num
 	return servers
 		.filter((server) => server.status === "online")
 		.sort((a, b) => value(b) - value(a))
-		.slice(0, limit);
-}
-
-/** The soonest to expire first; certificates never checked come last. */
-export function nearestExpiry(rows: readonly SslRow[], limit: number): SslRow[] {
-	return [...rows]
-		.sort(
-			(a, b) =>
-				(a.days_left ?? Number.POSITIVE_INFINITY) - (b.days_left ?? Number.POSITIVE_INFINITY),
-		)
 		.slice(0, limit);
 }
 

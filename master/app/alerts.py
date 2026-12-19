@@ -1,8 +1,6 @@
 """Where each alert goes (panel only, the admins, or a Telegram channel) and the messages for incidents."""
-import json
 import logging
 import sqlite3
-import time
 from html import escape
 from typing import Any, Dict, List, Optional
 
@@ -16,12 +14,11 @@ log = logging.getLogger("dl.alerts")
 ADMINS = "admins"
 PANEL = "panel"
 # routes of alerts that were already sent to the admins before routes existed, plus the urgent new ones
-_ADMIN_RULES = ("offline", "ssl", "conntrack", "ping", "disk", "rebooted", "ip_changed", "blacklisted", "quota",
-                "listener_missing", "unit_stopped", "container_down", "dnat_missing", "ip_forward_off", "conntrack_drops",
-                "node_down", "node_silent")
+_ADMIN_RULES = ("offline", "conntrack", "ping", "disk", "rebooted", "ip_changed", "blacklisted", "quota",
+                "listener_missing", "unit_stopped", "container_down", "dnat_missing", "ip_forward_off", "conntrack_drops")
 DEFAULT_ROUTES: Dict[str, str] = {rule: (ADMINS if rule in _ADMIN_RULES else PANEL) for rule in RULES}
 # sent by their own flow, not from the incident log
-OWN_FLOW = ("offline", "ssl")
+OWN_FLOW = ("offline",)
 # an event that only matters for some roles
 ONLY_ROLES = {"rebooted": ("relay", "exit")}
 EMOJI = {"critical": "🔴", "warning": "🟠", "info": "🔵"}
@@ -33,8 +30,6 @@ def rule_of(code: Optional[str]) -> Optional[str]:
     """The alert rule an issue code belongs to; None for issues that only live in the panel."""
     base = (code or "").split(":")[0]
     base = _REBOOT_CODES.get(base, base)
-    if base.startswith("ssl"):
-        return "ssl"
     return base if base in RULES else None
 
 

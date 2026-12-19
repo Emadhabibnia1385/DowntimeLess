@@ -33,13 +33,13 @@ Rules that every detector follows:
    issue); a silent agent plus failed probes from others is an outage, not a filter. ICMP loss alone is an info note.
 4. **Duration and tiers**: CPU and conntrack alerts need a duration; steal tiers (>10 warn, >15 strong,
    >40 critical for a host with users); `load1 / cpu_cores`.
-5. **More probe pairs**: exit to relay (reverse tunnels depend on it), panel to node, and `1.1.1.1` as an
+5. **More probe pairs**: exit to relay (reverse tunnels depend on it) and `1.1.1.1` as an
    anycast control (loss there points at the host or its uplink, not the censor).
 6. **Quota forecast**: days to quota from the daily byte history and a per-server quota and reset day;
    two relays running out within 48 hours is its own warning. What counts follows the workspace setting `quota_basis`
    (0 = outgoing only, 1 = both directions); a server with `count_upload` off (PATCH `/servers/{id}`, default on) has free
    upload, so only its download counts whatever the setting says. The issue, the briefing's quota table and the health
-   quota gate all use that one rule and say "upload free, only download counted"; traffic totals and charts stay raw.
+   quota gate all use that one rule and say "upload free, only download counted"; bandwidth charts stay raw.
 
 ### Phase 2: one new read-only agent block (medium; agent 0.3.0)
 
@@ -47,7 +47,7 @@ Rules that every detector follows:
 |---|---|
 | `ss -Hltnp` baseline of listeners | an expected location, tunnel or SSH port stopped listening (the most frequent silent outage: the panel says "connected" while Xray listens on nothing) |
 | enabled units matching tunnel names that are not active; `NRestarts` / `auto-restart` | tunnel "up" on paper, crash loops that `systemctl --failed` never shows |
-| `docker ps -a` + restart counts + health; counts of known log signatures only | node or panel container down or looping, `Unavailable` floods, keep-alive timeouts, DB pool exhaustion |
+| `docker ps -a` + restart counts + health; counts of known log signatures only | a container down or looping |
 | `nft list tables` / presence of the DNAT table | DNAT table gone after a reboot |
 | live conntrack max and timeout, `dmesg` "table full", `insert_failed` | limits reset to defaults after a reboot, table full, drops |
 | sysctl baseline (BBR, fq, `tcp_mtu_probing`, `ip_forward`, reserved ports) | drift after rebuilds |
@@ -57,15 +57,10 @@ Rules that every detector follows:
 | `dpkg --audit`, grub device, held docker packages | an upgrade that would make the next reboot fail (the reboot job is blocked while red) |
 | per-interface counters of tunnel links (`/sys/class/net/*/statistics`) | tunnel interface bytes per peer, one-sided GRE |
 | `ss -Htin` per port and per peer (bytes acked, retransmits, RTT) | real-user quality per relay (MB per connection, RTT, retransmit ratio) |
-| counter-only `dl_acct` nftables table (opt in per server; done) | bytes per relay and exit pair |
 
-### Phase 3: panel truth (medium to large)
+### Phase 3: panel truth (removed)
 
-Read-only SQL through the panel container on the panel host, run by the agent that is already root
-there, with no stored credential: nodes (status, message, keep-alive), per-node hourly users and GB,
-inbounds in no group, hosts that lost their inbound, reseller quota burn, user status surges, panel
-version and node image digests. Also: newest database dump age and `gzip -t`, the scheduled-update
-log (`UPDATE FAILED`, rollback), failed logins per source.
+The PasarGuard panel read-outs (nodes, usage, resellers, inbounds, dumps, update logs) were taken out with migration 024. Nothing collects panel state any more.
 
 ### Phase 4: probes and external data (large)
 
@@ -91,8 +86,7 @@ and conntrack, and Telegram for the existing critical issues. All use existing d
 | Quota and volume | quota forecast, two relays together, volume collapse after a threshold, upload cap |
 | Topology and drift | fewer than two relays per location, wrong-country port map, forbidden ports, drift from the baseline |
 | Lifecycle and events | reboot, IP change, rebuild, probation of new links, leftover test artifacts |
-| Panel and node truth | node "connected" with Xray stopped, usage collapse, inbound/host/group integrity, versions, DB pool, backups, updates, brute force |
-| Certificates and DNS | node and panel certs, renewed but not deployed, dead-relay records, proxied records, domain expiry |
+| DNS | dead-relay records, proxied records, domain expiry |
 | Access and security | sshd listener lost, password login on, fail2ban banned a relay, tampered `/etc/hosts` |
 
 ## TCP probes (agent 0.3.2, migration 021)
@@ -222,16 +216,9 @@ Trigger: `uptime_s` drops or `boot_id` changes. Window: up to 9 minutes (the pan
 longer). All steps are reads: the agent is back and the kernel changed; `dpkg --audit` clean; sshd on
 the same ports; no failed units; enabled tunnel units active; `ip_forward` and the DNAT table present;
 conntrack and sysctl live values equal the files; containers that were up are up; baseline listeners
-restored, each inbound port checked on exits (not the node status); node connected and Xray listening;
-usage back within 30 minutes; time in sync; firewall state; certificates; a real data test from another
+restored, each inbound port checked on exits (not the node status); Xray listening;
+time in sync; firewall state; a real data test from another
 in-country server; then a 24-hour re-check mark. Reboot order stays: least risky first, panel host last.
-
-## Panel connector
-
-Preferred: read-only SQL through the panel container (no credential stored). Fallback: the panel HTTP API
-with a dedicated least-privilege admin, token stored encrypted in the master with an expiry. For
-Marzban, Marzneshin, 3x-ui and Hiddify only user-level data (quota, expiry) is reachable; node-level
-signals come from the host-side checks.
 
 ## Not detectable from a server
 
@@ -244,7 +231,5 @@ and key handling.
 ## Thresholds that are proposals, not source facts
 
 Pool ratio above 1.0 (healthy is about 0.33), plateau within 3% of a round number for 30 minutes, usage
-under 30% of the same hour's median, reseller burn at 85%, dump age 26 and 72 hours, time-sync skew over
-1 second, RAM unaccounted over 1 GB. Ship them as tunable defaults and tune with real incidents. nft
-`counter` on a NAT rule counts only the first packet of a flow; byte accounting uses the separate
-counter-only table (`dl_acct`).
+under 30% of the same hour's median, time-sync skew over 1 second, RAM unaccounted over 1 GB. Ship them as
+tunable defaults and tune with real incidents.

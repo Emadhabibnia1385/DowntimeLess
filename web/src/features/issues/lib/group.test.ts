@@ -17,7 +17,7 @@ const issue = (over: Partial<Issue>): Issue => ({
 describe("familyOf", () => {
 	it("keeps the part before a colon", () => {
 		expect(familyOf("ping:1.2.3.4")).toBe("ping");
-		expect(familyOf("ssl_expiry")).toBe("ssl_expiry");
+		expect(familyOf("offline")).toBe("offline");
 	});
 });
 
@@ -27,12 +27,7 @@ describe("valueOf", () => {
 		expect(
 			valueOf(issue({ code: "failed_units", evidence: { units: ["a.service", "b.service"] } })),
 		).toBe("a.service, b.service");
-		expect(valueOf(issue({ code: "ssl_expiry", evidence: { name: "x.com", days_left: -3 } }))).toBe(
-			"x.com: منقضی شده",
-		);
-		expect(
-			valueOf(issue({ code: "ssl_expiry", evidence: { name: "x.com", days_left: 5 } })),
-		).toContain("۵ روز");
+		expect(valueOf(issue({ code: "quota", evidence: { days_left: 5 } }))).toContain("۵ روز");
 		expect(
 			valueOf(issue({ code: "ping:1.1.1.1", evidence: { loss_pct: 40, relays: ["a", "b"] } })),
 		).toContain("۲ رله");
@@ -53,11 +48,10 @@ describe("groupIssues", () => {
 		}),
 		issue({
 			id: "4",
-			code: "ssl_expiry",
+			code: "blacklisted",
 			severity: "critical",
 			server_id: null,
-			server_name: "SSL",
-			evidence: { name: "z.com", days_left: 2 },
+			server_name: "x",
 		}),
 	]);
 
@@ -67,9 +61,9 @@ describe("groupIssues", () => {
 		expect(steal?.title).toBe("استیل بالا (میزبان مجازی شلوغ)");
 	});
 
-	it("puts critical kinds before warnings and sends certificate rows to the SSL page", () => {
+	it("puts critical kinds before warnings and links only rows that have a server", () => {
 		expect(groups.map((g) => g.severity)).toEqual(["critical", "critical", "warning"]);
-		expect(groups.find((g) => g.family === "ssl_expiry")?.items[0].to).toBe("ssl");
+		expect(groups.find((g) => g.family === "blacklisted")?.items[0].to).toBeNull();
 		expect(groups.find((g) => g.family === "offline")?.items[0].to).toBe("server");
 	});
 });
@@ -101,21 +95,10 @@ describe("the Phase 1 detectors", () => {
 });
 
 describe("phase 2 and 3 issues", () => {
-	it("shows the ports, the reseller share and the node, and names the group in Persian", () => {
+	it("shows the ports", () => {
 		expect(
 			valueOf(issue({ code: "listener_missing", evidence: { ports: ["tcp/443", "tcp/22"] } })),
 		).toBe("tcp/443, tcp/22");
-		expect(
-			valueOf(issue({ code: "reseller_quota:r1", evidence: { reseller: "r1", used_pct: 97 } })),
-		).toContain("r1: ");
-		expect(valueOf(issue({ code: "node_silent:5", evidence: { node: "node-05" } }))).toBe(
-			"node-05",
-		);
-		const [group] = groupIssues([
-			issue({ code: "node_down:5", server_id: 9, server_name: "panel" }),
-		]);
-		expect(group.title).toBe("نود در پنل وصل نیست");
-		expect(group.items[0].to).toBe("panel");
 	});
 });
 

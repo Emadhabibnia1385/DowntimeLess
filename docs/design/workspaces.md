@@ -1,7 +1,7 @@
 # Workspaces and members
 
-A **workspace** is one account's whole fleet: servers (and through them jobs, metrics, pings, link traffic), categories,
-domains and certificates, settings and alert switches, API keys, Telegram channels and routes, incidents, flapping and alert
+A **workspace** is one account's whole fleet: servers (and through them jobs, metrics, pings), categories,
+settings and alert switches, API keys, Telegram channels and routes, incidents, flapping and alert
 state, and the change log. A person can belong to several workspaces and switches between them in the header.
 
 ## Model (migration `014_workspaces.sql`)
@@ -14,7 +14,8 @@ state, and the change log. A person can belong to several workspaces and switche
   telegram_channels, rule_routes, incidents, events, alert_state, flapping`. Unique keys become per workspace
   (`settings(workspace_id,key)`, `rule_routes(workspace_id,rule)`, `alert_state`/`flapping(workspace_id,key)`,
   `categories(workspace_id,name)`, `domains(workspace_id,host,port)`, `telegram_channels(workspace_id,chat_id)`).
-- `jobs, metrics, pings, link_traffic, link_prev` reach their workspace through `server_id`: queries join `servers`.
+- `jobs, metrics, pings` reach their workspace through `server_id`: queries join `servers`.
+- Migration 024 later dropped `domains`, `link_traffic`, `link_prev` and `node_usage` with the traffic, SSL and PasarGuard panel sections.
 - `sessions.active_workspace_id`, `users.last_workspace_id` (set to 1 for everyone existing), `users.last_login_at`;
   `users.role` is legacy (`none` for people who only exist because someone invited them).
 - `workspace_members.display_name`: what the inviter called a person, kept on the membership only; the person's own Telegram
@@ -78,17 +79,13 @@ receive alerts or the test message.
 
 ## Limits and probing
 
-200 servers and 300 domains per workspace (`server.limit`, `domain.limit`; agent-found domains stop silently at the cap).
-The certificate probe takes due domains in turns across workspaces (the oldest of each, then the next of each) within the
-per-sweep limit and stops after a 20 s budget. It resolves a name once, refuses any internal address, and connects to that
-same address with the name only for SNI and verification. Residual risk: the address was public when checked; the TLS
-handshake itself still goes to whatever answers there, which is the point of the probe.
+200 servers per workspace (`server.limit`). The `domain_cap` column of `workspaces` is inert since migration 024.
 
 ## Monitor and alerts
 
-The sweep runs once per workspace: thresholds, offline notices, certificate alerts, incidents, flapping and routes of that
+The sweep runs once per workspace: thresholds, offline notices, incidents, flapping and routes of that
 workspace; private alerts go only to its owner and admins who have a Telegram id; channel alerts only to its channels. Agents get
-ping targets and byte-counting peers from their own workspace only.
+ping targets and path-quality peers from their own workspace only.
 
 ## Rollout and rollback
 

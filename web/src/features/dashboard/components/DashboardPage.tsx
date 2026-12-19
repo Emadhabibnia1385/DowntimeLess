@@ -7,7 +7,6 @@ import { FleetNow } from "./FleetNow";
 import { IssuesCard } from "./IssuesCard";
 import { PingCard } from "./PingCard";
 import { RecurringCard } from "./RecurringCard";
-import { SslCard } from "./SslCard";
 import { StatTiles } from "./StatTiles";
 import { TopServersCard } from "./TopServersCard";
 
@@ -25,23 +24,15 @@ export function DashboardPage({
 			<PageHeader
 				title={t.dashboard.title}
 				description={t.dashboard.subtitle}
-				actions={
-					<>
-						<LinkButton href="/issues">{t.dashboard.issues.all}</LinkButton>
-						<LinkButton href="/traffic" variant="secondary">
-							{t.dashboard.trafficLink}
-						</LinkButton>
-					</>
-				}
+				actions={<LinkButton href="/issues">{t.dashboard.issues.all}</LinkButton>}
 			/>
 			<FleetNow />
-			<StatTiles range={range} />
+			<StatTiles />
 			<FleetHistoryCard range={range} onRangeChange={onRangeChange} />
 			<div className="grid items-start gap-5 xl:grid-cols-2">
 				<IssuesCard />
 				<TopServersCard />
 				<RecurringCard />
-				<SslCard />
 				<PingCard />
 			</div>
 		</div>

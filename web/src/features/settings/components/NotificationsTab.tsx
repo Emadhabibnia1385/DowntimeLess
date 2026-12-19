@@ -65,13 +65,8 @@ const schema = z.object(shape).superRefine((values, context) => {
 		if (!rule.warn || !rule.crit || rule.unordered) continue;
 		const warn = values[rule.warn] as number;
 		const crit = values[rule.crit] as number;
-		const ascending = rule.unit !== "days";
-		if (ascending ? crit < warn : crit > warn) {
-			context.addIssue({
-				code: "custom",
-				path: [rule.crit],
-				message: ascending ? t.notifications.orderUp : t.notifications.orderDown,
-			});
+		if (crit < warn) {
+			context.addIssue({ code: "custom", path: [rule.crit], message: t.notifications.orderUp });
 		}
 	}
 });

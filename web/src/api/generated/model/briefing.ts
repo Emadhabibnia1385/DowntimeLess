@@ -6,23 +6,19 @@
  */
 import type { AckBrief } from "./ackBrief";
 import type { AgentsOutdated } from "./agentsOutdated";
-import type { CertRisk } from "./certRisk";
 import type { ChangeBrief } from "./changeBrief";
 import type { CheckStep } from "./checkStep";
 import type { FleetBrief } from "./fleetBrief";
 import type { HealthBrief } from "./healthBrief";
 import type { HostChecksBrief } from "./hostChecksBrief";
 import type { IssuesBrief } from "./issuesBrief";
-import type { PanelBrief } from "./panelBrief";
 import type { PathProblem } from "./pathProblem";
 import type { QuotaRow } from "./quotaRow";
 import type { RecurringBrief } from "./recurringBrief";
-import type { TrafficBrief } from "./trafficBrief";
 
 export interface Briefing {
 	acknowledged?: AckBrief[];
 	agents_outdated: AgentsOutdated;
-	certs_at_risk: CertRisk[];
 	changes_24h: ChangeBrief[];
 	check_first: CheckStep[];
 	detail: string;
@@ -33,10 +29,8 @@ export interface Briefing {
 	issue_events_24h: number;
 	issues: IssuesBrief;
 	not_measured: string[];
-	panel: PanelBrief[];
 	path_problems: PathProblem[];
 	quota: QuotaRow[] | null;
 	recurring_24h: RecurringBrief[];
 	timezone_note: string;
-	traffic: TrafficBrief;
 }

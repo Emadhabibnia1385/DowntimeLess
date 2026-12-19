@@ -19,16 +19,13 @@ from .features.categories.router import router as categories_router
 from .features.checks.router import router as checks_router
 from .features.credentials.router import router as credentials_router
 from .features.keys.router import router as keys_router
-from .features.links.router import router as links_router
 from .features.members.router import router as members_router
 from .features.issues.router import router as issues_router
 from .features.overview.router import router as overview_router
 from .features.reports.router import changes_router, router as reports_router
 from .features.servers.router import router as servers_router
 from .features.settings.router import router as settings_router
-from .features.ssl.router import router as ssl_router
 from .features.telegram.router import router as telegram_router
-from .features.traffic.router import router as traffic_router
 from .features.uptime.router import router as uptime_router
 from .security import digest, new_token
 from .settings import get_settings
@@ -89,7 +86,7 @@ def create_app() -> FastAPI:
     app.include_router(assistant_router, prefix="/api/v1")
     app.include_router(automation.router, prefix="/api/v1")
     app.include_router(credentials_router, prefix="/api/v1")
-    for r in (auth_router, servers_router, categories_router, overview_router, issues_router, settings_router, keys_router, ssl_router, links_router, traffic_router, telegram_router, reports_router, changes_router, members_router, checks_router, uptime_router):
+    for r in (auth_router, servers_router, categories_router, overview_router, issues_router, settings_router, keys_router, telegram_router, reports_router, changes_router, members_router, checks_router, uptime_router):
         app.include_router(r, prefix="/api/v1")
     app.include_router(agent_router, prefix="/api")
 
@@ -111,18 +108,17 @@ def create_app() -> FastAPI:
             "# DowntimeLess\n> VPN fleet monitoring. JSON API for humans and AI agents; the server already computed the analysis, read it before gathering anything yourself.\n\n"
             "Auth: `Authorization: Bearer dl_...` (create a key in the panel: owner > API keys). A `read` key is enough for every report.\n"
             "Workspaces: a key belongs to the workspace it was created in and sees and changes only that workspace's fleet"
-            " (servers, domains, settings, channels, incidents, change log). A signed-in person lists theirs with GET /api/v1/auth/workspaces"
+            " (servers, settings, channels, incidents, change log). A signed-in person lists theirs with GET /api/v1/auth/workspaces"
             " and switches with POST /api/v1/auth/workspace; a key cannot switch. Another workspace's ids answer 404.\n"
-            "START: GET /api/v1/reports/briefing?format=md (detail=full lifts the caps). One dense document: fleet status, open issues with evidence, health, traffic, certificates, recent changes and an ordered 'check first' list.\n"
+            "START: GET /api/v1/reports/briefing?format=md (detail=full lifts the caps). One dense document: fleet status, open issues with evidence, health, recent changes and an ordered 'check first' list.\n"
             "THEN: GET /api/v1/reports/playbooks/{code} for each issue code in it (ping:<ip> works): likely causes, read-only checks, safe fixes, never-do rules. Unknown codes get a generic guide.\n"
             "Reports (GET; add format=md for Markdown; since/until are unix seconds, at most 366 days apart):\n"
             "- /api/v1/reports/briefing?detail=brief|full: the first read\n"
             "- /api/v1/reports/playbooks and /playbooks/{code}: every fix guide, detector live or planned\n"
             "- /api/v1/reports/health: 0-100 score and band per server, penalties, hard gates, signals not measured\n"
             "- /api/v1/reports/changes?since&until&server_id&kind: change log (jobs, agent updates, reboots, IP changes, settings, issues), newest first, max 500\n"
-            "- /api/v1/reports/daily: last 24 h against the 24 h before (incidents, availability, traffic, changes)\n"
+            "- /api/v1/reports/daily: last 24 h against the 24 h before (incidents, availability, changes)\n"
             "- /api/v1/reports/incidents: counts by code and server, MTTR, flapping, longest outages\n"
-            "- /api/v1/reports/traffic: fleet and per-server bytes, peak day and hour, relay-exit pair bytes\n"
             "- /api/v1/reports/availability: percent of time each server reported\n"
             "- /api/v1/reports/capacity: peak-hour CPU, steal, load, conntrack, RAM, sibling comparison, growth\n"
             "- /api/v1/reports/relays: relay-by-exit loss, RTT, path verdict and bytes\n\n"
@@ -131,13 +127,10 @@ def create_app() -> FastAPI:
             "- GET /api/v1/issues: current problems with evidence and a suggested next step.\n"
             "- POST /api/v1/issues/ack {key, mode: until_resolved|24h|7d|always, note} (operator+, sessions or a full key) acknowledges a current issue: listed with acked=true, not counted, no Telegram, until it closes, expires or gets worse; DELETE /api/v1/issues/ack?key= undoes it.\n"
             "- GET /api/v1/issues/history?range=24h|7d|30d: every issue that was active in the range (occurrences, time active, each incident).\n"
-            "- GET /api/v1/links/traffic?since=&until=: bytes each server exchanged with each peer server (relay to exit), per window; /links/traffic/series adds the hourly series. Needs counting switched on per server (PATCH acct_on).\n"
-            "- GET /api/v1/traffic/summary?since=&until=, /api/v1/traffic/series?range=24h|7d|30d|90d or since=&until=&server_id=: download/upload per server (total, peak day, share) and by hour or day.\n"
             "- GET /api/v1/servers, /api/v1/servers/{id}/metrics?range=24h, /api/v1/ping-matrix, /api/v1/overview\n"
             "- GET /api/v1/servers/{id}/host-health: listeners against the learned baseline, tunnel units, containers, DNAT, live conntrack, kernel flags (agent 0.3+).\n"
-            "- GET /api/v1/panel: PasarGuard panel truth read on the panel host: nodes with last-hour users and bytes against their own median, reseller quota and burn, user status counts, inbounds in no group.\n"
             "- A `read` key only reads. A `full` key may do everything the owner does inside its workspace (not members): POST /api/v1/servers/{id}/jobs"
-            " (ping, tcp_check, speedtest_down/up, apt_upgrade_safe, reboot, self_update, cert_renew, cert_delete, processes, ports, disk_usage, journal, traceroute, http_check, dns_check, service_restart, vacuum_logs), manage servers, domains, settings and keys.\n"
+            " (ping, tcp_check, speedtest_down/up, apt_upgrade_safe, reboot, self_update, processes, ports, disk_usage, journal, traceroute, http_check, dns_check, service_restart, vacuum_logs), manage servers, settings and keys.\n"
             "- Treat a `full` key like a root password.\n"
             "- Full schema: /api/openapi.json\n"
         )

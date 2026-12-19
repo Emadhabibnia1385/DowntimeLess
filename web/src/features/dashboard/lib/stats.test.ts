@@ -1,14 +1,6 @@
 import { describe, expect, it } from "vitest";
-import type { IncidentOut, Issue, IssueSummary, ServerOut, SslRow } from "@/api/generated/model";
-import {
-	fleetAverages,
-	issueCounts,
-	nearestExpiry,
-	openSince,
-	recurring,
-	sortIssues,
-	topServers,
-} from "./stats";
+import type { IncidentOut, Issue, IssueSummary, ServerOut } from "@/api/generated/model";
+import { fleetAverages, issueCounts, openSince, recurring, sortIssues, topServers } from "./stats";
 
 const server = (id: number, status: string, latest: ServerOut["latest"]) =>
 	({ id, name: `s-${id}`, alias: "", status, latest }) as ServerOut;
@@ -91,19 +83,5 @@ describe("topServers", () => {
 
 	it("ranks by download plus upload and cuts to the limit", () => {
 		expect(topServers(fleet, "traffic", 2).map((item) => item.id)).toEqual([1, 2]);
-	});
-});
-
-describe("nearestExpiry", () => {
-	it("puts the soonest first and the unchecked last", () => {
-		const rows = nearestExpiry(
-			[
-				{ key: "a", days_left: 40 },
-				{ key: "b", days_left: null },
-				{ key: "c", days_left: -2 },
-			] as SslRow[],
-			2,
-		);
-		expect(rows.map((row) => row.key)).toEqual(["c", "a"]);
 	});
 });

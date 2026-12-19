@@ -5,7 +5,7 @@ from typing import Any, Dict, Iterable, Optional
 
 KINDS = (
     "job_created", "job_done", "agent_updated", "server_added", "server_removed", "server_renamed",
-    "acct_toggled", "issue_opened", "issue_closed", "rebooted", "ip_changed", "resized", "settings_changed",
+    "issue_opened", "issue_closed", "rebooted", "ip_changed", "resized", "settings_changed",
     "member_added", "member_role_changed", "member_removed", "issue_acked", "issue_unacked", "check_ack",
     "note",
 )
@@ -62,8 +62,6 @@ def server_patched(db: sqlite3.Connection, before: sqlite3.Row, changes: Dict[st
     for field in ("name", "alias"):
         if field in changes and changes[field] != before[field]:
             record(db, ws, "server_renamed", "%s: %s -> %s" % (field, before[field], changes[field]), before["id"], {"field": field, "old": before[field], "new": changes[field]})
-    if "acct_on" in changes and int(changes["acct_on"]) != int(before["acct_on"]):
-        record(db, ws, "acct_toggled", "%s: byte counting %s" % (label(before), "on" if changes["acct_on"] else "off"), before["id"], {"acct_on": bool(changes["acct_on"])})
 
 
 def settings_changed(db: sqlite3.Connection, ws: int, before: Dict[str, float], after: Dict[str, float]) -> None:

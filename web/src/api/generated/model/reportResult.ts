@@ -9,7 +9,6 @@ import type { PingTarget } from "./pingTarget";
 import type { ProbeTarget } from "./probeTarget";
 
 export interface ReportResult {
-	acct_peers?: string[];
 	interval_s: number;
 	jobs: JobToRun[];
 	peers?: string[];

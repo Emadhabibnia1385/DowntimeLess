@@ -6,7 +6,6 @@ from ..checks import service as checks_svc
 from ..issues import acks
 from ..servers.service import latest_of, status_of
 from ..settings.router import thresholds
-from ..ssl import service as ssl_svc
 from . import detectors, forwards, matrix, probes, tunnel_events
 from .detectors import make as _issue
 
@@ -122,8 +121,6 @@ def issues(db: sqlite3.Connection, ws: int) -> List[Dict[str, Any]]:
         out.extend(detectors.quota_pairs(forecasts))
     if th["on_ping"]:
         out.extend(detectors.path_issues(th, names, by_target, replaced))
-    if th["on_ssl"]:
-        out.extend(ssl_svc.issues(db, ws))
     out = tunnel_events.group(db, ws, th, out, now)
     order = {"critical": 0, "warning": 1, "info": 2}
     return acks.annotate(db, ws, sorted(out, key=lambda i: (order[i["severity"]], i["server_name"] or "")))

@@ -19,8 +19,7 @@ WEIGHTS = {
               "forward_integrity": 20, "kernel": 7},
     "exit": {"relay_reachability": 25, "retrans": 15, "conntrack": 10, "cpu_steal": 10, "memory": 5, "disk": 10, "units": 5,
              "listeners": 10, "containers": 7, "kernel": 3},
-    "other": {"conntrack": 10, "cpu_steal": 10, "memory": 10, "disk": 10, "units": 5, "listeners": 10, "containers": 10, "kernel": 5,
-              "panel_nodes": 10},
+    "other": {"conntrack": 10, "cpu_steal": 10, "memory": 10, "disk": 10, "units": 5, "listeners": 10, "containers": 10, "kernel": 5},
 }
 # signals the catalog scores that need collectors the agent does not have yet
 NOT_MEASURED = {
@@ -43,9 +42,6 @@ CHECK_PENALTIES = {
     "conntrack_drops": ({"relay": "kernel", "exit": "kernel", "other": "kernel"}, 1.0),
     "conntrack_limits_reset": ({"relay": "kernel", "exit": "kernel", "other": "kernel"}, 0.5),
     "oom_kill": ({"relay": "memory", "exit": "memory", "other": "memory"}, 1.0),
-    "node_down": ({"other": "panel_nodes"}, 0.34),
-    "node_silent": ({"other": "panel_nodes"}, 0.34),
-    "node_usage_drop": ({"other": "panel_nodes"}, 0.15),
     "dnat_dead_target": ({"relay": "forward_integrity", "exit": "units", "other": "units"}, 0.7),
     "relay_forward_broken": ({"relay": "forward_integrity"}, 0.7),
     "relay_path_matrix": ({"relay": "forward_integrity"}, 0.7),
@@ -173,7 +169,7 @@ def _host_penalties(out: List[Dict[str, Any]], lt: Dict[str, Any], w: Dict[str, 
 
 def _check_penalties(pens: List[Dict[str, Any]], gates: List[Dict[str, Any]], mine: List[Dict[str, Any]], variant: str,
                      w: Dict[str, int]) -> None:
-    """Penalties and relay gates from this server's host-check and panel issues."""
+    """Penalties and relay gates from this server's host-check issues."""
     shares: Dict[str, float] = {}
     why: Dict[str, List[str]] = {}
     for i in mine:

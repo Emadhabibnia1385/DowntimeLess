@@ -78,7 +78,6 @@ DOCKER_INSPECT = "\n".join([
 NFT_TABLES = """table inet filter
 table ip relay_dnat
 table ip nat
-table inet dl_acct
 """
 
 NFT_RULESET = """table inet filter {
@@ -185,17 +184,3 @@ remote: 198.51.100.40:8443
 carrier: wss
 password: SECRET-wattun-password
 """
-
-PANEL_OUTPUT = (
-    '{"version":"5.6.0","nodes":[{"id":1,"name":"de-1","address":"198.51.100.10","port":62050,"status":"connected",'
-    '"message":"","keep_alive":60},{"id":2,"name":"nl-1","address":"198.51.100.11","port":62050,"status":"error",'
-    '"message":"auth failed token=SECRETnodeTokenValue1234567890abcdef for mysql+asyncmy://root:SECRETdbpass@db:3306/pg",'
-    '"keep_alive":600,"api_key":"SECRET-node-api-key"}],'
-    '"usage":{"hour_start":1762646400,"last":[{"node_id":1,"users":812,"bytes":51234567890}],'
-    '"prev":[{"node_id":1,"users":790,"bytes":49000000000},{"node_id":2,"users":3,"bytes":1200}]},'
-    '"admins":[{"name":"reseller-a","used":900000000000,"limit":1000000000000,"hashed_password":"SECRET$2b$12$hash"},'
-    '{"name":"root","used":null,"limit":null}],'
-    '"inbounds_without_group":["tunnel-fi"],"user_status":{"active":5200,"limited":40,"expired":310,"on_hold":12,'
-    '"disabled":7,"weird":2},"errors":["admins:OperationalError","bad entry with SECRET"],'
-    '"db_url":"mysql+asyncmy://root:SECRETdbpass@db:3306/pg","env":{"JWT":"SECRET-jwt"}}\n'
-)

@@ -217,61 +217,15 @@ def test_a_full_key_cannot_mint_keys_and_dies_with_its_creator_s_role(owner, tg)
     assert bare.get("/api/v1/servers", headers=old).json()["code"] == "auth.required"  # creator gone: the key is dead
 
 
-# ---- LOW/MED 7: probing is fair and bounded ---------------------------------------------------------------
+# ---- LOW/MED 7: ceilings per workspace -------------------------------------------------------------------
 
-def test_one_workspace_s_domain_flood_never_starves_another(owner, monkeypatch):
-    from app.features.ssl import service as ssl_svc
-
-    probed = []
-    monkeypatch.setattr(ssl_svc, "public_address", lambda h: "198.51.100.9")
-    monkeypatch.setattr(ssl_svc, "probe", lambda h, p: probed.append(h) or {"not_after": None, "issuer": None, "error": None})
-    db = connect()
-    now = int(time.time())
-    db.execute("INSERT INTO workspaces (id, name, created_at) VALUES (77, 'B', ?)", (now,))
-    for i in range(50):
-        db.execute("INSERT INTO domains (workspace_id, host, port, created_at) VALUES (77, ?, 443, ?)", ("b%d.example.com" % i, now))
-    db.execute("INSERT INTO domains (workspace_id, host, port, created_at, last_checked) VALUES (1, 'a.example.com', 443, ?, ?)",
-               (now, now - 7 * 3600))
-    ssl_svc.probe_due(db)
-    assert "a.example.com" in probed and len(probed) == 5
-    # a sweep never spends more than its time budget
-    probed.clear()
-    monkeypatch.setattr(ssl_svc, "probe", lambda h, p: (probed.append(h), time.sleep(0.05))[0] or {"not_after": None, "issuer": None, "error": None})
-    ssl_svc.probe_due(db, limit=20, budget_s=0.12)
-    assert 1 <= len(probed) <= 4
-    db.close()
-
-
-def test_the_probe_connects_to_the_address_it_checked(monkeypatch):
-    from app.features.ssl import service as ssl_svc
-
-    seen = []
-    monkeypatch.setattr(ssl_svc.socket, "getaddrinfo", lambda h, p: [(2, 1, 6, "", ("10.0.0.5", 0))])
-    monkeypatch.setattr(ssl_svc.socket, "create_connection", lambda addr, timeout: seen.append(addr) or (_ for _ in ()).throw(OSError()))
-    assert "آدرس عمومی" in ssl_svc.probe("inside.example.com", 443)["error"] and seen == []
-    monkeypatch.setattr(ssl_svc.socket, "getaddrinfo", lambda h, p: [(2, 1, 6, "", ("8.8.8.8", 0))])
-    ssl_svc.probe("outside.example.com", 443)
-    assert seen == [("8.8.8.8", 443)]
-
-
-def test_servers_and_domains_have_a_ceiling_per_workspace(owner, monkeypatch):
+def test_servers_have_a_ceiling_per_workspace(owner, monkeypatch):
     from app import workspaces
-    from app.features.ssl import service as ssl_svc
 
     monkeypatch.setattr(workspaces, "MAX_SERVERS", 2)
     make_server(owner, "s1")
     make_server(owner, "s2")
     assert owner.post("/api/v1/servers", json={"name": "s3"}).json()["code"] == "server.limit"
-    monkeypatch.setattr(workspaces, "MAX_DOMAINS", 1)
-    monkeypatch.setattr(ssl_svc, "is_public_host", lambda h: True)
-    monkeypatch.setattr(ssl_svc, "probe", lambda h, p: {"not_after": None, "issuer": None, "error": None})
-    assert owner.post("/api/v1/domains", json={"host": "one.example.com"}).status_code == 201
-    assert owner.post("/api/v1/domains", json={"host": "two.example.com"}).json()["code"] == "domain.limit"
-    srv = _q("SELECT * FROM servers WHERE name='s1'")[0]
-    db = connect()
-    ssl_svc.adopt_domains(db, srv, ["three.example.com"])
-    db.close()
-    assert _q("SELECT COUNT(*) FROM domains WHERE workspace_id=1")[0][0] == 1
 
 
 # ---- LOW 9: claiming the panel ----------------------------------------------------------------------------

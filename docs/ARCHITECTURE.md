@@ -6,8 +6,8 @@ The agent only makes outbound HTTPS calls to the master, so no SSH key or root c
 ```
  browser / Telegram Mini App ──HTTPS──▶ nginx ──▶ master (FastAPI + SQLite, serves web/dist)
                                                     ▲   │ Telegram bot (login approval, alerts, dev log)
-                                    HTTPS (outbound)│   │ Cloudflare API (DNS, later)
-                                        agent ──────┘   │ panel APIs: PasarGuard / 3x-ui / Marzban (later)
+                                    HTTPS (outbound)│   │ Cloudflare API (DNS failover)
+                                        agent ──────┘
 ```
 
 ## Repository layout
@@ -48,8 +48,7 @@ Only Telegram ids that are a member of some workspace can sign in; the first sig
 - Every 30 s: `POST /api/agent/v1/report` with metrics and results of the last jobs.
   The response carries the next `ping_targets` and queued `jobs`.
 - Jobs are a closed whitelist: `ping`, `tcp_check`, `speedtest_down`, `speedtest_up`, `apt_upgrade_safe`, `reboot`, `self_update`,
-  `cert_renew`, `cert_delete` (certbot only, the certificate name is validated by both sides), the diagnostics, and the
-  one-click fixes below.
+  the diagnostics, and the one-click fixes below.
 - One-click fixes (agent 0.3.3): `nft_reload`, `sysctl_apply`, `ipset_sync`, `tunnel_restart`. Offered only from the matching
   alert (`dnat_*`/`drift_dnat`, `drift_sysctl`, `drift_ipset`, `tunnel_unhealthy`) to an admin signed in to the panel, after a
   confirm dialog that shows the exact commands; API keys (even `full`) are refused (`job.human_only`), a server at level `read`
@@ -74,9 +73,7 @@ Only Telegram ids that are a member of some workspace can sign in; the first sig
   - `tunnel_restart`: `systemctl restart -- <unit>` for a loaded tunnel unit (a tunnel config's unit, or an enabled unit of a
     tunnel family), the same rule on the master and the agent.
   Both the request and the result go to the change log. There is no reboot-risk gate on jobs today, so none applies here.
-- The agent also reports the domains its nginx answers for on TLS (`ssl.domains`); the master adds them to the SSL list as
-  `auto` domains, probes them from outside, drops them a week after they vanish, and never re-adds one the owner removed.
-  Mutating jobs (`apt_upgrade_safe`, `reboot`) run only if the server's permission level is `safe`/`full`, and are always
+- Mutating jobs (`apt_upgrade_safe`, `reboot`) run only if the server's permission level is `safe`/`full`, and are always
   created by a human from the panel.
 
 ### Report body
@@ -176,11 +173,11 @@ Issues page (`/issues?tab=health|changes`; the old `/reports` address redirects 
 
 | Path | What |
 | --- | --- |
-| `/reports/briefing?detail=brief\|full` | fleet status, open issues with evidence, recurring issues, path problems, health, traffic, quota (when quota fields exist), certificates, outdated agents, changes, ordered "check first" steps |
+| `/reports/briefing?detail=brief\|full` | fleet status, open issues with evidence, recurring issues, path problems, health, quota (when quota fields exist), outdated agents, changes, ordered "check first" steps |
 | `/reports/playbooks`, `/reports/playbooks/{code}` | curated fix guides (likely causes, read-only checks, safe fixes, never-do) per issue code or theme, flagged `detector: live\|planned`; unknown codes get a generic guide |
 | `/reports/health` | 0-100 score per server (healthy 80+, degraded 50-79, failing below 50 or any hard gate) with penalties, gates and the signals not measured yet |
 | `/reports/changes?since&until&server_id&kind` | the `events` table, newest first, at most 500 (jobs, agent updates, reboots, IP changes, server and settings changes, issue open/close), pruned after 180 days |
-| `/reports/daily`, `/incidents`, `/traffic`, `/availability`, `/capacity`, `/relays` | digest of the last 24 h against the 24 h before; incident counts, MTTR and flapping; bytes and peaks; percent of time reporting; peak-hour load and sibling comparison; relay-by-exit loss, RTT, verdict and bytes |
+| `/reports/daily`, `/incidents`, `/availability`, `/capacity`, `/relays` | digest of the last 24 h against the 24 h before; incident counts, MTTR and flapping; percent of time reporting; peak-hour load and sibling comparison; relay-by-exit loss, RTT and verdict |
 
 Playbooks are hand-curated from the operator's vpnopsnyx knowledge base (`playbooks.py` names the source file of each entry);
 `docs/DETECTION-CATALOG.md` is the plan for the detectors that are still `planned`.
@@ -188,5 +185,5 @@ Playbooks are hand-curated from the operator's vpnopsnyx knowledge base (`playbo
 ## Roadmap (see ROADMAP.md)
 
 v0.1 login + fleet + agent metrics + ping matrix + dashboard. Then: traffic quota and purchase alerts, Cloudflare tokens and
-DNS failover (two probes + never remove the last record), panel connectors (PasarGuard first), relay-to-exit tunnel map,
+DNS failover (two probes + never remove the last record), relay-to-exit tunnel map,
 speed tests, safe upgrade/reboot jobs, AI operator.

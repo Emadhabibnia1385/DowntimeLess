@@ -6,7 +6,7 @@ from seed import seed_fleet
 from app.db import connect
 from conftest import make_server, report
 
-PERIODIC = ["daily", "incidents", "traffic", "availability", "capacity", "relays"]
+PERIODIC = ["daily", "incidents", "availability", "capacity", "relays"]
 
 
 def _get(owner, path, **q):
@@ -15,7 +15,7 @@ def _get(owner, path, **q):
 
 
 @pytest.mark.parametrize("path", PERIODIC)
-def test_windows_are_validated_like_the_link_traffic_endpoint(owner, path):
+def test_report_windows_are_validated(owner, path):
     now = int(time.time())
     for q in ({"since": now, "until": now - 5}, {"since": 0, "until": now}, {"since": -5, "until": now}, {"since": now - 367 * 86400, "until": now}):
         r = _get(owner, path, **q)
@@ -29,8 +29,6 @@ def test_daily_digest_compares_with_the_previous_window(owner):
     assert d["since"] == d["previous_since"] + 86400
     assert d["incidents"]["opened"] == 5 and d["incidents"]["still_open"] == 1 and d["incidents"]["previous_opened"] == 1
     assert d["incidents"]["closed"] == 4 and d["incidents"]["mttr_s"] is not None
-    assert d["traffic"]["total"] > 0 and d["traffic"]["previous_total"] > 0
-    assert d["traffic"]["relay"] + d["traffic"]["exit"] + d["traffic"]["other"] == d["traffic"]["total"]
     assert d["top_issues"][0]["code"] == "cpu" and d["top_issues"][0]["occurrences"] == 4
     assert all(c["kind"] not in ("issue_opened", "issue_closed") for c in d["changes"])
     assert d["health"]["failing"] == 3
@@ -64,21 +62,6 @@ def test_incident_lists_are_capped_and_say_so(owner):
     assert "(lists truncated)" in _get(owner, "incidents", format="md").text
 
 
-def test_traffic_report_totals_peaks_and_pairs(owner):
-    ids, _ = seed_fleet(owner)
-    now = int(time.time())
-    db = connect()
-    db.execute("INSERT INTO link_traffic (server_id, peer_ip, hour, in_bytes, out_bytes) VALUES (?,?,?,?,?)", (ids["ir-1"], "198.51.100.12", now - now % 3600 - 3600, 111, 222))
-    db.close()
-    r = _get(owner, "traffic").json()
-    assert r["fleet"]["total"] == r["fleet"]["rx"] + r["fleet"]["tx"] > 0
-    assert len(r["servers"]) == 15 and r["servers"][0]["total"] >= r["servers"][-1]["total"]
-    assert r["peak_day"]["bytes"] > 0 and r["peak_hour"]["bytes"] > 0 and 7 <= len(r["daily"]) <= 9
-    assert r["link_pairs"] == [{"server": "ir-1", "server_role": "relay", "peer": "fi-1", "in_bytes": 111, "out_bytes": 222}]
-    md = _get(owner, "traffic", format="md").text
-    assert "## Servers" in md and "## Days (Tehran)" in md and "## Pairs" in md
-
-
 def test_availability_counts_gaps_between_reports(owner):
     sid, key = make_server(owner, "de-1", "exit")
     now = int(time.time())
@@ -103,7 +86,7 @@ def test_availability_of_an_offline_incident_longer_than_the_gap_and_a_silent_se
     assert by["ir-3"]["availability_pct"] <= 100 and r["servers"][0]["availability_pct"] <= r["servers"][-1]["availability_pct"]
 
 
-def test_capacity_peaks_siblings_and_growth(owner):
+def test_capacity_peaks_and_siblings(owner):
     ids, _ = seed_fleet(owner)
     db = connect()
     now = int(time.time())
@@ -115,25 +98,18 @@ def test_capacity_peaks_siblings_and_growth(owner):
     assert by["de-1"]["imbalance"] is True and by["de-2"]["imbalance"] is False
     assert by["de-1"]["sibling_group"].startswith("exit/") and by["de-1"]["vs_sibling_median"] > 20
     assert by["ir-1"]["load_per_core_peak"] is not None and by["ir-1"]["cores"] == 2
-    assert by["fr-1"]["traffic_growth_pct"] is None  # no data before the window
     assert "IMBALANCE" in _get(owner, "capacity", format="md").text
 
 
-def test_relay_matrix_has_verdicts_and_bytes(owner):
-    ids, _ = seed_fleet(owner)
-    now = int(time.time())
-    db = connect()
-    db.execute("INSERT INTO link_traffic (server_id, peer_ip, hour, in_bytes, out_bytes) VALUES (?,?,?,?,?)", (ids["ir-1"], "198.51.100.11", now - 7200, 5, 6))
-    db.close()
+def test_relay_matrix_has_verdicts(owner):
+    seed_fleet(owner)
     r = _get(owner, "relays").json()
     assert len(r["pairs"]) == 4 * 8 and not r["truncated"]
     v = {(p["relay"], p["exit"]): p["verdict"] for p in r["pairs"]}
     assert v[("ir-1", "de-1")] == "blacklisted" and v[("ir-2", "fi-1")] == "relay_egress" and v[("ir-4", "nl-1")] == "ok"
     assert r["problems"] == 5
-    one = [p for p in r["pairs"] if (p["relay"], p["exit"]) == ("ir-1", "de-2")][0]
-    assert (one["in_bytes"], one["out_bytes"]) == (5, 6)
     md = _get(owner, "relays", format="md").text
-    assert "relay \\ exit" in md and "blacklisted" in md and "Bytes in window" in md
+    assert "relay \\ exit" in md and "blacklisted" in md
 
 
 def test_one_relay_failing_to_two_exits_is_a_relay_level_filter(owner):

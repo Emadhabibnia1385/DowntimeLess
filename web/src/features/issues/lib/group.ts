@@ -7,7 +7,7 @@ export type GroupItem = {
 	id: string;
 	serverId: number | null;
 	serverName: string;
-	to: "server" | "ssl" | "panel" | null;
+	to: "server" | null;
 	value: string;
 	/** How many times this problem was active in the last 24 hours. */
 	recent: number;
@@ -32,19 +32,9 @@ const PERCENT_KEYS = [
 	"conntrack_pct",
 	"inode_pct",
 ];
-// PasarGuard panel issues open the panel page, where the node or reseller is a row
-const PANEL_FAMILIES = new Set([
-	"node_down",
-	"node_silent",
-	"node_usage_drop",
-	"inbound_without_group",
-	"reseller_quota",
-	"panel_version_changed",
-	"panel_errors",
-]);
 const list = (value: unknown): string => (Array.isArray(value) ? value.map(String).join(", ") : "");
 
-/** "ping:1.2.3.4" and "ssl_expiry" both name a family of problems: the part before any colon. */
+/** "ping:1.2.3.4" and "offline" both name a family of problems: the part before any colon. */
 export const familyOf = (code: string): string => code.split(":")[0];
 
 const num = (value: unknown): number | null => (typeof value === "number" ? value : null);
@@ -76,16 +66,8 @@ export function valueOf(issue: Issue): string {
 		if (mb !== null) return t.issues.values.perConn(formatDecimal(mb, 2), peer);
 	}
 	if (Array.isArray(e.units)) return e.units.join(", ");
-	for (const key of ["ports", "containers", "inbounds", "errors"]) {
+	for (const key of ["ports", "containers"]) {
 		if (Array.isArray(e[key])) return list(e[key]);
-	}
-	if (typeof e.reseller === "string") {
-		const used = num(e.used_pct);
-		return used === null ? e.reseller : `${e.reseller}: ${formatPercent(used)}`;
-	}
-	if (typeof e.node === "string") {
-		const share = num(e.users_pct);
-		return share === null ? e.node : `${e.node}: ${formatPercent(share)}`;
 	}
 	if (family === "conntrack_limits_reset") {
 		const max = num(e.conntrack_max);
@@ -95,30 +77,15 @@ export function valueOf(issue: Issue): string {
 		const mb = num(e.journal_mb);
 		return mb === null ? "" : t.issues.values.mb(formatNumber(mb));
 	}
-	if (family === "panel_version_changed" && typeof e.new_version === "string") return e.new_version;
 	if (family === "offline") {
 		const ago = num(e.last_seen_s_ago);
 		return ago === null ? "" : t.issues.values.ago(formatDuration(ago));
-	}
-	if (family === "ssl_expiry") {
-		const days = num(e.days_left);
-		const what =
-			days === null
-				? ""
-				: days < 0
-					? t.issues.values.expired
-					: t.issues.values.days(formatNumber(days));
-		return [typeof e.name === "string" ? e.name : "", what].filter(Boolean).join(": ");
 	}
 	if (family === "quota") {
 		const days = num(e.days_left);
 		return days === null ? "" : t.issues.values.days(formatNumber(days));
 	}
 	if (family === "ip_changed") return typeof e.new_ip === "string" ? e.new_ip : "";
-	if (family === "ssl_auto_renew_off") {
-		const certs = num(e.certs);
-		return certs === null ? "" : t.issues.values.certs(formatNumber(certs));
-	}
 	return "";
 }
 
@@ -145,13 +112,7 @@ export function groupIssues(issues: readonly Issue[]): IssueGroup[] {
 			id: issue.id,
 			serverId: issue.server_id ?? null,
 			serverName: issue.server_name ?? "",
-			to: family.startsWith("ssl_")
-				? "ssl"
-				: PANEL_FAMILIES.has(family)
-					? "panel"
-					: issue.server_id == null
-						? null
-						: "server",
+			to: issue.server_id == null ? null : "server",
 			value: valueOf(issue),
 			recent: issue.recent_24h ?? 0,
 			fix: fixOf(issue),

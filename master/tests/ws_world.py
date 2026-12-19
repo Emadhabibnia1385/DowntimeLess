@@ -10,18 +10,16 @@ from fastapi.testclient import TestClient
 from app import bot
 from app.db import connect
 from checks_data import checks as checks_data
-from checks_data import panel as panel_data
 from conftest import report
 
 X_TG, Y_TG, CAROL_TG = 111, 222, 333
 A_IPS = {"alfa-relay": "198.51.100.1", "alfa-exit": "198.51.100.2"}
 B_IPS = {"bee-relay": "203.0.113.1", "bee-exit": "203.0.113.2", "bee-twin": "198.51.100.2"}
-A_MARKS = ("alfa-relay", "alfa-exit", "A-cat", "a-domain.example.com", "A-key", "-1001111111111", "A-incident", "A-chan",
-           "alfa-node", "alfa-reseller", "alfa-inbound")
-B_MARKS = ("bee-relay", "bee-exit", "bee-twin", "203.0.113.", "B-cat", "b-domain.example.com", "B-key", "-1002222222222",
-           "B-incident", "B-chan", "bee-node", "bee-reseller", "bee-inbound", "bee-box", "bee_invitee", "B-cf", "bee-secret")
-# tables of the host checks and panel truth: every row carries workspace_id
-CHECK_TABLES = ("listener_baseline", "check_state", "check_ignores", "node_usage")
+A_MARKS = ("alfa-relay", "alfa-exit", "A-cat", "A-key", "-1001111111111", "A-incident", "A-chan")
+B_MARKS = ("bee-relay", "bee-exit", "bee-twin", "203.0.113.", "B-cat", "B-key", "-1002222222222",
+           "B-incident", "B-chan", "bee-box", "bee_invitee", "B-cf", "bee-secret")
+# tables of the host checks: every row carries workspace_id
+CHECK_TABLES = ("listener_baseline", "check_state", "check_ignores")
 
 
 def login(app, tg, tg_id) -> TestClient:
@@ -77,8 +75,8 @@ def add_server(client, name, role, ip):
 
 
 def _fill(client, ws, prefix, ips, chat):
-    """One workspace's data: servers with metrics and pings, a category, domain, settings, key, channel, route, job,
-    incident, link bytes and change-log lines."""
+    """One workspace's data: servers with metrics and pings, a category, settings, key, channel, route, job,
+    incident and change-log lines."""
     now = int(time.time())
     ids, keys = {}, {}
     for name, ip in ips.items():
@@ -86,21 +84,18 @@ def _fill(client, ws, prefix, ips, chat):
     cat = client.post("/api/v1/categories", json={"name": prefix + "-cat"}).json()["id"]
     relay = next(n for n in ips if n.endswith("relay"))
     exit_ = next(n for n in ips if n.endswith("exit"))
-    assert client.patch("/api/v1/servers/%d" % ids[exit_], json={"category_id": cat, "acct_on": True}).status_code == 200
+    assert client.patch("/api/v1/servers/%d" % ids[exit_], json={"category_id": cat}).status_code == 200
     assert client.put("/api/v1/settings", json={"cpu_warn": 77 if prefix == "A" else 55}).status_code == 200
     key = client.post("/api/v1/keys", json={"name": prefix + "-key", "scope": "read"}).json()
     chan = client.post("/api/v1/telegram/channels", json={"name": prefix + "-chan", "chat_id": chat}).json()["id"]
     assert client.put("/api/v1/telegram/routes", json={"cpu": "channel:%d" % chan}).status_code == 200
     job = client.post("/api/v1/servers/%d/jobs" % ids[exit_], json={"kind": "ping"}).json()["id"]
     inv = client.post("/api/v1/members/invites", json={"tg_username": "@%s_invitee" % ("alfa" if prefix == "A" else "bee"), "role": "viewer"}).json()["id"]
-    # the relay is also the panel host: host checks, a learned baseline, panel truth and an ignore of each kind
+    # host checks, a learned baseline and an ignore on the relay
     tag = "alfa" if prefix == "A" else "bee"
-    pan = panel_data(nodes=[{"id": 1, "name": tag + "-node", "address": "192.0.2.1", "port": 1, "status": "error", "message": ""}],
-                     admins=[{"name": tag + "-reseller", "used": 99, "limit": 100}], inbounds_without_group=[tag + "-inbound"])
-    pan["usage"] = {"hour_start": now // 3600 * 3600 - 3600, "last": [{"node_id": 1, "users": 5, "bytes": 9}], "prev": []}
     for _ in range(2):
         report(client, keys[relay], hostname=relay, public_ip=ips[relay], agent_version="0.3.1", uptime_s=1000,
-               checks=checks_data(containers=[dict(checks_data()["containers"][0], name=tag + "-box")]), panel=pan)
+               checks=checks_data(containers=[dict(checks_data()["containers"][0], name=tag + "-box")]))
     assert client.patch("/api/v1/servers/%d/ignores" % ids[relay], json={"kind": "container", "name": tag + "-box"}).status_code == 200
     tag_secret = "%s-secret-token-zzzz" % tag
     cred = client.post("/api/v1/credentials", json={"kind": "cloudflare", "label": prefix + "-cf", "secret": tag_secret})
@@ -111,10 +106,6 @@ def _fill(client, ws, prefix, ips, chat):
     approval = db.execute(
         "INSERT INTO approvals (workspace_id, server_id, rule_id, action, args, reason, created, expires) VALUES (?,?,?,?,?,?,?,?)",
         (ws, ids[exit_], rule.json()["id"], "service_restart", '{"unit": "%s-unit.service"}' % tag, "failed_units", now, now + 1800)).lastrowid
-    dom = db.execute(
-        "INSERT INTO domains (workspace_id, host, port, note, created_at, last_checked, not_after) VALUES (?,?,443,'',?,?,?)",
-        (ws, prefix.lower() + "-domain.example.com", now, now, now + 30 * 86400),
-    ).lastrowid
     db.execute(
         "INSERT INTO incidents (workspace_id, key, code, server_id, server_name, severity, title, evidence, opened_at, last_seen, closed_at) "
         "VALUES (?,?,?,?,?,?,?,?,?,?,?)",
@@ -123,22 +114,17 @@ def _fill(client, ws, prefix, ips, chat):
     for target in ips.values():
         for k in range(7):
             db.execute("INSERT INTO pings (server_id, ts, target, loss, rtt) VALUES (?,?,?,?,?)", (ids[relay], now - 20 - k * 30, target, 0.0, 40.0))
-    db.execute("INSERT INTO link_traffic (server_id, peer_ip, hour, in_bytes, out_bytes) VALUES (?,?,?,?,?)",
-               (ids[relay], ips[exit_], now - now % 3600 - 3600, 111, 222))
     rx = 1000 if prefix == "A" else 7_000_000  # distinct volumes, so a sum over both workspaces shows
     for sid in ids.values():
         for k in range(3):
             db.execute("INSERT INTO metrics (server_id, ts, cpu, rx_delta, tx_delta) VALUES (?,?,?,?,?)", (sid, now - 600 - k * 60, 10.0, rx, 2 * rx))
-    if "bee-twin" in ips:  # B's relay also talks to its twin, whose IP is A's exit's too
-        db.execute("INSERT INTO link_traffic (server_id, peer_ip, hour, in_bytes, out_bytes) VALUES (?,?,?,?,?)",
-                   (ids[relay], ips["bee-twin"], now - now % 3600 - 3600, 5, 6))
-    db.execute("INSERT INTO alert_state (workspace_id, key, level) VALUES (?,?,?)", (ws, "ssl:d%d" % dom, "ok"))
+    db.execute("INSERT INTO alert_state (workspace_id, key, level) VALUES (?,?,?)", (ws, "server:%d:disk" % ids[exit_], "warning"))
     db.execute("INSERT INTO flapping (workspace_id, key, since) VALUES (?,?,?)", (ws, prefix + "-flap", now))
     db.execute("INSERT INTO issue_acks (workspace_id, key, mode, severity, note, created_at) VALUES (?,?,'always','warning',?,?)",
                (ws, "server:%d:disk" % ids[exit_], prefix + "-incident", now))
     db.close()
     return {"servers": ids, "agent_keys": keys, "category": cat, "key": key["id"], "key_token": key["token"], "channel": chan,
-            "job": job, "domain": dom, "invite": inv, "credential": cred.json()["id"],
+            "job": job, "invite": inv, "credential": cred.json()["id"],
             "rule": rule.json()["id"], "approval": approval}
 
 
@@ -169,13 +155,13 @@ def dump(ws):
     db = connect()
     try:
         out = {}
-        for table in ("servers", "categories", "domains", "settings", "api_keys", "telegram_channels", "rule_routes",
+        for table in ("servers", "categories", "settings", "api_keys", "telegram_channels", "rule_routes",
                       "incidents", "events", "alert_state", "flapping", "issue_acks", "workspace_invites", "probe_ports",
                       "credentials", "automation_rules", "approvals", "automation_log"):
             out[table] = sorted(tuple(r) for r in db.execute("SELECT * FROM %s WHERE workspace_id=?" % table, (ws,)))
         for table in CHECK_TABLES:
             out[table] = sorted(tuple(r) for r in db.execute("SELECT * FROM %s WHERE workspace_id=?" % table, (ws,)))
-        for table in ("jobs", "metrics", "pings", "probes", "link_traffic", "link_prev"):
+        for table in ("jobs", "metrics", "pings", "probes"):
             out[table] = sorted(tuple(r) for r in db.execute(
                 "SELECT t.* FROM %s t JOIN servers s ON s.id=t.server_id WHERE s.workspace_id=?" % table, (ws,)))
         out["members"] = sorted(tuple(r) for r in db.execute("SELECT * FROM workspace_members WHERE workspace_id=?", (ws,)))

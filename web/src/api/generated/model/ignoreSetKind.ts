@@ -9,7 +9,5 @@ export type IgnoreSetKind = (typeof IgnoreSetKind)[keyof typeof IgnoreSetKind];
 
 export const IgnoreSetKind = {
 	container: "container",
-	node: "node",
-	inbound: "inbound",
 	dnat: "dnat",
 } as const;

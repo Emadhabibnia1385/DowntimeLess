@@ -12,7 +12,7 @@ from ..reports import events as changelog
 from ..settings.router import thresholds
 from . import memory as m
 from . import service as svc
-from .schemas import HostHealth, IgnoreOut, IgnoreSet, ListenerDrop, PanelOut
+from .schemas import HostHealth, IgnoreOut, IgnoreSet, ListenerDrop
 
 router = APIRouter(tags=["checks"])
 
@@ -42,7 +42,7 @@ def drop_listener(server_id: int, body: ListenerDrop, actor: Actor = Depends(req
 @router.patch("/servers/{server_id}/ignores", response_model=IgnoreOut, operation_id="checks_set_ignore")
 def set_ignore(server_id: int, body: IgnoreSet, actor: Actor = Depends(require("admin")), ws: int = Depends(current_workspace),
                db: sqlite3.Connection = Depends(get_db)):
-    """Retire a container or a panel node, mark an inbound as group-less on purpose, or accept that DNAT is gone."""
+    """Retire a container or accept that DNAT is gone."""
     s = server_row(db, ws, server_id)
     now = int(time.time())
     name = body.name.strip()
@@ -52,7 +52,7 @@ def set_ignore(server_id: int, body: IgnoreSet, actor: Actor = Depends(require("
         state["dnat_gone"] = 0
         m.save(db, ws, s["id"], state, now)
         name = "dnat"
-    elif not NAME_RE.match(name) or (body.kind == "node" and not name.isdigit()):
+    elif not NAME_RE.match(name):
         raise DLError("check.invalid")
     elif body.ignored:
         db.execute(
@@ -65,11 +65,3 @@ def set_ignore(server_id: int, body: IgnoreSet, actor: Actor = Depends(require("
     changelog.record(db, ws, "check_ack", "%s: %s %s %s" % (s["alias"] or s["name"], body.kind, name, "ignored" if body.ignored else "watched"),
                      s["id"], {"what": body.kind, "name": name, "ignored": body.ignored, "user_id": actor.user_id}, now)
     return {"kind": body.kind, "name": name, "ignored": body.ignored or body.kind == "dnat"}
-
-
-@router.get("/panel", response_model=PanelOut, operation_id="checks_panel")
-def panel_view(_: Actor = Depends(require("viewer")), ws: int = Depends(current_workspace), db: sqlite3.Connection = Depends(get_db)):
-    th, now = thresholds(db, ws), int(time.time())
-    return {"generated_at": now, "reseller_warn": th["reseller_warn"], "reseller_crit": th["reseller_crit"],
-            "node_drop_pct": th["node_drop_pct"],
-            "panels": svc.panel_view(db, ws, th, now)}

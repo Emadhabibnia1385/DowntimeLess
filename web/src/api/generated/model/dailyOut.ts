@@ -8,7 +8,6 @@ import type { ChangeBrief } from "./changeBrief";
 import type { DailyAvailability } from "./dailyAvailability";
 import type { DailyIncidents } from "./dailyIncidents";
 import type { DailyOutHealth } from "./dailyOutHealth";
-import type { DailyTraffic } from "./dailyTraffic";
 import type { TopIssue } from "./topIssue";
 
 export interface DailyOut {
@@ -19,6 +18,5 @@ export interface DailyOut {
 	previous_since: number;
 	since: number;
 	top_issues: TopIssue[];
-	traffic: DailyTraffic;
 	until: number;
 }

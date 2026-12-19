@@ -5,15 +5,12 @@ import pytest
 
 from app import monitor
 from app.db import connect
-from app.features.ssl import service as ssl_svc
 from conftest import report
 from ws_world import A_IPS, B_IPS, CAROL_TG, X_TG, Y_TG, build, dump
 
 
 @pytest.fixture
-def world(owner, tg, monkeypatch):
-    monkeypatch.setattr(ssl_svc, "is_public_host", lambda h: True)
-    monkeypatch.setattr(ssl_svc, "probe", lambda h, p: {"not_after": int(time.time()) + 40 * 86400, "issuer": "LE", "error": None})
+def world(owner, tg):
     w = build(owner, tg)
     tg.sent.clear()
     return w
@@ -27,15 +24,11 @@ def test_relays_get_ping_targets_of_their_own_workspace_only(world):
     assert sorted(t["target"] for t in b["ping_targets"]) == sorted([B_IPS["bee-exit"], B_IPS["bee-twin"]])
 
 
-def test_byte_counting_peers_are_the_own_workspace_s_servers(world):
+def test_path_quality_peers_are_the_own_workspace_s_servers(world):
     x = world["x"]
-    sid = world["a"]["servers"]["alfa-relay"]
-    x.patch("/api/v1/servers/%d" % sid, json={"acct_on": True})
-    peers = report(x, world["a"]["agent_keys"]["alfa-relay"]).json()["acct_peers"]
+    peers = report(x, world["a"]["agent_keys"]["alfa-relay"]).json()["peers"]
     assert peers == [A_IPS["alfa-exit"]]
-    y = world["y"]
-    y.patch("/api/v1/servers/%d" % world["b"]["servers"]["bee-relay"], json={"acct_on": True})
-    peers = report(x, world["b"]["agent_keys"]["bee-relay"]).json()["acct_peers"]
+    peers = report(x, world["b"]["agent_keys"]["bee-relay"]).json()["peers"]
     assert sorted(peers) == sorted([B_IPS["bee-exit"], B_IPS["bee-twin"]])
 
 
@@ -43,16 +36,10 @@ def test_an_agent_cannot_write_into_another_workspace(world):
     x, before_b = world["x"], dump(world["B"])
     b_job = world["b"]["job"]
     key = world["a"]["agent_keys"]["alfa-exit"]
-    r = report(x, key, jobs_done=[{"id": b_job, "status": "ok", "result": {"stolen": 1}}],
-               ssl={"domains": ["b-domain.example.com"]}, acct={B_IPS["bee-exit"]: {"in": 5, "out": 5}})
+    r = report(x, key, jobs_done=[{"id": b_job, "status": "ok", "result": {"stolen": 1}}])
     assert r.status_code == 200
     assert r.json()["jobs"] and all(j["id"] != b_job for j in r.json()["jobs"])  # A's own queued ping, never B's
     assert dump(world["B"]) == before_b
-    db = connect()
-    # the discovered name joins A's own list; B's row of the same name is untouched
-    rows = db.execute("SELECT workspace_id, source FROM domains WHERE host='b-domain.example.com' ORDER BY workspace_id").fetchall()
-    db.close()
-    assert [tuple(r) for r in rows] == [(1, "auto"), (world["B"], "manual")]
 
 
 def _quiet(sid):

@@ -10,7 +10,6 @@ import type {
 	Overview,
 	PingCell,
 	ServerOut,
-	SslRow,
 } from "@/api/generated/model";
 import { AppProviders } from "@/app/providers";
 import { routeTree } from "@/routeTree.gen";
@@ -151,31 +150,6 @@ const issuesHistory = (): IssuesHistory => ({
 	totals: { occurrences: 8, issues: 2, active_now: 1, critical: 1 },
 });
 
-const cert = (key: string, name: string, days: number | null, level: string): SslRow => ({
-	key,
-	name,
-	domains: [name],
-	days_left: days,
-	level,
-	error: null,
-	checked_at: NOW,
-	not_after: days === null ? null : NOW + days * 86_400,
-	issuer: null,
-	auto_renew: "on",
-	renew_failed: false,
-	server_id: null,
-	server_name: null,
-	source: "probe",
-	kind: "domain",
-	stale: false,
-});
-
-const certs = [
-	cert("1", "ok.example.com", 80, "ok"),
-	cert("2", "soon.example.com", 12, "warning"),
-	cert("3", "late.example.com", 2, "critical"),
-];
-
 const ping = (to: number, name: string, loss: number | null, rtt: number | null): PingCell => ({
 	from_id: 9,
 	from_name: "ir-9",
@@ -192,23 +166,21 @@ const pings = [ping(1, "de-1", 0, 41), ping(2, "nl-2", 60, 120), ping(3, "fr-3",
 type Data = {
 	servers: ServerOut[];
 	issues: Issue[];
-	certs: SslRow[];
 	pings: PingCell[];
 	history: (range: string) => FleetHistory;
 	issuesHistory: IssuesHistory;
 };
 
-const full: Data = { servers, issues, certs, pings, history, issuesHistory: issuesHistory() };
+const full: Data = { servers, issues, pings, history, issuesHistory: issuesHistory() };
 const empty: Data = {
 	servers: [],
 	issues: [],
-	certs: [],
 	pings: [],
 	history: (range) => ({ range, points: [], rx_total: 0, tx_total: 0 }),
 	issuesHistory: { ...issuesHistory(), summary: [], incidents: [] },
 };
 
-function open(entry: string, data: Data = full, missingTraffic = false) {
+function open(entry: string, data: Data = full) {
 	const fetchMock = vi.fn(async (input: RequestInfo | URL) => {
 		const url = new URL(String(input), "http://localhost");
 		const path = url.pathname.replace(/^.*\/api\/v1/, "");
@@ -219,18 +191,8 @@ function open(entry: string, data: Data = full, missingTraffic = false) {
 			"/servers": data.servers,
 			"/issues": data.issues,
 			"/issues/history": data.issuesHistory,
-			"/ssl": data.certs,
 			"/ping-matrix": data.pings,
 			"/settings": {},
-			"/traffic/summary": missingTraffic
-				? {}
-				: {
-						fleet: {
-							today: { rx: 3 * GIB, tx: GIB, total: 4 * GIB },
-							yesterday: { rx: 6 * GIB, tx: 2 * GIB, total: 8 * GIB },
-						},
-						servers: [],
-					},
 		};
 		return new Response(JSON.stringify(bodies[path] ?? []), {
 			status: 200,
@@ -268,30 +230,13 @@ describe("DashboardPage", () => {
 		expect(await within(first).findByText(/۲۷ بازه/, {}, { timeout: 5000 })).toBeTruthy();
 	});
 
-	it("keeps the dashboard visible when the traffic summary is incomplete", async () => {
-		open("/", full, true);
-		await screen.findByRole("region", { name: "آمار ناوگان" });
-		await waitFor(() => expect(within(tile("ترافیک امروز")).getByText("—")).toBeTruthy());
-		expect(within(tile("سرورهای آنلاین")).getByText("۳ از ۴")).toBeTruthy();
-	});
-
-	it("computes the eight tiles from the data", async () => {
+	it("computes the five tiles from the data", async () => {
 		open("/");
 		await screen.findByRole("region", { name: "آمار ناوگان" });
 		await waitFor(() => expect(within(tile("سرورهای آنلاین")).getByText("۳ از ۴")).toBeTruthy());
 		expect(within(tile("سرورهای آنلاین")).getByText("۱ آفلاین، ۲ نصب‌نشده")).toBeTruthy();
 		await waitFor(() => expect(within(tile("مشکل‌های باز")).getByText("۴")).toBeTruthy());
 		expect(within(tile("مشکل‌های باز")).getByText("۱ بحرانی، ۲ هشدار، ۱ اطلاع")).toBeTruthy();
-		await waitFor(() => expect(within(tile("ترافیک امروز")).getByText("۴")).toBeTruthy());
-		expect(within(tile("ترافیک امروز")).getByText("گیگابایت · دیروز ۸ گیگابایت")).toBeTruthy();
-		await waitFor(() => expect(within(tile("ترافیک بازه")).getByText("۷")).toBeTruthy());
-		expect(
-			within(tile("ترافیک بازه")).getByText(
-				"گیگابایت · دانلود ۵ گیگابایت، آپلود ۲ گیگابایت · ۲۴ ساعت اخیر",
-			),
-		).toBeTruthy();
-		await waitFor(() => expect(within(tile("گواهی در خطر")).getByText("۲")).toBeTruthy());
-		expect(within(tile("گواهی در خطر")).getByText("۱ بحرانی از ۳ گواهی")).toBeTruthy();
 		// The offline server (99%) is left out: (20 + 60 + 40) / 3 and (50 + 70 + 60) / 3.
 		await waitFor(() => expect(within(tile("میانگین CPU")).getByText("۴۰٪")).toBeTruthy());
 		expect(within(tile("میانگین CPU")).getByText("روی ۳ سرور آنلاین")).toBeTruthy();
@@ -310,7 +255,6 @@ describe("DashboardPage", () => {
 			expect(calls("/overview/history").some((url) => url.includes("range=30d"))).toBe(true),
 		);
 		expect(router.state.location.search).toMatchObject({ range: "30d" });
-		await waitFor(() => expect(within(tile("ترافیک بازه")).getByText(/۳۰ روز اخیر/)).toBeTruthy());
 	});
 
 	it("falls back to 24 hours for a range the page does not offer", async () => {
@@ -391,14 +335,8 @@ describe("DashboardPage", () => {
 		expect(within(rows[0]).getByRole("link", { name: "de-1" })).toBeTruthy();
 	});
 
-	it("lists the certificates closest to expiry and the worst ping links", async () => {
+	it("lists the worst ping links", async () => {
 		open("/");
-		const ssl = await screen.findByRole("region", { name: "جدول نزدیک‌ترین انقضای گواهی‌ها" });
-		const names = within(ssl)
-			.getAllByRole("rowheader")
-			.map((cell) => cell.textContent);
-		expect(names).toEqual(["late.example.com", "soon.example.com", "ok.example.com"]);
-		expect(within(ssl).getByText("۲ روز مانده")).toBeTruthy();
 		const links = await screen.findByRole("region", { name: "جدول بدترین مسیرهای پینگ" });
 		const rows = within(links).getAllByRole("row").slice(1);
 		expect(rows).toHaveLength(3);
@@ -416,7 +354,6 @@ describe("DashboardPage", () => {
 		for (const [name, href] of [
 			["همهٔ سرورها", "/servers"],
 			["همهٔ مشکل‌ها", "/issues"],
-			["همهٔ گواهی‌ها", "/ssl"],
 			["ماتریس پینگ", "/ping-matrix"],
 		] as const) {
 			const link = screen.getAllByRole("link", { name })[0];
@@ -429,7 +366,6 @@ describe("DashboardPage", () => {
 		expect(await screen.findByText("سرور آنلاینی نیست", { selector: "h2" })).toBeTruthy();
 		expect(await screen.findByText("مشکلی پیدا نشد")).toBeTruthy();
 		expect(await screen.findByText("مورد ناپایداری نیست")).toBeTruthy();
-		expect(await screen.findByText("گواهی‌ای ثبت نشده", { selector: "h2" })).toBeTruthy();
 		expect(await screen.findByText("پینگی اندازه‌گیری نشده", { selector: "h2" })).toBeTruthy();
 		expect((await screen.findAllByText("در این بازه داده‌ای ثبت نشده است.")).length).toBeGreaterThan(
 			0,

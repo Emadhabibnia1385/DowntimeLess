@@ -11,13 +11,12 @@ RANGES = {"1h": (3600, 30), "6h": (21600, 60), "24h": (86400, 300), "7d": (7 * 8
 SAFE_KINDS = {"ping", "tcp_check", "speedtest_down", "speedtest_up"}
 # one-click fixes from an alert: fixed commands on the agent, a signed-in admin, never an API key
 FIX_KINDS = {"nft_reload", "sysctl_apply", "ipset_sync", "tunnel_restart"}
-MUTATING_KINDS = {"apt_upgrade_safe", "reboot", "self_update", "cert_renew", "cert_delete"} | FIX_KINDS
+MUTATING_KINDS = {"apt_upgrade_safe", "reboot", "self_update"} | FIX_KINDS
 # diagnostics return text for the panel to show; actions change a service or free space; neither is for a read key
 DIAG_KINDS = {"processes", "ports", "disk_usage", "journal", "traceroute", "http_check", "dns_check"}
 ACTION_KINDS = {"service_restart", "vacuum_logs"}
 # what an operator may queue: measurements and read-only diagnostics, nothing that changes the server
 OPERATOR_KINDS = SAFE_KINDS | DIAG_KINDS
-CERT_KINDS = {"cert_renew", "cert_delete"}
 # the agent replacing its own file from this master changes nothing else on the server
 ANY_LEVEL_KINDS = {"self_update"}
 
@@ -109,7 +108,6 @@ def server_out(row: sqlite3.Row) -> Dict[str, Any]:
         "role": role_of(row),
         "status": status_of(row),
         "agent_outdated": agent_outdated(row["agent_version"]),
-        "acct_on": bool(row["acct_on"]),
         "quota_gb": row["quota_gb"], "quota_reset_day": row["quota_reset_day"],
         "count_upload": bool(row["count_upload"]),
         "latest": latest_of(row),
@@ -151,8 +149,6 @@ def job_args_valid(kind: str, args: Dict[str, Any]) -> bool:
         return args == {}
     if kind == "tunnel_restart":
         return set(args) == {"unit"} and isinstance(args["unit"], str) and TUNNEL_UNIT.fullmatch(args["unit"]) is not None
-    if kind in CERT_KINDS:
-        return re.match(r"^[A-Za-z0-9][A-Za-z0-9._-]{0,200}$", str(args.get("name", ""))) is not None
     if kind == "service_restart":
         unit = args.get("unit")
         return isinstance(unit, str) and _UNIT.fullmatch(unit) is not None and FIX_ONLY_UNIT.fullmatch(unit) is None

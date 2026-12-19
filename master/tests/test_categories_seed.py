@@ -14,11 +14,6 @@ def test_a_fresh_install_has_no_categories(owner):
     assert owner.get("/api/v1/categories").json() == []
 
 
-def test_a_new_server_counts_traffic_between_servers_by_default(owner):
-    created = owner.post("/api/v1/servers", json={"name": "a", "role": "relay"}).json()["server"]
-    assert created["acct_on"] is True
-
-
 def test_an_old_install_keeps_only_the_fleet_labels_its_servers_used():
     db = sqlite3.connect(":memory:")
     db.row_factory = sqlite3.Row

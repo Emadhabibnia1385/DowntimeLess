@@ -1,79 +1,5 @@
-// The real panel shape (23 nodes, 40 resellers, real user counts) and a relay's host checks.
-import type { HostHealth, PanelOut, Reseller } from "@/api/generated/model";
-
-const GIB = 1024 ** 3;
-const NOW = Math.floor(Date.now() / 1000);
-
-export function panelFixture(over: Partial<PanelOut["panels"][number]> = {}): PanelOut {
-	const nodes = Array.from({ length: 23 }, (_, index) => {
-		const id = index + 1;
-		return {
-			id,
-			name: `node-${String(id).padStart(2, "0")}`,
-			address: `198.51.100.${100 + id}`,
-			port: 62050,
-			status: id === 23 ? "disabled" : "connected",
-			message: null,
-			enabled: id !== 23,
-			ignored: false,
-			users_last: id === 23 ? 0 : id === 6 ? 70 : 300,
-			bytes_last: 40 * GIB,
-			users_median: 300,
-			bytes_median: 40 * GIB,
-			users_pct: id === 6 ? 23.3 : 100,
-			bytes_pct: 100,
-			others_pct: id === 6 ? 100 : null,
-			dropped: id === 6,
-			down_s: null,
-			unavailable_10m: 0,
-		};
-	});
-	const resellers: Reseller[] = Array.from({ length: 40 }, (_, index) => {
-		const limit = (200 + 10 * index) * GIB;
-		const share =
-			index === 3 || index === 17 ? 0.97 : index === 25 ? 0.965 : 0.5 + (index % 7) * 0.05;
-		const pct = Math.round(share * 1000) / 10;
-		return {
-			name: `reseller${String(index).padStart(2, "0")}`,
-			used: Math.round(limit * share),
-			limit,
-			used_pct: pct,
-			per_hour: index === 3 ? 2 * GIB : null,
-			hours_left: index === 3 ? 3.5 : null,
-			level: pct >= 95 ? "critical" : pct >= 85 ? "warning" : "ok",
-		};
-	});
-	return {
-		generated_at: NOW,
-		reseller_warn: 85,
-		reseller_crit: 95,
-		node_drop_pct: 30,
-		panels: [
-			{
-				server_id: 9,
-				server_name: "panel-1",
-				reported_at: NOW - 20,
-				version: "5.6.0",
-				errors: [],
-				panel_error: null,
-				available: true,
-				hour_start: NOW - (NOW % 3600) - 3600,
-				nodes,
-				resellers: resellers.sort((a, b) => b.used_pct - a.used_pct),
-				user_status: {
-					active: 8410,
-					limited: 2331,
-					expired: 2514,
-					on_hold: 291,
-					disabled: 24,
-					other: 0,
-				},
-				inbounds_without_group: [{ tag: "wg0", ignored: false }],
-				...over,
-			},
-		],
-	};
-}
+// A relay's host checks.
+import type { HostHealth } from "@/api/generated/model";
 
 export function hostHealthFixture(over: Partial<HostHealth> = {}): HostHealth {
 	return {
@@ -118,8 +44,8 @@ export function hostHealthFixture(over: Partial<HostHealth> = {}): HostHealth {
 		],
 		containers: [
 			{
-				name: "pasarguard-node-1",
-				image: "pasarguard/node:latest",
+				name: "node-1",
+				image: "example/node:latest",
 				state: "running",
 				health: null,
 				restarts: 0,
@@ -128,7 +54,7 @@ export function hostHealthFixture(over: Partial<HostHealth> = {}): HostHealth {
 			},
 			{
 				name: "panel-old",
-				image: "pasarguard/panel:latest",
+				image: "example/old:latest",
 				state: "exited",
 				health: null,
 				restarts: 2,

@@ -1,6 +1,6 @@
 from typing import Any, Dict, List
 
-from .common import dur, gb, kv, pct, stamp, table
+from .common import dur, kv, pct, stamp, table
 
 SEV_MARK = {"critical": "C", "warning": "W", "info": "I"}
 
@@ -11,10 +11,6 @@ def _short(text: str, n: int) -> str:
 
 def _states(items: List[Dict[str, Any]], key: str) -> str:
     return ", ".join("%s %d/%d/%d" % (g[key], g["online"], g["offline"], g["pending"]) for g in items)
-
-
-def _flow(t: Dict[str, Any]) -> List[Any]:
-    return [gb(t["total"]), gb(t["relay"]), gb(t["exit"]), gb(t["other"])]
 
 
 def briefing_md(b: Dict[str, Any]) -> str:
@@ -63,16 +59,6 @@ def briefing_md(b: Dict[str, Any]) -> str:
             [a["name"], a["role"], a["score"], a["band"], ",".join(a["gates"]) or "-", a["top_penalty"] or "-"] for a in h["attention"])))
         if h["truncated"]:
             out.append("(more in /api/v1/reports/health)")
-    t = b["traffic"]
-    out.append("\n## Traffic (NIC rx+tx; relays count each user byte twice; days are Tehran)")
-    out.append(table(["window", "total", "relay", "exit", "other"], ([w] + _flow(t[k]) for w, k in (("today", "today"), ("yesterday", "yesterday"), ("7d", "last_7d")))))
-    if t["top_servers"]:
-        out.append("Top servers 7d: " + ", ".join("%s %s" % (s["server"], gb(s["total"])) for s in t["top_servers"]) + ".")
-    if t["pairs_7d"]:
-        out.append("Relay-exit pairs 7d (in/out):")
-        out.append(table(["server", "peer", "in", "out"], ([p["server"], p["peer"], gb(p["in_bytes"]), gb(p["out_bytes"])] for p in t["pairs_7d"])))
-    elif not t["link_counting"]:
-        out.append("Pair bytes: counting is off on every server (PATCH /api/v1/servers/{id} acct_on=true).")
     if b["quota"]:
         out.append("\n## Quota (GiB)")
         out.append(table(["server", "used", "of", "pct", "per day", "days left", "resets in"], (
@@ -81,31 +67,11 @@ def briefing_md(b: Dict[str, Any]) -> str:
         free = [q["server_name"] for q in b["quota"] if q["basis"] == "download"]
         if free:
             out.append("Upload is free on %s: only download is counted toward their quota." % ", ".join(free))
-    if b["certs_at_risk"]:
-        out.append("\n## Certificates at risk")
-        out.append(table(["name", "server", "days", "level", "auto-renew", "error"], (
-            [c["name"], c["server"] or "external", c["days_left"] if c["days_left"] is not None else "-", c["level"], c["auto_renew"], _short(c["error"] or "", 60)] for c in b["certs_at_risk"])))
     hc = b["host_checks"]
     out.append("\n## Host checks (agent 0.3+: listeners, units, containers, DNAT, conntrack, kernel)")
     out.append("Reporting: %d online server(s)%s." % (hc["reporting"], "; without checks: " + ", ".join(hc["without"]) if hc["without"] else ""))
     if hc["problems"]:
         out.append(table(["server", "code", "sev", "what"], ([p["server"] or "-", p["code"], p["severity"], p["detail"]] for p in hc["problems"])))
-    for p in b["panel"]:
-        out.append("\n## PasarGuard panel on %s (version %s)" % (p["server"], p["version"] or "?"))
-        out.append("Nodes %d: connected %d, disabled %d%s%s. Users last full hour: %s." % (
-            p["nodes_total"], p["connected"], p["disabled"],
-            "; not connected: " + ", ".join(p["not_connected"]) if p["not_connected"] else "",
-            "; usage dropped: " + ", ".join(p["dropped"]) if p["dropped"] else "",
-            p["users_last_hour"] if p["users_last_hour"] is not None else "-"))
-        if p["user_status"]:
-            out.append("User status: " + ", ".join("%s %d" % kvp for kvp in p["user_status"].items()) + ".")
-        if p["resellers_near_quota"]:
-            out.append(table(["reseller", "used", "hours left", "level"], (
-                [r["name"], pct(r["used_pct"]), r["hours_left"] if r["hours_left"] is not None else "-", r["level"]] for r in p["resellers_near_quota"])))
-        if p["inbounds_without_group"]:
-            out.append("Inbounds in no group: " + ", ".join(p["inbounds_without_group"]) + ".")
-        if p["errors"]:
-            out.append("Panel read errors: " + ", ".join(p["errors"]) + ".")
     if b["agents_outdated"]["servers"]:
         out.append("\nAgents outdated (latest %s): %s." % (b["agents_outdated"]["latest"], ", ".join(b["agents_outdated"]["servers"])))
     out.append("\n## Changes in 24h (%d issue open/close events not listed)" % b["issue_events_24h"])
@@ -165,12 +131,11 @@ def playbooks_md(data: Dict[str, Any]) -> str:
 
 
 def daily_md(d: Dict[str, Any]) -> str:
-    i, a, t = d["incidents"], d["availability"], d["traffic"]
+    i, a = d["incidents"], d["availability"]
     out = ["# Daily digest %s to %s UTC" % (stamp(d["since"]), stamp(d["until"])),
            "Incidents opened %d (previous %d), closed %d (previous %d), critical opened %d, still open %d, MTTR %s." % (
                i["opened"], i["previous_opened"], i["closed"], i["previous_closed"], i["critical_opened"], i["still_open"], dur(i["mttr_s"])),
-           "Availability fleet %s. Traffic %s (previous %s, change %s); relay %s, exit %s, other %s." % (
-               pct(a["fleet_pct"]), gb(t["total"]), gb(t["previous_total"]), pct(t["change_pct"]), gb(t["relay"]), gb(t["exit"]), gb(t["other"])),
+           "Availability fleet %s." % pct(a["fleet_pct"]),
            "Health now: " + ", ".join("%s %d" % kvp for kvp in d["health"].items() if kvp[1]) + "."]
     if a["below_100"]:
         out += ["\n## Servers below 100% availability", table(["server", "avail", "down", "outages"], ([x["server"], pct(x["availability_pct"]), dur(x["down_s"]), x["outages"]] for x in a["below_100"]))]
@@ -196,18 +161,6 @@ def incidents_md(r: Dict[str, Any]) -> str:
     return "\n".join(out) + "\n"
 
 
-def traffic_md(r: Dict[str, Any]) -> str:
-    f = r["fleet"]
-    out = ["# Traffic %s to %s UTC" % (stamp(r["since"]), stamp(r["until"])),
-           "Fleet %s (rx %s, tx %s): relay %s, exit %s, other %s. %s" % (gb(f["total"]), gb(f["rx"]), gb(f["tx"]), gb(f["relay"]), gb(f["exit"]), gb(f["other"]), r["note"])]
-    if r["peak_day"]:
-        out.append("Peak day %s %s; peak hour %s UTC %s." % (stamp(r["peak_day"]["day_start"])[:10], gb(r["peak_day"]["bytes"]), stamp(r["peak_hour"]["hour_start"]), gb(r["peak_hour"]["bytes"])))
-    out += ["\n## Servers", table(["server", "role", "rx", "tx", "total"], ([s["server"], s["role"], gb(s["rx"]), gb(s["tx"]), gb(s["total"])] for s in r["servers"]))]
-    out += ["\n## Days (Tehran)", table(["day", "total"], ([stamp(d["day_start"])[:10], gb(d["total"])] for d in r["daily"]))]
-    if r["link_pairs"]:
-        out += ["\n## Pairs", table(["server", "peer", "in", "out"], ([p["server"], p["peer"], gb(p["in_bytes"]), gb(p["out_bytes"])] for p in r["link_pairs"]))]
-    return "\n".join(out) + "\n"
-
 
 def availability_md(r: Dict[str, Any]) -> str:
     out = ["# Availability %s to %s UTC: fleet %s" % (stamp(r["since"]), stamp(r["until"]), pct(r["fleet_availability_pct"])), r["method"], ""]
@@ -219,9 +172,9 @@ def availability_md(r: Dict[str, Any]) -> str:
 
 def capacity_md(r: Dict[str, Any]) -> str:
     out = ["# Capacity %s to %s UTC" % (stamp(r["since"]), stamp(r["until"])), r["note"], ""]
-    out.append(table(["server", "role", "cores", "cpu pk", "peak hr", "steal", "load/core", "conntrack", "ram", "traffic", "growth", "vs siblings"], (
+    out.append(table(["server", "role", "cores", "cpu pk", "peak hr", "steal", "load/core", "conntrack", "ram", "vs siblings"], (
         [s["server"], s["role"], s["cores"] or "-", pct(s["cpu_peak"]), stamp(s["peak_hour"])[5:], pct(s["steal_peak"]), s["load_per_core_peak"] if s["load_per_core_peak"] is not None else "-",
-         pct(s["conntrack_peak"]), pct(s["ram_peak"]), gb(s["traffic_bytes"]), pct(s["traffic_growth_pct"]),
+         pct(s["conntrack_peak"]), pct(s["ram_peak"]),
          ("%+.0f%s" % (s["vs_sibling_median"], " IMBALANCE" if s["imbalance"] else "")) if s["vs_sibling_median"] is not None else "-"] for s in r["servers"])))
     if r["truncated"]:
         out.append("(truncated)")
@@ -243,7 +196,4 @@ def relays_md(r: Dict[str, Any]) -> str:
             return "%s%%%s%s%s" % (pct(p["loss_pct"]).rstrip("%"), rtt, tcp, "" if p["verdict"] == "ok" else " " + p["verdict"])
 
         out.append(table(["relay \\ exit"] + exits, ([rel] + [cellf(cellmap.get((rel, e))) for e in exits] for rel in relays)))
-        pb = [p for p in r["pairs"] if p["in_bytes"] is not None]
-        if pb:
-            out += ["", "Bytes in window:", table(["relay", "exit", "in", "out"], ([p["relay"], p["exit"], gb(p["in_bytes"]), gb(p["out_bytes"])] for p in pb))]
     return "\n".join(out) + "\n"

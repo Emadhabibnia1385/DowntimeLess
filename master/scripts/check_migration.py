@@ -17,9 +17,10 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from app.db import MIGRATIONS, migrate  # noqa: E402
 
 # tables a migration may only add rows to, never lose them from
-KEEP = ("users", "sessions", "servers", "metrics", "pings", "jobs", "settings", "api_keys", "domains", "alert_state",
-        "categories", "incidents", "link_traffic", "link_prev", "telegram_channels", "rule_routes", "flapping", "events",
-        "listener_baseline", "check_state", "check_ignores", "node_usage", "probes", "probe_ports")
+KEEP = ("users", "sessions", "servers", "metrics", "pings", "api_keys", "categories", "telegram_channels",
+        "listener_baseline", "check_state", "probes", "probe_ports")
+# tables where migration 024 (traffic, SSL and panel sections removed) deletes the rows of those features on purpose
+PURGED = ("jobs", "settings", "alert_state", "incidents", "rule_routes", "flapping", "events", "check_ignores", "issue_acks")
 
 
 def counts(db):
@@ -56,7 +57,8 @@ def main(source: str) -> int:
         print("integrity after:  %s" % db.execute("PRAGMA integrity_check").fetchone()[0])
         print("\n%-22s %10s %10s" % ("table", "before", "after"))
         for t in sorted(set(before) | set(after)):
-            mark = "  LOST ROWS" if t in KEEP and after.get(t, 0) < before.get(t, 0) else ""
+            shrank = after.get(t, 0) < before.get(t, 0)
+            mark = "  LOST ROWS" if t in KEEP and shrank else ("  PURGED (migration 024: removed features only)" if t in PURGED and shrank else "")
             print("%-22s %10s %10s%s" % (t, before.get(t, "-"), after.get(t, "-"), mark))
         print("\nforeign_key_check before: %d row(s), after: %d row(s)" % (len(fk_before), len(fk_after)))
         new = sorted(set(fk_after) - set(fk_before))
