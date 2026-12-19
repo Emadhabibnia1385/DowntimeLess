@@ -17,7 +17,7 @@ A_IPS = {"alfa-relay": "198.51.100.1", "alfa-exit": "198.51.100.2"}
 B_IPS = {"bee-relay": "203.0.113.1", "bee-exit": "203.0.113.2", "bee-twin": "198.51.100.2"}
 A_MARKS = ("alfa-relay", "alfa-exit", "A-cat", "A-key", "-1001111111111", "A-incident", "A-chan")
 B_MARKS = ("bee-relay", "bee-exit", "bee-twin", "203.0.113.", "B-cat", "B-key", "-1002222222222",
-           "B-incident", "B-chan", "bee-box", "bee_invitee", "B-cf", "bee-secret")
+           "B-incident", "B-chan", "bee-box", "bee_invitee", "B-cf", "bee-secret", "bee-nic")
 # tables of the host checks: every row carries workspace_id
 CHECK_TABLES = ("listener_baseline", "check_state", "check_ignores")
 
@@ -97,6 +97,9 @@ def _fill(client, ws, prefix, ips, chat):
         report(client, keys[relay], hostname=relay, public_ip=ips[relay], agent_version="0.3.1", uptime_s=1000,
                checks=checks_data(containers=[dict(checks_data()["containers"][0], name=tag + "-box")]))
     assert client.patch("/api/v1/servers/%d/ignores" % ids[relay], json={"kind": "container", "name": tag + "-box"}).status_code == 200
+    nic = client.post("/api/v1/bgp/ips", json={"server_id": ids[exit_], "ip": ("198.51.100.20" if prefix == "A" else "203.0.113.20"),
+                                               "label": tag + "-nic"})
+    assert nic.status_code == 201, nic.text
     tag_secret = "%s-secret-token-zzzz" % tag
     cred = client.post("/api/v1/credentials", json={"kind": "cloudflare", "label": prefix + "-cf", "secret": tag_secret})
     assert cred.status_code == 201, cred.text
@@ -124,7 +127,7 @@ def _fill(client, ws, prefix, ips, chat):
                (ws, "server:%d:disk" % ids[exit_], prefix + "-incident", now))
     db.close()
     return {"servers": ids, "agent_keys": keys, "category": cat, "key": key["id"], "key_token": key["token"], "channel": chan,
-            "job": job, "invite": inv, "credential": cred.json()["id"],
+            "job": job, "invite": inv, "credential": cred.json()["id"], "ip_id": nic.json()["id"],
             "rule": rule.json()["id"], "approval": approval}
 
 
@@ -157,7 +160,7 @@ def dump(ws):
         out = {}
         for table in ("servers", "categories", "settings", "api_keys", "telegram_channels", "rule_routes",
                       "incidents", "events", "alert_state", "flapping", "issue_acks", "workspace_invites", "probe_ports",
-                      "credentials", "automation_rules", "approvals", "automation_log"):
+                      "credentials", "automation_rules", "approvals", "automation_log", "server_ips"):
             out[table] = sorted(tuple(r) for r in db.execute("SELECT * FROM %s WHERE workspace_id=?" % table, (ws,)))
         for table in CHECK_TABLES:
             out[table] = sorted(tuple(r) for r in db.execute("SELECT * FROM %s WHERE workspace_id=?" % table, (ws,)))

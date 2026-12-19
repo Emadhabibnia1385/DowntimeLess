@@ -9,7 +9,7 @@ from ws_world import A_MARKS, B_MARKS, build, dump, switch
 
 NOT_FOUND = {"server.not_found", "category.not_found", "key.not_found", "channel.not_found",
              "member.not_found", "issue.not_found", "ack.not_found", "member.invite_not_found", "credential.not_found",
-             "rule.not_found", "approval.not_found"}
+             "rule.not_found", "approval.not_found", "bgp.ip_not_found"}
 
 
 @pytest.fixture
@@ -48,6 +48,10 @@ def requests_into_b(w):
         ("GET", "/api/v1/credentials/{cid}/zones"): ("GET", "/api/v1/credentials/%d/zones" % b["credential"], None, "nf"),
         ("POST", "/api/v1/assistant/chat"): ("POST", "/api/v1/assistant/chat", {
             "credential_id": b["credential"], "server_id": bx, "message": "status"}, "nf"),
+        ("GET", "/api/v1/bgp"): ("GET", "/api/v1/bgp", None, "list"),
+        ("POST", "/api/v1/bgp/ips"): ("POST", "/api/v1/bgp/ips", {"server_id": bx, "ip": "198.51.100.99"}, "nf"),
+        ("DELETE", "/api/v1/bgp/ips/{ip_id}"): ("DELETE", "/api/v1/bgp/ips/%d" % b["ip_id"], None, "nf"),
+        ("GET", "/api/v1/bgp/domains/{credential_id}"): ("GET", "/api/v1/bgp/domains/%d" % b["credential"], None, "nf"),
         ("GET", "/api/v1/uptime"): ("GET", "/api/v1/uptime?range=30d", None, "list"),
         ("GET", "/api/v1/servers/{server_id}/uptime"): ("GET", "/api/v1/servers/%d/uptime?range=7d" % bx, None, "nf"),
         ("GET", "/api/v1/servers"): ("GET", "/api/v1/servers", None, "list"),
@@ -170,6 +174,9 @@ def test_lists_in_a_do_show_a(world):
     assert all(m in text for m in A_MARKS), [m for m in A_MARKS if m not in text]
     assert x.get("/api/v1/settings").json()["cpu_warn"] == 77
     assert x.get("/api/v1/overview").json()["servers_total"] == 2
+    bgp = x.get("/api/v1/bgp").json()
+    assert {n["name"] for n in bgp["relays"] + bgp["exits"]} == {"alfa-relay", "alfa-exit"}
+    assert [(i["ip"], i["label"]) for i in bgp["exits"][0]["ips"]] == [("198.51.100.2", ""), ("198.51.100.20", "alfa-nic")]
 
 
 def test_switching_to_b_shows_only_b_and_a_ids_vanish(world):
@@ -182,7 +189,7 @@ def test_switching_to_b_shows_only_b_and_a_ids_vanish(world):
                                            "/api/v1/reports/changes", "/api/v1/issues/history?range=24h",
                                            "/api/v1/reports/relays", "/api/v1/reports/health",
                                            "/api/v1/reports/daily", "/api/v1/reports/capacity", "/api/v1/reports/availability",
-                                           "/api/v1/issues"))
+                                           "/api/v1/bgp", "/api/v1/issues"))
     assert not any(m in text for m in A_MARKS), [m for m in A_MARKS if m in text]
     assert "bee-relay" in text and "bee-twin" in text
     assert x.get("/api/v1/settings").json()["cpu_warn"] == 55

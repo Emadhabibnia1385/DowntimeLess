@@ -117,6 +117,7 @@ Only Telegram ids that are a member of some workspace can sign in; the first sig
 | `GET /servers/{id}/metrics?range=1h|24h|7d|30d` | time series |
 | `GET /servers/{id}/jobs`, `POST /servers/{id}/jobs` | whitelisted actions |
 | `GET /overview`, `GET /issues`, `GET /ping-matrix`, `GET /snapshot` | counts; current problems with evidence and a suggested next step; link matrix; the whole fleet in one secret-free JSON |
+| `GET /bgp`, `POST /bgp/ips`, `DELETE /bgp/ips/{id}`, `GET /bgp/domains/{credential_id}` | Iran relays against foreign servers: the edges the agents report (a relay DNAT or tunnel that names a foreign address) with the probe state of each, chains (the same between two non-relay servers, e.g. a foreign DNAT that forwards to another foreign server), the extra addresses an admin attached to a server (`server_ips`), addresses no server owns (named with the servers that point at them), and, for the owner, the read-only Cloudflare records of one stored token matched to the server behind each |
 | `GET /auth/workspaces`, `POST /auth/workspace` | my workspaces with my role; switch the session's workspace |
 | `GET/POST /members`, `PATCH/DELETE /members/{user_id}` | members of the current workspace (owner, signed in) |
 | `GET/POST/DELETE /keys` | API keys of the current workspace (owner). Token shown once, only a SHA-256 is stored |

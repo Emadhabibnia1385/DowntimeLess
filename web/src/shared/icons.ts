@@ -1,6 +1,7 @@
 // Solar icons (linear) through unplugin-icons: pick the name by meaning.
 export { default as AccountIcon } from "~icons/solar/user-circle-linear";
 export { default as AddIcon } from "~icons/solar/add-circle-linear";
+export { default as BgpIcon } from "~icons/solar/global-linear";
 export { default as BoltIcon } from "~icons/solar/bolt-linear";
 export { default as CodeIcon } from "~icons/solar/code-linear";
 export { default as DashboardIcon } from "~icons/solar/home-2-linear";

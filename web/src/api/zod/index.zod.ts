@@ -2,6 +2,7 @@ export * from "./agent/agent.zod";
 export * from "./assistant/assistant.zod";
 export * from "./auth/auth.zod";
 export * from "./automation/automation.zod";
+export * from "./bgp/bgp.zod";
 export * from "./categories/categories.zod";
 export * from "./checks/checks.zod";
 export * from "./credentials/credentials.zod";

@@ -489,6 +489,421 @@
         "title": "AvailabilityRow",
         "type": "object"
       },
+      "BgpChain": {
+        "properties": {
+          "from_id": {
+            "title": "From Id",
+            "type": "integer"
+          },
+          "ips": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Ips",
+            "type": "array"
+          },
+          "ports": {
+            "items": {
+              "type": "integer"
+            },
+            "title": "Ports",
+            "type": "array"
+          },
+          "to_id": {
+            "title": "To Id",
+            "type": "integer"
+          },
+          "via": {
+            "items": {
+              "enum": [
+                "dnat",
+                "tunnel"
+              ],
+              "type": "string"
+            },
+            "title": "Via",
+            "type": "array"
+          }
+        },
+        "required": [
+          "from_id",
+          "to_id",
+          "ips",
+          "via",
+          "ports"
+        ],
+        "title": "BgpChain",
+        "type": "object"
+      },
+      "BgpEdge": {
+        "properties": {
+          "exit_id": {
+            "title": "Exit Id",
+            "type": "integer"
+          },
+          "ips": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Ips",
+            "type": "array"
+          },
+          "loss_pct": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Loss Pct"
+          },
+          "ports": {
+            "items": {
+              "type": "integer"
+            },
+            "title": "Ports",
+            "type": "array"
+          },
+          "relay_id": {
+            "title": "Relay Id",
+            "type": "integer"
+          },
+          "rtt_ms": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Rtt Ms"
+          },
+          "state": {
+            "enum": [
+              "ok",
+              "degraded",
+              "broken",
+              "down",
+              "unknown"
+            ],
+            "title": "State",
+            "type": "string"
+          },
+          "tcp_fail_pct": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Tcp Fail Pct"
+          },
+          "tunnel_active": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Tunnel Active"
+          },
+          "verdict": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Verdict"
+          },
+          "via": {
+            "items": {
+              "enum": [
+                "dnat",
+                "tunnel"
+              ],
+              "type": "string"
+            },
+            "title": "Via",
+            "type": "array"
+          }
+        },
+        "required": [
+          "relay_id",
+          "exit_id",
+          "ips",
+          "via",
+          "ports",
+          "state",
+          "verdict",
+          "loss_pct",
+          "rtt_ms",
+          "tcp_fail_pct",
+          "tunnel_active"
+        ],
+        "title": "BgpEdge",
+        "type": "object"
+      },
+      "BgpIp": {
+        "properties": {
+          "id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Id"
+          },
+          "ip": {
+            "title": "Ip",
+            "type": "string"
+          },
+          "kind": {
+            "enum": [
+              "main",
+              "extra"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "label": {
+            "title": "Label",
+            "type": "string"
+          },
+          "peer_ids": {
+            "items": {
+              "type": "integer"
+            },
+            "title": "Peer Ids",
+            "type": "array"
+          }
+        },
+        "required": [
+          "id",
+          "ip",
+          "kind",
+          "label",
+          "peer_ids"
+        ],
+        "title": "BgpIp",
+        "type": "object"
+      },
+      "BgpMap": {
+        "properties": {
+          "chains": {
+            "items": {
+              "$ref": "#/components/schemas/BgpChain"
+            },
+            "title": "Chains",
+            "type": "array"
+          },
+          "edges": {
+            "items": {
+              "$ref": "#/components/schemas/BgpEdge"
+            },
+            "title": "Edges",
+            "type": "array"
+          },
+          "exits": {
+            "items": {
+              "$ref": "#/components/schemas/BgpNode"
+            },
+            "title": "Exits",
+            "type": "array"
+          },
+          "generated_at": {
+            "title": "Generated At",
+            "type": "integer"
+          },
+          "note": {
+            "title": "Note",
+            "type": "string"
+          },
+          "relays": {
+            "items": {
+              "$ref": "#/components/schemas/BgpNode"
+            },
+            "title": "Relays",
+            "type": "array"
+          },
+          "summary": {
+            "$ref": "#/components/schemas/BgpSummary"
+          },
+          "unassigned": {
+            "items": {
+              "$ref": "#/components/schemas/BgpUnassigned"
+            },
+            "title": "Unassigned",
+            "type": "array"
+          }
+        },
+        "required": [
+          "generated_at",
+          "relays",
+          "exits",
+          "edges",
+          "chains",
+          "unassigned",
+          "summary",
+          "note"
+        ],
+        "title": "BgpMap",
+        "type": "object"
+      },
+      "BgpNode": {
+        "properties": {
+          "country": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Country"
+          },
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "ips": {
+            "items": {
+              "$ref": "#/components/schemas/BgpIp"
+            },
+            "title": "Ips",
+            "type": "array"
+          },
+          "last_seen": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Seen"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "peer_ids": {
+            "items": {
+              "type": "integer"
+            },
+            "title": "Peer Ids",
+            "type": "array"
+          },
+          "public_ip": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Public Ip"
+          },
+          "role": {
+            "title": "Role",
+            "type": "string"
+          },
+          "status": {
+            "title": "Status",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "role",
+          "status",
+          "country",
+          "public_ip",
+          "last_seen",
+          "ips",
+          "peer_ids"
+        ],
+        "title": "BgpNode",
+        "type": "object"
+      },
+      "BgpSummary": {
+        "properties": {
+          "broken": {
+            "title": "Broken",
+            "type": "integer"
+          },
+          "edges": {
+            "title": "Edges",
+            "type": "integer"
+          },
+          "exits": {
+            "title": "Exits",
+            "type": "integer"
+          },
+          "relays": {
+            "title": "Relays",
+            "type": "integer"
+          },
+          "unassigned": {
+            "title": "Unassigned",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "relays",
+          "exits",
+          "edges",
+          "broken",
+          "unassigned"
+        ],
+        "title": "BgpSummary",
+        "type": "object"
+      },
+      "BgpUnassigned": {
+        "properties": {
+          "ip": {
+            "title": "Ip",
+            "type": "string"
+          },
+          "ports": {
+            "items": {
+              "type": "integer"
+            },
+            "title": "Ports",
+            "type": "array"
+          },
+          "server_ids": {
+            "items": {
+              "type": "integer"
+            },
+            "title": "Server Ids",
+            "type": "array"
+          }
+        },
+        "required": [
+          "ip",
+          "server_ids",
+          "ports"
+        ],
+        "title": "BgpUnassigned",
+        "type": "object"
+      },
       "Briefing": {
         "properties": {
           "acknowledged": {
@@ -1647,6 +2062,177 @@
           "zone"
         ],
         "title": "DnsCfg",
+        "type": "object"
+      },
+      "DomainRecord": {
+        "properties": {
+          "content": {
+            "title": "Content",
+            "type": "string"
+          },
+          "ip": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ip"
+          },
+          "ip_label": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ip Label"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "proxied": {
+            "title": "Proxied",
+            "type": "boolean"
+          },
+          "server_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Server Id"
+          },
+          "server_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Server Name"
+          },
+          "type": {
+            "enum": [
+              "A",
+              "AAAA",
+              "CNAME"
+            ],
+            "title": "Type",
+            "type": "string"
+          },
+          "zone": {
+            "title": "Zone",
+            "type": "string"
+          }
+        },
+        "required": [
+          "name",
+          "type",
+          "content",
+          "proxied",
+          "zone",
+          "server_id",
+          "server_name",
+          "ip",
+          "ip_label"
+        ],
+        "title": "DomainRecord",
+        "type": "object"
+      },
+      "DomainServer": {
+        "properties": {
+          "proxied": {
+            "title": "Proxied",
+            "type": "integer"
+          },
+          "records": {
+            "title": "Records",
+            "type": "integer"
+          },
+          "server_id": {
+            "title": "Server Id",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "server_id",
+          "records",
+          "proxied"
+        ],
+        "title": "DomainServer",
+        "type": "object"
+      },
+      "DomainsOut": {
+        "properties": {
+          "by_server": {
+            "items": {
+              "$ref": "#/components/schemas/DomainServer"
+            },
+            "title": "By Server",
+            "type": "array"
+          },
+          "cached": {
+            "title": "Cached",
+            "type": "boolean"
+          },
+          "credential_id": {
+            "title": "Credential Id",
+            "type": "integer"
+          },
+          "errors": {
+            "additionalProperties": {
+              "type": "integer"
+            },
+            "title": "Errors",
+            "type": "object"
+          },
+          "generated_at": {
+            "title": "Generated At",
+            "type": "integer"
+          },
+          "records": {
+            "items": {
+              "$ref": "#/components/schemas/DomainRecord"
+            },
+            "title": "Records",
+            "type": "array"
+          },
+          "truncated": {
+            "title": "Truncated",
+            "type": "boolean"
+          },
+          "unmapped": {
+            "title": "Unmapped",
+            "type": "integer"
+          },
+          "zones": {
+            "title": "Zones",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "generated_at",
+          "credential_id",
+          "zones",
+          "records",
+          "by_server",
+          "unmapped",
+          "truncated",
+          "cached",
+          "errors"
+        ],
+        "title": "DomainsOut",
         "type": "object"
       },
       "EnrollRequest": {
@@ -3170,6 +3756,60 @@
           "expires_at"
         ],
         "title": "InviteOut",
+        "type": "object"
+      },
+      "IpIn": {
+        "properties": {
+          "ip": {
+            "maxLength": 45,
+            "minLength": 3,
+            "title": "Ip",
+            "type": "string"
+          },
+          "label": {
+            "default": "",
+            "maxLength": 40,
+            "title": "Label",
+            "type": "string"
+          },
+          "server_id": {
+            "title": "Server Id",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "server_id",
+          "ip"
+        ],
+        "title": "IpIn",
+        "type": "object"
+      },
+      "IpOut": {
+        "properties": {
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "ip": {
+            "title": "Ip",
+            "type": "string"
+          },
+          "label": {
+            "title": "Label",
+            "type": "string"
+          },
+          "server_id": {
+            "title": "Server Id",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "id",
+          "server_id",
+          "ip",
+          "label"
+        ],
+        "title": "IpOut",
         "type": "object"
       },
       "Issue": {
@@ -9241,6 +9881,226 @@
         "summary": "Put Recovery",
         "tags": [
           "automation"
+        ]
+      }
+    },
+    "/api/v1/bgp": {
+      "get": {
+        "description": "Iran relays against foreign servers: every address, and which relay is joined to which foreign server right now.",
+        "operationId": "bgp_map",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "authorization",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BgpMap"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Read Map",
+        "tags": [
+          "bgp"
+        ]
+      }
+    },
+    "/api/v1/bgp/domains/{credential_id}": {
+      "get": {
+        "description": "The Cloudflare records of one stored token, each matched to the server behind it. Read-only; cached for two minutes.",
+        "operationId": "bgp_domains",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "credential_id",
+            "required": true,
+            "schema": {
+              "title": "Credential Id",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "header",
+            "name": "authorization",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DomainsOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Read Domains",
+        "tags": [
+          "bgp"
+        ]
+      }
+    },
+    "/api/v1/bgp/ips": {
+      "post": {
+        "description": "Declare one more public address of a server, so DNAT targets, tunnel peers and DNS records of it map to that server.",
+        "operationId": "bgp_add_ip",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "authorization",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/IpIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/IpOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Add Ip",
+        "tags": [
+          "bgp"
+        ]
+      }
+    },
+    "/api/v1/bgp/ips/{ip_id}": {
+      "delete": {
+        "operationId": "bgp_delete_ip",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "ip_id",
+            "required": true,
+            "schema": {
+              "title": "Ip Id",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "header",
+            "name": "authorization",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Delete Ip",
+        "tags": [
+          "bgp"
         ]
       }
     },

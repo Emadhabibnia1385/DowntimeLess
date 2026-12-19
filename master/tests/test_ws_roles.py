@@ -77,6 +77,10 @@ MATRIX = [
     ("GET", "/api/v1/keys", None, "owner"),
     ("POST", "/api/v1/keys", {"name": "k", "scope": "read"}, "owner"),
     ("DELETE", "/api/v1/keys/{key}", None, "owner"),
+    ("GET", "/api/v1/bgp", None, "viewer"),
+    ("POST", "/api/v1/bgp/ips", {"server_id": 1, "ip": "198.51.100.50"}, "admin"),
+    ("DELETE", "/api/v1/bgp/ips/{sid}", None, "admin"),
+    ("GET", "/api/v1/bgp/domains/1", None, "owner"),
     ("GET", "/api/v1/members", None, "owner"),
     ("POST", "/api/v1/members", {"tg_id": 555, "role": "viewer"}, "owner"),
 ]

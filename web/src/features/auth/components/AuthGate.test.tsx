@@ -58,7 +58,7 @@ describe("AuthGate on the owner pages", () => {
 	});
 	afterEach(() => vi.unstubAllGlobals());
 
-	it.each(["/automation", "/assistant"])(
+	it.each(["/automation", "/assistant", "/bgp"])(
 		"sends a signed-out visitor of %s to /login without a loop",
 		async (path) => {
 			const router = signedOutRouter(path);
