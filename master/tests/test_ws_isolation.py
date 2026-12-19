@@ -9,7 +9,7 @@ from ws_world import A_MARKS, B_MARKS, build, dump, switch
 
 NOT_FOUND = {"server.not_found", "category.not_found", "key.not_found", "channel.not_found",
              "member.not_found", "issue.not_found", "ack.not_found", "member.invite_not_found", "credential.not_found",
-             "rule.not_found", "approval.not_found", "bgp.ip_not_found"}
+             "rule.not_found", "approval.not_found", "bgp.ip_not_found", "bgp.line_not_found"}
 
 
 @pytest.fixture
@@ -51,7 +51,10 @@ def requests_into_b(w):
         ("GET", "/api/v1/bgp"): ("GET", "/api/v1/bgp", None, "list"),
         ("POST", "/api/v1/bgp/ips"): ("POST", "/api/v1/bgp/ips", {"server_id": bx, "ip": "198.51.100.99"}, "nf"),
         ("DELETE", "/api/v1/bgp/ips/{ip_id}"): ("DELETE", "/api/v1/bgp/ips/%d" % b["ip_id"], None, "nf"),
-        ("GET", "/api/v1/bgp/domains/{credential_id}"): ("GET", "/api/v1/bgp/domains/%d" % b["credential"], None, "nf"),
+        ("PUT", "/api/v1/bgp/dns/source"): ("PUT", "/api/v1/bgp/dns/source", {"credential_id": b["credential"]}, "nf"),
+        ("POST", "/api/v1/bgp/dns/sync"): ("POST", "/api/v1/bgp/dns/sync", None, (409, "bgp.no_source")),
+        ("POST", "/api/v1/bgp/dns/lines"): ("POST", "/api/v1/bgp/dns/lines", {"name": "bee-edge.example.com", "ip": "203.0.113.2"}, (409, "bgp.no_source")),
+        ("DELETE", "/api/v1/bgp/dns/lines/{line_id}"): ("DELETE", "/api/v1/bgp/dns/lines/%d" % b["line"], None, "nf"),
         ("GET", "/api/v1/uptime"): ("GET", "/api/v1/uptime?range=30d", None, "list"),
         ("GET", "/api/v1/servers/{server_id}/uptime"): ("GET", "/api/v1/servers/%d/uptime?range=7d" % bx, None, "nf"),
         ("GET", "/api/v1/servers"): ("GET", "/api/v1/servers", None, "list"),

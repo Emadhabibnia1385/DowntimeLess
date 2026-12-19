@@ -2,7 +2,7 @@ import { Button, ConfirmDialog, EmptyState, SectionCard, toast } from "@nyxon/na
 import { useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { getBgpMapQueryKey, useBgpDeleteIp } from "@/api/generated/bgp/bgp";
-import type { BgpChain, BgpIp, BgpMap, BgpNode, DomainServer } from "@/api/generated/model";
+import type { BgpChain, BgpIp, BgpMap, BgpNode } from "@/api/generated/model";
 import { AddIcon, TrashIcon } from "@/shared/icons";
 import { IpText } from "@/shared/IpText";
 import { flagOf, formatNumber, t } from "@/strings";
@@ -66,15 +66,7 @@ function AddressRow({
 }
 
 // Each foreign server with its addresses and relays; admins attach more addresses here.
-export function ForeignPanel({
-	map,
-	canManage,
-	domains,
-}: {
-	map: BgpMap;
-	canManage: boolean;
-	domains: readonly DomainServer[] | undefined;
-}) {
+export function ForeignPanel({ map, canManage }: { map: BgpMap; canManage: boolean }) {
 	const queryClient = useQueryClient();
 	const [adding, setAdding] = useState<AddIpTarget | null>(null);
 	const [removing, setRemoving] = useState<number | null>(null);
@@ -101,10 +93,19 @@ export function ForeignPanel({
 								<div className="flex flex-col gap-1">
 									<IpText ip={entry.ip} />
 									<span className="text-xs text-muted">
-										{c.unassignedBy(
-											serverNames(entry.server_ids, servers),
-											entry.ports.map(formatNumber).join("، "),
-										)}
+										{[
+											entry.server_ids.length > 0
+												? c.unassignedBy(
+														serverNames(entry.server_ids, servers),
+														entry.ports.map(formatNumber).join("، "),
+													)
+												: null,
+											entry.domains.length > 0
+												? c.unassignedDomains(entry.domains.join("، "))
+												: null,
+										]
+											.filter(Boolean)
+											.join(" · ")}
 									</span>
 								</div>
 								{canManage ? (
@@ -121,7 +122,7 @@ export function ForeignPanel({
 				<EmptyState title={c.emptyForeignTitle} description={c.emptyForeign} />
 			) : (
 				map.exits.map((exit) => {
-					const count = domains?.find((d) => d.server_id === exit.id);
+					const behind = map.domains.filter((d) => d.exit_ids.includes(exit.id));
 					return (
 						<SectionCard
 							key={exit.id}
@@ -135,8 +136,11 @@ export function ForeignPanel({
 							}
 							description={[
 								c.exitSummary(formatNumber(exit.ips.length), formatNumber(exit.peer_ids.length)),
-								count
-									? c.domainCount(formatNumber(count.records), formatNumber(count.proxied))
+								behind.length > 0
+									? c.domainCount(
+											formatNumber(behind.length),
+											formatNumber(behind.filter((d) => d.proxied).length),
+										)
 									: null,
 							]
 								.filter(Boolean)

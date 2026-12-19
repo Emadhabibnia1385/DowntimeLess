@@ -1,1 +1,0 @@
-import{Ma as e,da as t,t as n}from"./auth-BuQjelTA.js";import{s as r}from"./index-Dt_pBQnH.js";var i=t(),a=e();function o(){let e=(0,i.c)(2),{redirect:t}=r.useSearch(),o;return e[0]===t?o=e[1]:(o=(0,a.jsx)(n,{redirect:t}),e[0]=t,e[1]=o),o}export{o as component};

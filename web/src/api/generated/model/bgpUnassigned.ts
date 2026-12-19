@@ -6,6 +6,7 @@
  */
 
 export interface BgpUnassigned {
+	domains: string[];
 	ip: string;
 	ports: number[];
 	server_ids: number[];

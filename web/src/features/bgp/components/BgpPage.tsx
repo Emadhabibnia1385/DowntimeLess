@@ -1,6 +1,5 @@
 import { EmptyState, PageHeader, SectionCard, StatCard, Tabs } from "@nyxon/nasim";
 import { useState } from "react";
-import { useBgpDomains } from "@/api/generated/bgp/bgp";
 import { useCredentialsList } from "@/api/generated/credentials/credentials";
 import { useCanManage, useRole } from "@/features/auth";
 import { Loadable } from "@/shared/Loadable";
@@ -8,6 +7,7 @@ import { useDocumentTitle } from "@/shared/useDocumentTitle";
 import { formatNumber, t } from "@/strings";
 import { useBgp } from "../api";
 import { ConnectionsTable } from "./ConnectionsTable";
+import { DomainLines } from "./DomainLines";
 import { DomainsPanel } from "./DomainsPanel";
 import { ForeignPanel } from "./ForeignPanel";
 import { TopologyDiagram } from "./TopologyDiagram";
@@ -20,15 +20,12 @@ const isTab = (id: string): id is Tab => (TABS as readonly string[]).includes(id
 export function BgpPage() {
 	useDocumentTitle(c.title);
 	const [tab, setTab] = useState<Tab>("connections");
-	const [picked, setPicked] = useState<number | null>(null);
+	const [picked, setPicked] = useState<string | null>(null);
 	const owner = useRole() === "owner";
 	const canManage = useCanManage();
 	const map = useBgp();
 	const credentials = useCredentialsList({ query: { enabled: owner } });
 	const tokens = (credentials.data ?? []).filter((item) => item.kind === "cloudflare");
-	const domains = useBgpDomains(picked ?? 0, {
-		query: { enabled: owner && picked !== null, staleTime: 120_000, retry: false },
-	});
 	return (
 		<div className="flex flex-col gap-6">
 			<PageHeader title={c.title} description={c.subtitle} />
@@ -50,8 +47,18 @@ export function BgpPage() {
 								/>
 							</div>
 							<SectionCard title={c.mapTitle}>
-								<TopologyDiagram map={data} />
+								<div id="bgp-map">
+									<TopologyDiagram map={data} picked={picked} onPick={setPicked} />
+								</div>
 							</SectionCard>
+							{picked?.startsWith("d:") ? (
+								<DomainLines
+									map={data}
+									name={picked.slice(2)}
+									canEdit={owner}
+									onClose={() => setPicked(null)}
+								/>
+							) : null}
 							<Tabs
 								label={c.tabsLabel}
 								selectedKey={tab}
@@ -67,30 +74,25 @@ export function BgpPage() {
 										label: data.summary.unassigned
 											? `${c.tabForeign} (${formatNumber(data.summary.unassigned)})`
 											: c.tabForeign,
+										content: <ForeignPanel map={data} canManage={canManage} />,
+									},
+									{
+										id: "domains",
+										label: c.tabDomains,
 										content: (
-											<ForeignPanel
+											<DomainsPanel
 												map={data}
-												canManage={canManage}
-												domains={domains.data?.by_server}
+												tokens={tokens}
+												isOwner={owner}
+												onShow={(name) => {
+													setPicked(`d:${name}`);
+													document
+														.getElementById("bgp-map")
+														?.scrollIntoView({ behavior: "smooth" });
+												}}
 											/>
 										),
 									},
-									...(owner
-										? [
-												{
-													id: "domains",
-													label: c.tabDomains,
-													content: (
-														<DomainsPanel
-															tokens={tokens}
-															picked={picked}
-															onPick={setPicked}
-															query={domains}
-														/>
-													),
-												},
-											]
-										: []),
 								]}
 							/>
 						</>

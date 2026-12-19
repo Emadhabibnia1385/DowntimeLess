@@ -535,6 +535,109 @@
         "title": "BgpChain",
         "type": "object"
       },
+      "BgpDns": {
+        "properties": {
+          "credential_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Credential Id"
+          },
+          "error": {
+            "enum": [
+              "",
+              "auth",
+              "http",
+              "incomplete"
+            ],
+            "title": "Error",
+            "type": "string"
+          },
+          "failed_zones": {
+            "title": "Failed Zones",
+            "type": "integer"
+          },
+          "label": {
+            "title": "Label",
+            "type": "string"
+          },
+          "records": {
+            "title": "Records",
+            "type": "integer"
+          },
+          "synced_at": {
+            "title": "Synced At",
+            "type": "integer"
+          },
+          "zones": {
+            "title": "Zones",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "credential_id",
+          "label",
+          "synced_at",
+          "error",
+          "zones",
+          "failed_zones",
+          "records"
+        ],
+        "title": "BgpDns",
+        "type": "object"
+      },
+      "BgpDomain": {
+        "properties": {
+          "exit_ids": {
+            "items": {
+              "type": "integer"
+            },
+            "title": "Exit Ids",
+            "type": "array"
+          },
+          "lines": {
+            "items": {
+              "$ref": "#/components/schemas/BgpLine"
+            },
+            "title": "Lines",
+            "type": "array"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "proxied": {
+            "title": "Proxied",
+            "type": "boolean"
+          },
+          "relay_ids": {
+            "items": {
+              "type": "integer"
+            },
+            "title": "Relay Ids",
+            "type": "array"
+          },
+          "zone": {
+            "title": "Zone",
+            "type": "string"
+          }
+        },
+        "required": [
+          "name",
+          "zone",
+          "proxied",
+          "lines",
+          "relay_ids",
+          "exit_ids"
+        ],
+        "title": "BgpDomain",
+        "type": "object"
+      },
       "BgpEdge": {
         "properties": {
           "exit_id": {
@@ -700,6 +803,68 @@
         "title": "BgpIp",
         "type": "object"
       },
+      "BgpLine": {
+        "properties": {
+          "content": {
+            "title": "Content",
+            "type": "string"
+          },
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "ip": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ip"
+          },
+          "proxied": {
+            "title": "Proxied",
+            "type": "boolean"
+          },
+          "server_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Server Id"
+          },
+          "ttl": {
+            "title": "Ttl",
+            "type": "integer"
+          },
+          "type": {
+            "enum": [
+              "A",
+              "AAAA",
+              "CNAME"
+            ],
+            "title": "Type",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "type",
+          "content",
+          "proxied",
+          "ttl",
+          "server_id",
+          "ip"
+        ],
+        "title": "BgpLine",
+        "type": "object"
+      },
       "BgpMap": {
         "properties": {
           "chains": {
@@ -707,6 +872,16 @@
               "$ref": "#/components/schemas/BgpChain"
             },
             "title": "Chains",
+            "type": "array"
+          },
+          "dns": {
+            "$ref": "#/components/schemas/BgpDns"
+          },
+          "domains": {
+            "items": {
+              "$ref": "#/components/schemas/BgpDomain"
+            },
+            "title": "Domains",
             "type": "array"
           },
           "edges": {
@@ -756,6 +931,8 @@
           "edges",
           "chains",
           "unassigned",
+          "domains",
+          "dns",
           "summary",
           "note"
         ],
@@ -877,6 +1054,13 @@
       },
       "BgpUnassigned": {
         "properties": {
+          "domains": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Domains",
+            "type": "array"
+          },
           "ip": {
             "title": "Ip",
             "type": "string"
@@ -899,7 +1083,8 @@
         "required": [
           "ip",
           "server_ids",
-          "ports"
+          "ports",
+          "domains"
         ],
         "title": "BgpUnassigned",
         "type": "object"
@@ -2062,177 +2247,6 @@
           "zone"
         ],
         "title": "DnsCfg",
-        "type": "object"
-      },
-      "DomainRecord": {
-        "properties": {
-          "content": {
-            "title": "Content",
-            "type": "string"
-          },
-          "ip": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Ip"
-          },
-          "ip_label": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Ip Label"
-          },
-          "name": {
-            "title": "Name",
-            "type": "string"
-          },
-          "proxied": {
-            "title": "Proxied",
-            "type": "boolean"
-          },
-          "server_id": {
-            "anyOf": [
-              {
-                "type": "integer"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Server Id"
-          },
-          "server_name": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Server Name"
-          },
-          "type": {
-            "enum": [
-              "A",
-              "AAAA",
-              "CNAME"
-            ],
-            "title": "Type",
-            "type": "string"
-          },
-          "zone": {
-            "title": "Zone",
-            "type": "string"
-          }
-        },
-        "required": [
-          "name",
-          "type",
-          "content",
-          "proxied",
-          "zone",
-          "server_id",
-          "server_name",
-          "ip",
-          "ip_label"
-        ],
-        "title": "DomainRecord",
-        "type": "object"
-      },
-      "DomainServer": {
-        "properties": {
-          "proxied": {
-            "title": "Proxied",
-            "type": "integer"
-          },
-          "records": {
-            "title": "Records",
-            "type": "integer"
-          },
-          "server_id": {
-            "title": "Server Id",
-            "type": "integer"
-          }
-        },
-        "required": [
-          "server_id",
-          "records",
-          "proxied"
-        ],
-        "title": "DomainServer",
-        "type": "object"
-      },
-      "DomainsOut": {
-        "properties": {
-          "by_server": {
-            "items": {
-              "$ref": "#/components/schemas/DomainServer"
-            },
-            "title": "By Server",
-            "type": "array"
-          },
-          "cached": {
-            "title": "Cached",
-            "type": "boolean"
-          },
-          "credential_id": {
-            "title": "Credential Id",
-            "type": "integer"
-          },
-          "errors": {
-            "additionalProperties": {
-              "type": "integer"
-            },
-            "title": "Errors",
-            "type": "object"
-          },
-          "generated_at": {
-            "title": "Generated At",
-            "type": "integer"
-          },
-          "records": {
-            "items": {
-              "$ref": "#/components/schemas/DomainRecord"
-            },
-            "title": "Records",
-            "type": "array"
-          },
-          "truncated": {
-            "title": "Truncated",
-            "type": "boolean"
-          },
-          "unmapped": {
-            "title": "Unmapped",
-            "type": "integer"
-          },
-          "zones": {
-            "title": "Zones",
-            "type": "integer"
-          }
-        },
-        "required": [
-          "generated_at",
-          "credential_id",
-          "zones",
-          "records",
-          "by_server",
-          "unmapped",
-          "truncated",
-          "cached",
-          "errors"
-        ],
-        "title": "DomainsOut",
         "type": "object"
       },
       "EnrollRequest": {
@@ -4877,6 +4891,100 @@
           }
         },
         "title": "Latest",
+        "type": "object"
+      },
+      "LineIn": {
+        "properties": {
+          "ip": {
+            "maxLength": 45,
+            "minLength": 3,
+            "title": "Ip",
+            "type": "string"
+          },
+          "name": {
+            "maxLength": 253,
+            "minLength": 1,
+            "title": "Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "name",
+          "ip"
+        ],
+        "title": "LineIn",
+        "type": "object"
+      },
+      "LineOut": {
+        "properties": {
+          "content": {
+            "title": "Content",
+            "type": "string"
+          },
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "ip": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ip"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "proxied": {
+            "title": "Proxied",
+            "type": "boolean"
+          },
+          "server_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Server Id"
+          },
+          "ttl": {
+            "title": "Ttl",
+            "type": "integer"
+          },
+          "type": {
+            "enum": [
+              "A",
+              "AAAA",
+              "CNAME"
+            ],
+            "title": "Type",
+            "type": "string"
+          },
+          "zone": {
+            "title": "Zone",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "zone",
+          "type",
+          "content",
+          "proxied",
+          "ttl",
+          "server_id",
+          "ip"
+        ],
+        "title": "LineOut",
         "type": "object"
       },
       "LinkConfirm": {
@@ -7791,6 +7899,26 @@
         "title": "Service",
         "type": "object"
       },
+      "SourceIn": {
+        "properties": {
+          "credential_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Credential Id"
+          }
+        },
+        "required": [
+          "credential_id"
+        ],
+        "title": "SourceIn",
+        "type": "object"
+      },
       "StartResult": {
         "properties": {
           "challenge_id": {
@@ -9934,20 +10062,183 @@
         ]
       }
     },
-    "/api/v1/bgp/domains/{credential_id}": {
-      "get": {
-        "description": "The Cloudflare records of one stored token, each matched to the server behind it. Read-only; cached for two minutes.",
-        "operationId": "bgp_domains",
+    "/api/v1/bgp/dns/lines": {
+      "post": {
+        "description": "Point a fleet domain at one more address of the workspace's servers: creates one A or AAAA record in Cloudflare.",
+        "operationId": "bgp_add_line",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "authorization",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/LineIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LineOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Add Line",
+        "tags": [
+          "bgp"
+        ]
+      }
+    },
+    "/api/v1/bgp/dns/lines/{line_id}": {
+      "delete": {
+        "description": "Remove one line of a fleet domain from Cloudflare. Never the last line of a name, never one an automatic rule manages.",
+        "operationId": "bgp_delete_line",
         "parameters": [
           {
             "in": "path",
-            "name": "credential_id",
+            "name": "line_id",
             "required": true,
             "schema": {
-              "title": "Credential Id",
+              "title": "Line Id",
               "type": "integer"
             }
           },
+          {
+            "in": "header",
+            "name": "authorization",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Delete Line",
+        "tags": [
+          "bgp"
+        ]
+      }
+    },
+    "/api/v1/bgp/dns/source": {
+      "put": {
+        "description": "Follow the records of one stored Cloudflare account (or none); the first read happens now, the next ones every ten minutes.",
+        "operationId": "bgp_dns_source",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "authorization",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SourceIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BgpDns"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Set Source",
+        "tags": [
+          "bgp"
+        ]
+      }
+    },
+    "/api/v1/bgp/dns/sync": {
+      "post": {
+        "description": "Read the followed Cloudflare account again now (read-only).",
+        "operationId": "bgp_dns_sync",
+        "parameters": [
           {
             "in": "header",
             "name": "authorization",
@@ -9970,7 +10261,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/DomainsOut"
+                  "$ref": "#/components/schemas/BgpDns"
                 }
               }
             },
@@ -9987,7 +10278,7 @@
             "description": "Validation Error"
           }
         },
-        "summary": "Read Domains",
+        "summary": "Sync Now",
         "tags": [
           "bgp"
         ]

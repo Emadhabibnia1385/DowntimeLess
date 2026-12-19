@@ -17,7 +17,7 @@ A_IPS = {"alfa-relay": "198.51.100.1", "alfa-exit": "198.51.100.2"}
 B_IPS = {"bee-relay": "203.0.113.1", "bee-exit": "203.0.113.2", "bee-twin": "198.51.100.2"}
 A_MARKS = ("alfa-relay", "alfa-exit", "A-cat", "A-key", "-1001111111111", "A-incident", "A-chan")
 B_MARKS = ("bee-relay", "bee-exit", "bee-twin", "203.0.113.", "B-cat", "B-key", "-1002222222222",
-           "B-incident", "B-chan", "bee-box", "bee_invitee", "B-cf", "bee-secret", "bee-nic")
+           "B-incident", "B-chan", "bee-box", "bee_invitee", "B-cf", "bee-secret", "bee-nic", "bee-edge")
 # tables of the host checks: every row carries workspace_id
 CHECK_TABLES = ("listener_baseline", "check_state", "check_ignores")
 
@@ -121,13 +121,21 @@ def _fill(client, ws, prefix, ips, chat):
     for sid in ids.values():
         for k in range(3):
             db.execute("INSERT INTO metrics (server_id, ts, cpu, rx_delta, tx_delta) VALUES (?,?,?,?,?)", (sid, now - 600 - k * 60, 10.0, rx, 2 * rx))
+    line = None
+    if prefix == "B":  # a followed account and a snapshot; A has none, so a sync from A never reaches the network
+        db.execute("INSERT INTO dns_source (workspace_id, credential_id, synced_at) VALUES (?,?,?)", (ws, cred.json()["id"], now))
+        for n in (1, 2):
+            line = db.execute(
+                "INSERT INTO dns_records (workspace_id, credential_id, zone_id, zone, record_id, name, type, content, proxied, ttl) "
+                "VALUES (?,?,?,?,?,?,?,?,?,?)",
+                (ws, cred.json()["id"], "zone-bee", "bee.example.com", "bee-rec-%d" % n, "bee-edge.example.com", "A", ips[exit_], 0, 1)).lastrowid
     db.execute("INSERT INTO alert_state (workspace_id, key, level) VALUES (?,?,?)", (ws, "server:%d:disk" % ids[exit_], "warning"))
     db.execute("INSERT INTO flapping (workspace_id, key, since) VALUES (?,?,?)", (ws, prefix + "-flap", now))
     db.execute("INSERT INTO issue_acks (workspace_id, key, mode, severity, note, created_at) VALUES (?,?,'always','warning',?,?)",
                (ws, "server:%d:disk" % ids[exit_], prefix + "-incident", now))
     db.close()
     return {"servers": ids, "agent_keys": keys, "category": cat, "key": key["id"], "key_token": key["token"], "channel": chan,
-            "job": job, "invite": inv, "credential": cred.json()["id"], "ip_id": nic.json()["id"],
+            "job": job, "invite": inv, "credential": cred.json()["id"], "ip_id": nic.json()["id"], "line": line,
             "rule": rule.json()["id"], "approval": approval}
 
 
@@ -160,7 +168,7 @@ def dump(ws):
         out = {}
         for table in ("servers", "categories", "settings", "api_keys", "telegram_channels", "rule_routes",
                       "incidents", "events", "alert_state", "flapping", "issue_acks", "workspace_invites", "probe_ports",
-                      "credentials", "automation_rules", "approvals", "automation_log", "server_ips"):
+                      "credentials", "automation_rules", "approvals", "automation_log", "server_ips", "dns_source", "dns_records"):
             out[table] = sorted(tuple(r) for r in db.execute("SELECT * FROM %s WHERE workspace_id=?" % table, (ws,)))
         for table in CHECK_TABLES:
             out[table] = sorted(tuple(r) for r in db.execute("SELECT * FROM %s WHERE workspace_id=?" % table, (ws,)))

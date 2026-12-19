@@ -3,7 +3,7 @@ import { createMemoryHistory, createRouter } from "@tanstack/react-router";
 import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import type { BgpMap, BgpNode, CredentialOut, DomainsOut, UserOut } from "@/api/generated/model";
+import type { BgpDns, BgpMap, BgpNode, CredentialOut, UserOut } from "@/api/generated/model";
 import { AppProviders } from "@/app/providers";
 import { routeTree } from "@/routeTree.gen";
 import { formatNumber } from "@/strings";
@@ -32,6 +32,16 @@ const node = (id: number, name: string, over: Partial<BgpNode> = {}): BgpNode =>
 	peer_ids: [],
 	...over,
 });
+
+const NO_DNS: BgpDns = {
+	credential_id: null,
+	label: "",
+	synced_at: 0,
+	error: "",
+	zones: 0,
+	failed_zones: 0,
+	records: 0,
+};
 
 const MAP: BgpMap = {
 	generated_at: 1,
@@ -71,7 +81,9 @@ const MAP: BgpMap = {
 		},
 	],
 	chains: [],
-	unassigned: [{ ip: "46.225.32.106", server_ids: [1], ports: [21001] }],
+	unassigned: [{ ip: "46.225.32.106", server_ids: [1], ports: [21001], domains: [] }],
+	domains: [],
+	dns: NO_DNS,
 	summary: { relays: 1, exits: 1, edges: 1, broken: 1, unassigned: 1 },
 };
 
@@ -88,39 +100,47 @@ const CLOUD: CredentialOut = {
 	in_use: 0,
 };
 
-const DOMAINS: DomainsOut = {
-	generated_at: 1,
+const FOLLOWED: BgpDns = {
 	credential_id: 5,
+	label: "اصلی",
+	synced_at: 1_700_000_000,
+	error: "",
 	zones: 2,
-	records: [
+	failed_zones: 0,
+	records: 8,
+};
+
+const line = (id: number, content: string, serverId: number | null) => ({
+	id,
+	type: "A" as const,
+	content,
+	proxied: true,
+	ttl: 1,
+	server_id: serverId,
+	ip: serverId === null ? null : content,
+});
+
+// two relays behind one domain, the first reaching the foreign server
+const WITH_DOMAINS: BgpMap = {
+	...MAP,
+	relays: [
+		...MAP.relays,
+		node(2, "iran-arno", { role: "relay", country: "IR", public_ip: "203.0.113.2", peer_ids: [] }),
+	],
+	unassigned: [
+		{ ip: "46.225.32.106", server_ids: [1], ports: [21001], domains: ["nl.example.com"] },
+	],
+	domains: [
 		{
-			name: "a.example.com",
-			type: "A",
-			content: "198.51.100.2",
-			proxied: true,
+			name: "nl.example.com",
 			zone: "example.com",
-			server_id: 3,
-			server_name: "nl-1",
-			ip: "198.51.100.2",
-			ip_label: null,
-		},
-		{
-			name: "b.example.net",
-			type: "A",
-			content: "192.0.2.77",
-			proxied: false,
-			zone: "example.net",
-			server_id: null,
-			server_name: null,
-			ip: null,
-			ip_label: null,
+			proxied: true,
+			lines: [line(11, "203.0.113.1", 1), line(12, "203.0.113.2", 2)],
+			relay_ids: [1, 2],
+			exit_ids: [3],
 		},
 	],
-	by_server: [{ server_id: 3, records: 1, proxied: 1 }],
-	unmapped: 1,
-	truncated: false,
-	cached: false,
-	errors: {},
+	dns: FOLLOWED,
 };
 
 type Call = { method: string; url: string; body: unknown };
@@ -133,17 +153,20 @@ function boot(role = "owner", map: BgpMap = MAP, tokens: CredentialOut[] = [CLOU
 			const url = String(input);
 			const method = init?.method ?? "GET";
 			calls.push({ method, url, body: init?.body ? JSON.parse(String(init.body)) : null });
+			if (method === "DELETE") return new Response(null, { status: 204 });
 			const body = url.endsWith("/auth/me")
 				? me(role)
 				: url.endsWith("/bgp/ips") && method === "POST"
 					? { id: 10, server_id: 3, ip: "46.225.32.106", label: "" }
-					: url.includes("/bgp/domains/")
-						? DOMAINS
-						: url.endsWith("/bgp")
-							? map
-							: url.endsWith("/credentials")
-								? tokens
-								: [];
+					: url.endsWith("/bgp/dns/lines")
+						? { ...line(13, "198.51.100.2", 3), name: "nl.example.com", zone: "example.com" }
+						: url.includes("/bgp/dns/")
+							? FOLLOWED
+							: url.endsWith("/bgp")
+								? map
+								: url.endsWith("/credentials")
+									? tokens
+									: [];
 			return new Response(JSON.stringify(body), {
 				status: method === "POST" ? 201 : 200,
 				headers: { "Content-Type": "application/json" },
@@ -251,25 +274,124 @@ describe("the BGP page", () => {
 		expect(screen.queryByRole("button", { name: "افزودن آدرس" })).toBeNull();
 		expect(screen.queryByRole("button", { name: "حذف آدرس" })).toBeNull();
 		expect(screen.queryByRole("button", { name: "اختصاص به سرور" })).toBeNull();
-		expect(screen.queryByRole("tab", { name: /Cloudflare/ })).toBeNull();
 	});
 
-	it("loads the Cloudflare records only when the owner asks, and filters those behind Cloudflare", async () => {
-		const calls = boot();
-		await userEvent.click(await screen.findByRole("tab", { name: /Cloudflare/ }));
-		expect(calls.some((c) => c.url.includes("/bgp/domains/"))).toBe(false);
-		await userEvent.click(await screen.findByRole("button", { name: /بارگیری با «اصلی»/ }));
-		const table = await screen.findByRole("table", { name: /رکوردهای DNS/ });
-		expect(within(table).getByText("a.example.com")).toBeTruthy();
-		expect(within(table).getByText("b.example.net")).toBeTruthy();
-		await userEvent.click(screen.getByRole("tab", { name: "پشت Cloudflare" }));
-		await waitFor(() => expect(screen.queryByText("b.example.net")).toBeNull());
-		expect(screen.getByText("a.example.com")).toBeTruthy();
+	it("draws a domain next to its relays and opens its lines when it is picked", async () => {
+		boot("viewer", WITH_DOMAINS);
+		const figure = await screen.findByRole("figure", { name: /نمودار اتصال/ });
+		const box = within(figure).getByRole("button", { name: /nl\.example\.com/ });
+		await userEvent.click(box);
+		const panel = await screen.findByRole("region", { name: /خط‌های nl\.example\.com/ });
+		expect(within(panel).getByText("203.0.113.2")).toBeTruthy();
+		expect(within(panel).getByText("iran-arno")).toBeTruthy();
+		expect(within(panel).queryByRole("button", { name: "حذف خط" })).toBeNull();
+		expect(within(panel).queryByRole("button", { name: "افزودن خط" })).toBeNull();
+		expect(within(panel).getByText(/فقط برای مالک/)).toBeTruthy();
+	});
+
+	it("lets the owner remove one line of a domain only after confirming", async () => {
+		const calls = boot("owner", WITH_DOMAINS);
+		await userEvent.click(await screen.findByRole("button", { name: /nl\.example\.com/ }));
+		const panel = await screen.findByRole("region", { name: /خط‌های nl\.example\.com/ });
+		await userEvent.click(
+			within(panel).getAllByRole("button", { name: "حذف خط" })[1] as HTMLElement,
+		);
+		const dialog = await screen.findByRole("alertdialog", { name: /این خط از Cloudflare/ });
+		expect(within(dialog).getByText(/203\.0\.113\.2/)).toBeTruthy();
+		expect(calls.some((c) => c.method === "DELETE")).toBe(false);
+		await userEvent.click(within(dialog).getByRole("button", { name: "حذف خط" }));
+		await waitFor(() =>
+			expect(calls.some((c) => c.method === "DELETE" && c.url.endsWith("/bgp/dns/lines/12"))).toBe(
+				true,
+			),
+		);
+	});
+
+	it("never offers to remove the only line of a domain", async () => {
+		const single: BgpMap = {
+			...WITH_DOMAINS,
+			domains: [
+				{
+					name: "nl.example.com",
+					zone: "example.com",
+					proxied: true,
+					lines: [line(11, "203.0.113.1", 1)],
+					relay_ids: [1],
+					exit_ids: [3],
+				},
+			],
+		};
+		boot("owner", single);
+		await userEvent.click(await screen.findByRole("button", { name: /nl\.example\.com/ }));
+		const panel = await screen.findByRole("region", { name: /خط‌های nl\.example\.com/ });
+		const remove = within(panel).getByRole("button", { name: "حذف خط" }) as HTMLButtonElement;
+		expect(remove.disabled).toBe(true);
+		expect(within(panel).getByText("آخرین خط است و حذف نمی‌شود")).toBeTruthy();
+	});
+
+	it("adds a line by picking a server address and sends the domain and the address", async () => {
+		const calls = boot("owner", WITH_DOMAINS);
+		await userEvent.click(await screen.findByRole("button", { name: /nl\.example\.com/ }));
+		const panel = await screen.findByRole("region", { name: /خط‌های nl\.example\.com/ });
+		await userEvent.click(within(panel).getByRole("button", { name: "افزودن خط" }));
+		const dialog = await screen.findByRole("dialog");
+		await userEvent.click(within(dialog).getByRole("button", { name: /آدرس سرور/ }));
+		await userEvent.click(await screen.findByRole("option", { name: /198\.51\.100\.2$/ }));
+		await userEvent.click(within(dialog).getByRole("button", { name: "ساخت رکورد" }));
+		await waitFor(() =>
+			expect(
+				calls.find((c) => c.method === "POST" && c.url.endsWith("/bgp/dns/lines"))?.body,
+			).toEqual({
+				name: "nl.example.com",
+				ip: "198.51.100.2",
+			}),
+		);
+	});
+
+	it("lets the owner follow a Cloudflare account and read it now", async () => {
+		const calls = boot("owner");
+		await userEvent.click(await screen.findByRole("tab", { name: /دامنه‌ها و Cloudflare/ }));
+		await userEvent.click(await screen.findByRole("button", { name: /دنبال کردن «اصلی»/ }));
+		await waitFor(() =>
+			expect(
+				calls.find((c) => c.method === "PUT" && c.url.endsWith("/bgp/dns/source"))?.body,
+			).toEqual({
+				credential_id: 5,
+			}),
+		);
+	});
+
+	it("shows everyone the followed account, its domains and when it was read", async () => {
+		const calls = boot("viewer", WITH_DOMAINS);
+		await userEvent.click(await screen.findByRole("tab", { name: /دامنه‌ها و Cloudflare/ }));
+		expect(await screen.findByText("حساب دنبال‌شده: «اصلی»")).toBeTruthy();
+		const table = await screen.findByRole("table", { name: /دامنه‌های ناوگان/ });
+		expect(within(table).getByText("nl.example.com")).toBeTruthy();
+		expect(within(table).getByText("iran-sepehr، iran-arno")).toBeTruthy();
+		expect(screen.queryByRole("button", { name: "همگام‌سازی حالا" })).toBeNull();
+		expect(screen.queryByRole("button", { name: /دنبال کردن «/ })).toBeNull();
+		expect(calls.some((c) => c.method === "POST" || c.method === "PUT")).toBe(false);
+	});
+
+	it("reads the account again when the owner presses sync, and warns when Cloudflare refused the token", async () => {
+		const calls = boot("owner", { ...WITH_DOMAINS, dns: { ...FOLLOWED, error: "auth" } });
+		await userEvent.click(await screen.findByRole("tab", { name: /دامنه‌ها و Cloudflare/ }));
+		expect(await screen.findByText(/توکن رد شد/)).toBeTruthy();
+		await userEvent.click(screen.getByRole("button", { name: "همگام‌سازی حالا" }));
+		await waitFor(() =>
+			expect(calls.some((c) => c.method === "POST" && c.url.endsWith("/bgp/dns/sync"))).toBe(true),
+		);
+	});
+
+	it("names the domains that point at an address no server owns", async () => {
+		boot("admin", WITH_DOMAINS);
+		await userEvent.click(await screen.findByRole("tab", { name: /سرورهای خارج و آدرس‌ها/ }));
+		expect(await screen.findByText(/در دامنه‌های: nl\.example\.com/)).toBeTruthy();
 	});
 
 	it("points the owner without a Cloudflare token to the keys", async () => {
 		boot("owner", MAP, []);
-		await userEvent.click(await screen.findByRole("tab", { name: /Cloudflare/ }));
+		await userEvent.click(await screen.findByRole("tab", { name: /دامنه‌ها و Cloudflare/ }));
 		expect(await screen.findByText("توکن Cloudflare ذخیره نشده")).toBeTruthy();
 		expect(screen.getByRole("link", { name: "رفتن به کلیدها" })).toBeTruthy();
 	});

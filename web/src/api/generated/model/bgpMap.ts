@@ -5,6 +5,8 @@
  * OpenAPI spec version: 0.1.0
  */
 import type { BgpChain } from "./bgpChain";
+import type { BgpDns } from "./bgpDns";
+import type { BgpDomain } from "./bgpDomain";
 import type { BgpEdge } from "./bgpEdge";
 import type { BgpNode } from "./bgpNode";
 import type { BgpSummary } from "./bgpSummary";
@@ -12,6 +14,8 @@ import type { BgpUnassigned } from "./bgpUnassigned";
 
 export interface BgpMap {
 	chains: BgpChain[];
+	dns: BgpDns;
+	domains: BgpDomain[];
 	edges: BgpEdge[];
 	exits: BgpNode[];
 	generated_at: number;

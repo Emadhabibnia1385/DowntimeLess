@@ -60,7 +60,7 @@ curl -fsSL https://panel.example.com/agent/install.sh | sudo bash -s -- --master
 - **Link matrix.** Every server pings every other one; a cut relay-to-exit link shows up with loss and latency.
 - **Problems, not just numbers.** `/issues` lists what is wrong with evidence and a suggested next step in Persian.
 - **Telegram.** Login approval, offline and recovery alerts, and a channel for the developer log.
-- **BGP map.** Iran relays on one side, foreign servers on the other, one line per DNAT or tunnel the agents report, coloured by the probe state; several addresses per foreign server, and the Cloudflare records (proxied or direct) behind each of them, read-only.
+- **BGP map.** Iran relays on one side, foreign servers on the other, one line per DNAT or tunnel the agents report, coloured by the probe state; several addresses per foreign server, and a third column of Cloudflare domains drawn to the relays behind them. The followed account is read every ten minutes; the owner can add or remove one line (one DNS record) of a domain, never the last one.
 - **Uptime.** Availability for 24 h, 7 d and 30 d from three separate sources (agent heartbeat, real service connections, ping), with outages, percentiles and honest "partial coverage" notes.
 - **Recovery rules (owner only).** Restart one named service after a human approval, or move one Cloudflare DNS record (A/AAAA/CNAME) away from a dead server: preview and dry-run first, never the last healthy record, flap-guarded and logged. Keys live in an encrypted vault. See [docs/AUTOMATION.fa.md](docs/AUTOMATION.fa.md).
 - **Safe actions.** Ping, TCP checks and speed tests run from any agent. Upgrade and reboot exist only behind a per-server permission level and a signed-in human.

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
-import type { BgpEdge, BgpIp, BgpMap, BgpNode } from "@/api/generated/model";
-import { computeLayout, exitHeight, HEAD_H, reachable, RELAY_H, ROW_H } from "./layout";
+import type { BgpDomain, BgpEdge, BgpIp, BgpMap, BgpNode } from "@/api/generated/model";
+import { computeLayout, DOMAIN_H, exitHeight, HEAD_H, reachable, RELAY_H, ROW_H } from "./layout";
 
 const ip = (address: string, over: Partial<BgpIp> = {}): BgpIp => ({
 	id: null,
@@ -50,6 +50,16 @@ const map = (over: Partial<BgpMap>): BgpMap => ({
 	exits: [],
 	edges: [],
 	chains: [],
+	domains: [],
+	dns: {
+		credential_id: null,
+		label: "",
+		synced_at: 0,
+		error: "",
+		zones: 0,
+		failed_zones: 0,
+		records: 0,
+	},
 	unassigned: [],
 	note: "",
 	summary: { relays: 0, exits: 0, edges: 0, broken: 0, unassigned: 0 },
@@ -62,7 +72,9 @@ describe("computeLayout", () => {
 			height: 0,
 			relays: [],
 			exits: [],
+			domains: [],
 			links: [],
+			domainLinks: [],
 		});
 	});
 
@@ -143,6 +155,77 @@ describe("computeLayout", () => {
 	it("keeps both columns inside a narrow drawing", () => {
 		const layout = computeLayout(map({ relays: [node(1)], exits: [node(2)] }), 320, true);
 		expect(layout.relays[0]?.w).toBeGreaterThanOrEqual(150);
+	});
+});
+
+const domain = (name: string, relays: number[], exits: number[] = []): BgpDomain => ({
+	name,
+	zone: "example.com",
+	proxied: true,
+	lines: [],
+	relay_ids: relays,
+	exit_ids: exits,
+});
+
+describe("computeLayout with domains", () => {
+	const m = map({
+		relays: [node(1), node(2)],
+		exits: [node(10)],
+		edges: [edge(1, 10, ["a"])],
+		domains: [
+			domain("b.example.com", [2]),
+			domain("a.example.com", [1, 2], [10]),
+			domain("lone.example.com", []),
+		],
+	});
+
+	it("adds a third column on the start side with the domains that reach a relay, and none for the rest", () => {
+		const layout = computeLayout(m, 900, true);
+		expect(layout.domains.map((box) => box.name)).toEqual(["a.example.com", "b.example.com"]);
+		const [first] = layout.domains;
+		const relay = layout.relays[0];
+		const exit = layout.exits[0];
+		expect(first?.x).toBe(900 - (first?.w ?? 0));
+		expect(exit?.x).toBe(0);
+		expect((relay?.x ?? 0) > (exit?.x ?? 0) && (relay?.x ?? 0) < (first?.x ?? 0)).toBe(true);
+		expect(layout.domains[1]?.y).toBe(DOMAIN_H + 14);
+	});
+
+	it("draws one curve per domain line to the middle of the relay's box", () => {
+		const layout = computeLayout(m, 900, true);
+		expect(layout.domainLinks.map((link) => link.key)).toEqual([
+			"a.example.com-1",
+			"a.example.com-2",
+			"b.example.com-2",
+		]);
+		const end = (d: string | undefined) => Number(d?.split(" ").at(-1));
+		expect(end(layout.domainLinks[0]?.d)).toBe(RELAY_H / 2);
+		expect(end(layout.domainLinks[1]?.d)).toBe(RELAY_H + 14 + RELAY_H / 2);
+	});
+
+	it("keeps the two-column layout when no domain reaches a relay", () => {
+		const layout = computeLayout(
+			map({ relays: [node(1)], exits: [node(10)], domains: [domain("x.com", [])] }),
+			600,
+			true,
+		);
+		expect(layout.domains).toEqual([]);
+		expect(layout.relays[0]?.x).toBe(600 - (layout.relays[0]?.w ?? 0));
+	});
+
+	it("lights a domain's relays and the foreign servers behind them, and a relay lights its domains", () => {
+		expect([...(reachable(m, "d:a.example.com") ?? [])].sort()).toEqual([
+			"d:a.example.com",
+			"e:10",
+			"r:1",
+			"r:2",
+		]);
+		expect([...(reachable(m, "r:2") ?? [])].sort()).toEqual([
+			"d:a.example.com",
+			"d:b.example.com",
+			"r:2",
+		]);
+		expect([...(reachable(m, "e:10") ?? [])].sort()).toEqual(["d:a.example.com", "e:10", "r:1"]);
 	});
 });
 

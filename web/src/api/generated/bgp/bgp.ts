@@ -20,7 +20,16 @@ import type {
 	UseQueryResult,
 } from "@tanstack/react-query";
 
-import type { BgpMap, DomainsOut, HTTPValidationError, IpIn, IpOut } from "../model";
+import type {
+	BgpDns,
+	BgpMap,
+	HTTPValidationError,
+	IpIn,
+	IpOut,
+	LineIn,
+	LineOut,
+	SourceIn,
+} from "../model";
 
 import { apiFetch } from "../../transport";
 import type { ErrorType } from "../../transport";
@@ -155,133 +164,351 @@ export function useBgpMap<
 	return withQueryKey(query, queryOptions.queryKey);
 }
 
-export const getBgpDomainsUrl = (credentialId: number) => {
-	return `/api/v1/bgp/domains/${credentialId}`;
+export const getBgpAddLineUrl = () => {
+	return `/api/v1/bgp/dns/lines`;
 };
 
 /**
- * The Cloudflare records of one stored token, each matched to the server behind it. Read-only; cached for two minutes.
- * @summary Read Domains
+ * Point a fleet domain at one more address of the workspace's servers: creates one A or AAAA record in Cloudflare.
+ * @summary Add Line
  */
-export const bgpDomains = async (
-	credentialId: number,
+export const bgpAddLine = async (
+	lineIn: LineIn,
 	options?: Parameters<typeof apiFetch>[1],
-): Promise<DomainsOut> => {
-	return apiFetch<DomainsOut>(getBgpDomainsUrl(credentialId), {
+): Promise<LineOut> => {
+	const getHeaders = (
+		h?: NonNullable<RequestInit["headers"]>,
+	): Record<string, string | readonly string[]> => {
+		if (!h) return {};
+		if (h instanceof Headers) return Object.fromEntries(h.entries());
+		if (Symbol.iterator in h) {
+			return Object.fromEntries(
+				Array.from(
+					h as Iterable<Iterable<string>>,
+					(entry) => Array.from(entry) as [string, string],
+				),
+			);
+		}
+		const headers: Record<string, string | readonly string[]> = {};
+		for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+			if (value !== undefined) headers[name] = value;
+		}
+		return headers;
+	};
+	return apiFetch<LineOut>(getBgpAddLineUrl(), {
 		...options,
-		method: "GET",
+		method: "POST",
+		headers: { "Content-Type": "application/json", ...getHeaders(options?.headers) },
+		body: JSON.stringify(lineIn),
 	});
 };
 
-export const getBgpDomainsQueryKey = (credentialId: number) => {
-	return [`/api/v1/bgp/domains/${credentialId}`] as const;
-};
+export const getBgpAddLineMutationKey = () => ["bgpAddLine"] as const;
 
-export const useBgpDomainsQueryOptions = <
-	TData = Awaited<ReturnType<typeof bgpDomains>>,
+export const getBgpAddLineMutationOptions = <
 	TError = ErrorType<HTTPValidationError>,
->(
-	credentialId: number,
-	options?: {
-		query?: Partial<UseQueryOptions<Awaited<ReturnType<typeof bgpDomains>>, TError, TData>>;
-		request?: SecondParameter<typeof apiFetch>;
-	},
-) => {
-	const { query: queryOptions, request: requestOptions } = options ?? {};
+	TContext = unknown,
+>(options?: {
+	mutation?: UseMutationOptions<
+		Awaited<ReturnType<typeof bgpAddLine>>,
+		TError,
+		BgpAddLineMutationVariables,
+		TContext
+	>;
+	request?: SecondParameter<typeof apiFetch>;
+}): UseMutationOptions<
+	Awaited<ReturnType<typeof bgpAddLine>>,
+	TError,
+	BgpAddLineMutationVariables,
+	TContext
+> => {
+	const mutationKey = getBgpAddLineMutationKey();
+	const { mutation: mutationOptions, request: requestOptions } = options
+		? options.mutation && "mutationKey" in options.mutation && options.mutation.mutationKey
+			? options
+			: { ...options, mutation: { ...options.mutation, mutationKey } }
+		: { mutation: { mutationKey }, request: undefined };
 
-	const queryKey = queryOptions?.queryKey ?? getBgpDomainsQueryKey(credentialId);
+	const mutationFn: MutationFunction<
+		Awaited<ReturnType<typeof bgpAddLine>>,
+		BgpAddLineMutationVariables
+	> = (props) => {
+		const { data } = props ?? {};
 
-	const queryFn: QueryFunction<Awaited<ReturnType<typeof bgpDomains>>> = ({ signal }) =>
-		bgpDomains(credentialId, { signal, ...requestOptions });
-
-	const customOptions = queryDefaults({
-		queryKey,
-		queryFn,
-		enabled: credentialId !== null && credentialId !== undefined,
-		...queryOptions,
-	});
-
-	return customOptions as UseQueryOptions<Awaited<ReturnType<typeof bgpDomains>>, TError, TData> & {
-		queryKey: DataTag<QueryKey, TData, TError>;
+		return bgpAddLine(data, requestOptions);
 	};
+
+	return { mutationFn, ...mutationOptions };
 };
 
-export type BgpDomainsQueryResult = NonNullable<Awaited<ReturnType<typeof bgpDomains>>>;
-export type BgpDomainsQueryError = ErrorType<HTTPValidationError>;
+export type BgpAddLineMutationResult = NonNullable<Awaited<ReturnType<typeof bgpAddLine>>>;
+export type BgpAddLineMutationBody = LineIn;
+export type BgpAddLineMutationError = ErrorType<HTTPValidationError>;
+export type BgpAddLineMutationVariables = { data: LineIn };
 
-export function useBgpDomains<
-	TData = Awaited<ReturnType<typeof bgpDomains>>,
-	TError = ErrorType<HTTPValidationError>,
->(
-	credentialId: number,
-	options: {
-		query: Partial<UseQueryOptions<Awaited<ReturnType<typeof bgpDomains>>, TError, TData>> &
-			Pick<
-				DefinedInitialDataOptions<
-					Awaited<ReturnType<typeof bgpDomains>>,
-					TError,
-					Awaited<ReturnType<typeof bgpDomains>>
-				>,
-				"initialData"
-			>;
-		request?: SecondParameter<typeof apiFetch>;
-	},
-	queryClient?: QueryClient,
-): DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
-export function useBgpDomains<
-	TData = Awaited<ReturnType<typeof bgpDomains>>,
-	TError = ErrorType<HTTPValidationError>,
->(
-	credentialId: number,
-	options?: {
-		query?: Partial<UseQueryOptions<Awaited<ReturnType<typeof bgpDomains>>, TError, TData>> &
-			Pick<
-				UndefinedInitialDataOptions<
-					Awaited<ReturnType<typeof bgpDomains>>,
-					TError,
-					Awaited<ReturnType<typeof bgpDomains>>
-				>,
-				"initialData"
-			>;
-		request?: SecondParameter<typeof apiFetch>;
-	},
-	queryClient?: QueryClient,
-): UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
-export function useBgpDomains<
-	TData = Awaited<ReturnType<typeof bgpDomains>>,
-	TError = ErrorType<HTTPValidationError>,
->(
-	credentialId: number,
-	options?: {
-		query?: Partial<UseQueryOptions<Awaited<ReturnType<typeof bgpDomains>>, TError, TData>>;
-		request?: SecondParameter<typeof apiFetch>;
-	},
-	queryClient?: QueryClient,
-): UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
 /**
- * @summary Read Domains
+ * @summary Add Line
  */
-
-export function useBgpDomains<
-	TData = Awaited<ReturnType<typeof bgpDomains>>,
-	TError = ErrorType<HTTPValidationError>,
->(
-	credentialId: number,
+export const useBgpAddLine = <TError = ErrorType<HTTPValidationError>, TContext = unknown>(
 	options?: {
-		query?: Partial<UseQueryOptions<Awaited<ReturnType<typeof bgpDomains>>, TError, TData>>;
+		mutation?: UseMutationOptions<
+			Awaited<ReturnType<typeof bgpAddLine>>,
+			TError,
+			BgpAddLineMutationVariables,
+			TContext
+		>;
 		request?: SecondParameter<typeof apiFetch>;
 	},
 	queryClient?: QueryClient,
-): UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
-	const queryOptions = useBgpDomainsQueryOptions(credentialId, options);
+): UseMutationResult<
+	Awaited<ReturnType<typeof bgpAddLine>>,
+	TError,
+	BgpAddLineMutationVariables,
+	TContext
+> => {
+	return useMutation(getBgpAddLineMutationOptions(options), queryClient);
+};
+export const getBgpDeleteLineUrl = (lineId: number) => {
+	return `/api/v1/bgp/dns/lines/${lineId}`;
+};
 
-	const query = useQuery(queryOptions, queryClient) as UseQueryResult<TData, TError> & {
-		queryKey: DataTag<QueryKey, TData, TError>;
+/**
+ * Remove one line of a fleet domain from Cloudflare. Never the last line of a name, never one an automatic rule manages.
+ * @summary Delete Line
+ */
+export const bgpDeleteLine = async (
+	lineId: number,
+	options?: Parameters<typeof apiFetch>[1],
+): Promise<void> => {
+	return apiFetch<void>(getBgpDeleteLineUrl(lineId), {
+		...options,
+		method: "DELETE",
+	});
+};
+
+export const getBgpDeleteLineMutationKey = () => ["bgpDeleteLine"] as const;
+
+export const getBgpDeleteLineMutationOptions = <
+	TError = ErrorType<HTTPValidationError>,
+	TContext = unknown,
+>(options?: {
+	mutation?: UseMutationOptions<
+		Awaited<ReturnType<typeof bgpDeleteLine>>,
+		TError,
+		BgpDeleteLineMutationVariables,
+		TContext
+	>;
+	request?: SecondParameter<typeof apiFetch>;
+}): UseMutationOptions<
+	Awaited<ReturnType<typeof bgpDeleteLine>>,
+	TError,
+	BgpDeleteLineMutationVariables,
+	TContext
+> => {
+	const mutationKey = getBgpDeleteLineMutationKey();
+	const { mutation: mutationOptions, request: requestOptions } = options
+		? options.mutation && "mutationKey" in options.mutation && options.mutation.mutationKey
+			? options
+			: { ...options, mutation: { ...options.mutation, mutationKey } }
+		: { mutation: { mutationKey }, request: undefined };
+
+	const mutationFn: MutationFunction<
+		Awaited<ReturnType<typeof bgpDeleteLine>>,
+		BgpDeleteLineMutationVariables
+	> = (props) => {
+		const { lineId } = props ?? {};
+
+		return bgpDeleteLine(lineId, requestOptions);
 	};
 
-	return withQueryKey(query, queryOptions.queryKey);
-}
+	return { mutationFn, ...mutationOptions };
+};
 
+export type BgpDeleteLineMutationResult = NonNullable<Awaited<ReturnType<typeof bgpDeleteLine>>>;
+
+export type BgpDeleteLineMutationError = ErrorType<HTTPValidationError>;
+export type BgpDeleteLineMutationVariables = { lineId: number };
+
+/**
+ * @summary Delete Line
+ */
+export const useBgpDeleteLine = <TError = ErrorType<HTTPValidationError>, TContext = unknown>(
+	options?: {
+		mutation?: UseMutationOptions<
+			Awaited<ReturnType<typeof bgpDeleteLine>>,
+			TError,
+			BgpDeleteLineMutationVariables,
+			TContext
+		>;
+		request?: SecondParameter<typeof apiFetch>;
+	},
+	queryClient?: QueryClient,
+): UseMutationResult<
+	Awaited<ReturnType<typeof bgpDeleteLine>>,
+	TError,
+	BgpDeleteLineMutationVariables,
+	TContext
+> => {
+	return useMutation(getBgpDeleteLineMutationOptions(options), queryClient);
+};
+export const getBgpDnsSourceUrl = () => {
+	return `/api/v1/bgp/dns/source`;
+};
+
+/**
+ * Follow the records of one stored Cloudflare account (or none); the first read happens now, the next ones every ten minutes.
+ * @summary Set Source
+ */
+export const bgpDnsSource = async (
+	sourceIn: SourceIn,
+	options?: Parameters<typeof apiFetch>[1],
+): Promise<BgpDns> => {
+	const getHeaders = (
+		h?: NonNullable<RequestInit["headers"]>,
+	): Record<string, string | readonly string[]> => {
+		if (!h) return {};
+		if (h instanceof Headers) return Object.fromEntries(h.entries());
+		if (Symbol.iterator in h) {
+			return Object.fromEntries(
+				Array.from(
+					h as Iterable<Iterable<string>>,
+					(entry) => Array.from(entry) as [string, string],
+				),
+			);
+		}
+		const headers: Record<string, string | readonly string[]> = {};
+		for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+			if (value !== undefined) headers[name] = value;
+		}
+		return headers;
+	};
+	return apiFetch<BgpDns>(getBgpDnsSourceUrl(), {
+		...options,
+		method: "PUT",
+		headers: { "Content-Type": "application/json", ...getHeaders(options?.headers) },
+		body: JSON.stringify(sourceIn),
+	});
+};
+
+export const getBgpDnsSourceMutationKey = () => ["bgpDnsSource"] as const;
+
+export const getBgpDnsSourceMutationOptions = <
+	TError = ErrorType<HTTPValidationError>,
+	TContext = unknown,
+>(options?: {
+	mutation?: UseMutationOptions<
+		Awaited<ReturnType<typeof bgpDnsSource>>,
+		TError,
+		BgpDnsSourceMutationVariables,
+		TContext
+	>;
+	request?: SecondParameter<typeof apiFetch>;
+}): UseMutationOptions<
+	Awaited<ReturnType<typeof bgpDnsSource>>,
+	TError,
+	BgpDnsSourceMutationVariables,
+	TContext
+> => {
+	const mutationKey = getBgpDnsSourceMutationKey();
+	const { mutation: mutationOptions, request: requestOptions } = options
+		? options.mutation && "mutationKey" in options.mutation && options.mutation.mutationKey
+			? options
+			: { ...options, mutation: { ...options.mutation, mutationKey } }
+		: { mutation: { mutationKey }, request: undefined };
+
+	const mutationFn: MutationFunction<
+		Awaited<ReturnType<typeof bgpDnsSource>>,
+		BgpDnsSourceMutationVariables
+	> = (props) => {
+		const { data } = props ?? {};
+
+		return bgpDnsSource(data, requestOptions);
+	};
+
+	return { mutationFn, ...mutationOptions };
+};
+
+export type BgpDnsSourceMutationResult = NonNullable<Awaited<ReturnType<typeof bgpDnsSource>>>;
+export type BgpDnsSourceMutationBody = SourceIn;
+export type BgpDnsSourceMutationError = ErrorType<HTTPValidationError>;
+export type BgpDnsSourceMutationVariables = { data: SourceIn };
+
+/**
+ * @summary Set Source
+ */
+export const useBgpDnsSource = <TError = ErrorType<HTTPValidationError>, TContext = unknown>(
+	options?: {
+		mutation?: UseMutationOptions<
+			Awaited<ReturnType<typeof bgpDnsSource>>,
+			TError,
+			BgpDnsSourceMutationVariables,
+			TContext
+		>;
+		request?: SecondParameter<typeof apiFetch>;
+	},
+	queryClient?: QueryClient,
+): UseMutationResult<
+	Awaited<ReturnType<typeof bgpDnsSource>>,
+	TError,
+	BgpDnsSourceMutationVariables,
+	TContext
+> => {
+	return useMutation(getBgpDnsSourceMutationOptions(options), queryClient);
+};
+export const getBgpDnsSyncUrl = () => {
+	return `/api/v1/bgp/dns/sync`;
+};
+
+/**
+ * Read the followed Cloudflare account again now (read-only).
+ * @summary Sync Now
+ */
+export const bgpDnsSync = async (options?: Parameters<typeof apiFetch>[1]): Promise<BgpDns> => {
+	return apiFetch<BgpDns>(getBgpDnsSyncUrl(), {
+		...options,
+		method: "POST",
+	});
+};
+
+export const getBgpDnsSyncMutationKey = () => ["bgpDnsSync"] as const;
+
+export const getBgpDnsSyncMutationOptions = <
+	TError = ErrorType<HTTPValidationError>,
+	TContext = unknown,
+>(options?: {
+	mutation?: UseMutationOptions<Awaited<ReturnType<typeof bgpDnsSync>>, TError, void, TContext>;
+	request?: SecondParameter<typeof apiFetch>;
+}): UseMutationOptions<Awaited<ReturnType<typeof bgpDnsSync>>, TError, void, TContext> => {
+	const mutationKey = getBgpDnsSyncMutationKey();
+	const { mutation: mutationOptions, request: requestOptions } = options
+		? options.mutation && "mutationKey" in options.mutation && options.mutation.mutationKey
+			? options
+			: { ...options, mutation: { ...options.mutation, mutationKey } }
+		: { mutation: { mutationKey }, request: undefined };
+
+	const mutationFn: MutationFunction<Awaited<ReturnType<typeof bgpDnsSync>>, void> = () => {
+		return bgpDnsSync(requestOptions);
+	};
+
+	return { mutationFn, ...mutationOptions };
+};
+
+export type BgpDnsSyncMutationResult = NonNullable<Awaited<ReturnType<typeof bgpDnsSync>>>;
+
+export type BgpDnsSyncMutationError = ErrorType<HTTPValidationError>;
+
+/**
+ * @summary Sync Now
+ */
+export const useBgpDnsSync = <TError = ErrorType<HTTPValidationError>, TContext = unknown>(
+	options?: {
+		mutation?: UseMutationOptions<Awaited<ReturnType<typeof bgpDnsSync>>, TError, void, TContext>;
+		request?: SecondParameter<typeof apiFetch>;
+	},
+	queryClient?: QueryClient,
+): UseMutationResult<Awaited<ReturnType<typeof bgpDnsSync>>, TError, void, TContext> => {
+	return useMutation(getBgpDnsSyncMutationOptions(options), queryClient);
+};
 export const getBgpAddIpUrl = () => {
 	return `/api/v1/bgp/ips`;
 };

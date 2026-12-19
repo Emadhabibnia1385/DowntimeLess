@@ -1,18 +1,17 @@
 import sqlite3
 import time
 
-import httpx
 from fastapi import APIRouter, Depends
 
-from ... import failover, ratelimit
+from ... import ratelimit
 from ...db import get_db
 from ...deps import Actor, current_workspace, require
 from ...errors import DLError
 from ...workspaces import server_row
 from ..credentials import service as credentials
 from ..credentials.router import owner
-from . import domains, service
-from .schemas import BgpMap, DomainsOut, IpIn, IpOut
+from . import dns, lines, service
+from .schemas import BgpDns, BgpMap, IpIn, IpOut, LineIn, LineOut, SourceIn
 
 router = APIRouter(prefix="/bgp", tags=["bgp"])
 
@@ -51,16 +50,42 @@ def delete_ip(ip_id: int, _: Actor = Depends(require("admin")), ws: int = Depend
         raise DLError("bgp.ip_not_found")
 
 
-@router.get("/domains/{credential_id}", response_model=DomainsOut, operation_id="bgp_domains")
-def read_domains(credential_id: int, actor: Actor = Depends(owner), ws: int = Depends(current_workspace),
-                 db: sqlite3.Connection = Depends(get_db)):
-    """The Cloudflare records of one stored token, each matched to the server behind it. Read-only; cached for two minutes."""
-    ratelimit.hit("bgp-domains:%s" % actor.user_id, 10, 60)
-    _, secret = credentials.secret(db, ws, credential_id, ("cloudflare",))
-    servers = db.execute("SELECT id, name, alias, public_ip FROM servers WHERE workspace_id=?", (ws,)).fetchall()
-    owners = service.owners_of(servers, service.extra_rows(db, ws))
-    names = {s["id"]: s["alias"] or s["name"] for s in servers}
-    try:
-        return domains.fetch(secret, ws, credential_id, owners, names)
-    except (httpx.HTTPError, failover.CloudError, KeyError, TypeError, ValueError):
-        raise DLError("cloud.unavailable") from None
+@router.put("/dns/source", response_model=BgpDns, operation_id="bgp_dns_source")
+def set_source(body: SourceIn, actor: Actor = Depends(owner), ws: int = Depends(current_workspace),
+               db: sqlite3.Connection = Depends(get_db)):
+    """Follow the records of one stored Cloudflare account (or none); the first read happens now, the next ones every ten minutes."""
+    ratelimit.hit("bgp-dns:%s" % actor.user_id, 10, 60)
+    old = db.execute("SELECT credential_id FROM dns_source WHERE workspace_id=?", (ws,)).fetchone()
+    if body.credential_id is None:
+        db.execute("DELETE FROM dns_records WHERE workspace_id=?", (ws,))
+        db.execute("DELETE FROM dns_source WHERE workspace_id=?", (ws,))
+        return dns.status(db, ws)
+    credentials.row(db, ws, body.credential_id, ("cloudflare",))
+    if old and old["credential_id"] != body.credential_id:
+        db.execute("DELETE FROM dns_records WHERE workspace_id=?", (ws,))
+    db.execute("INSERT INTO dns_source (workspace_id, credential_id) VALUES (?,?) ON CONFLICT (workspace_id) DO UPDATE SET "
+               "credential_id=excluded.credential_id, synced_at=0, error='', zones=0, failed_zones=0", (ws, body.credential_id))
+    return dns.sync(db, ws)
+
+
+@router.post("/dns/sync", response_model=BgpDns, operation_id="bgp_dns_sync")
+def sync_now(actor: Actor = Depends(owner), ws: int = Depends(current_workspace), db: sqlite3.Connection = Depends(get_db)):
+    """Read the followed Cloudflare account again now (read-only)."""
+    ratelimit.hit("bgp-dns:%s" % actor.user_id, 10, 60)
+    return dns.sync(db, ws)
+
+
+@router.post("/dns/lines", response_model=LineOut, status_code=201, operation_id="bgp_add_line")
+def add_line(body: LineIn, actor: Actor = Depends(owner), ws: int = Depends(current_workspace),
+             db: sqlite3.Connection = Depends(get_db)):
+    """Point a fleet domain at one more address of the workspace's servers: creates one A or AAAA record in Cloudflare."""
+    ratelimit.hit("bgp-line:%s" % actor.user_id, 20, 60)
+    return lines.add(db, ws, actor.user_id, body.name, body.ip)
+
+
+@router.delete("/dns/lines/{line_id}", status_code=204, operation_id="bgp_delete_line")
+def delete_line(line_id: int, actor: Actor = Depends(owner), ws: int = Depends(current_workspace),
+                db: sqlite3.Connection = Depends(get_db)):
+    """Remove one line of a fleet domain from Cloudflare. Never the last line of a name, never one an automatic rule manages."""
+    ratelimit.hit("bgp-line:%s" % actor.user_id, 20, 60)
+    lines.remove(db, ws, actor.user_id, line_id)

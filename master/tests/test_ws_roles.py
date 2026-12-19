@@ -80,7 +80,10 @@ MATRIX = [
     ("GET", "/api/v1/bgp", None, "viewer"),
     ("POST", "/api/v1/bgp/ips", {"server_id": 1, "ip": "198.51.100.50"}, "admin"),
     ("DELETE", "/api/v1/bgp/ips/{sid}", None, "admin"),
-    ("GET", "/api/v1/bgp/domains/1", None, "owner"),
+    ("PUT", "/api/v1/bgp/dns/source", {"credential_id": None}, "owner"),
+    ("POST", "/api/v1/bgp/dns/sync", None, "owner"),
+    ("POST", "/api/v1/bgp/dns/lines", {"name": "a.example.com", "ip": "198.51.100.50"}, "owner"),
+    ("DELETE", "/api/v1/bgp/dns/lines/{sid}", None, "owner"),
     ("GET", "/api/v1/members", None, "owner"),
     ("POST", "/api/v1/members", {"tg_id": 555, "role": "viewer"}, "owner"),
 ]

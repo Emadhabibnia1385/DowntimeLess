@@ -15,6 +15,7 @@ from .db import connect, migrate
 from .errors import DLError, dl_error_handler
 from .features.agent.router import router as agent_router
 from .features.auth.router import router as auth_router
+from .features.bgp import dns as bgp_dns
 from .features.bgp.router import router as bgp_router
 from .features.categories.router import router as categories_router
 from .features.checks.router import router as checks_router
@@ -76,6 +77,7 @@ async def lifespan(app: FastAPI):
         except Exception as exc:
             log.error("telegram bot disabled: %s", exc)
     threading.Thread(target=engine.run, args=(app, stop), daemon=True).start()
+    threading.Thread(target=bgp_dns.run, args=(app, stop), daemon=True).start()
     yield
     stop.set()
 

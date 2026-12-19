@@ -1,4 +1,4 @@
-"""The BGP page: relays against foreign servers, the addresses an owner attaches, and the Cloudflare records mapped to a server."""
+"""The BGP page: relays against foreign servers and the addresses an admin attaches to a server."""
 import time
 
 import pytest
@@ -197,100 +197,16 @@ def test_deleting_a_server_takes_its_addresses_with_it(owner):
 
 
 def test_the_signed_out_visitor_gets_401_from_every_bgp_route(client):
-    for method, path in (("GET", "/api/v1/bgp"), ("POST", "/api/v1/bgp/ips"), ("DELETE", "/api/v1/bgp/ips/1"), ("GET", "/api/v1/bgp/domains/1")):
+    for method, path in (("GET", "/api/v1/bgp"), ("POST", "/api/v1/bgp/ips"), ("DELETE", "/api/v1/bgp/ips/1"), ("PUT", "/api/v1/bgp/dns/source"), ("POST", "/api/v1/bgp/dns/sync"), ("POST", "/api/v1/bgp/dns/lines"), ("DELETE", "/api/v1/bgp/dns/lines/1")):
         assert client.request(method, path, json={}).status_code == 401, (method, path)
 
 
-# ---- Cloudflare records ----------------------------------------------------------------------------
+# ---- reading Cloudflare ----------------------------------------------------------------------------
 
-ZONES = [{"id": "z1", "name": "example.com"}, {"id": "z2", "name": "example.net"}]
-RECORDS = {
-    "z1": [{"type": "A", "name": "a.example.com", "content": EXIT_IP, "proxied": True},
+RECORDS = [{"type": "A", "name": "a.example.com", "content": EXIT_IP, "proxied": True},
            {"type": "A", "name": "b.example.com", "content": EXTRA_IP, "proxied": False},
            {"type": "CNAME", "name": "www.example.com", "content": "a.example.com", "proxied": True},
-           {"type": "A", "name": "stray.example.com", "content": "192.0.2.77", "proxied": False},
-           {"type": "TXT", "name": "t.example.com", "content": "v=spf1", "proxied": False}],
-    "z2": [{"type": "AAAA", "name": "c.example.net", "content": "2001:db8::1", "proxied": False}],
-}
-
-
-@pytest.fixture
-def cloudflare(monkeypatch):
-    domains._cache.clear()
-    calls = []
-    monkeypatch.setattr(domains.failover, "zones", lambda token: list(ZONES))
-
-    def records(token, zone_id):
-        calls.append(zone_id)
-        return [r for r in RECORDS[zone_id] if r["type"] in domains.TYPES]
-
-    monkeypatch.setattr(domains, "zone_records", records)
-    return calls
-
-
-def add_token(owner, kind="cloudflare"):
-    r = owner.post("/api/v1/credentials", json={"kind": kind, "label": "cf-" + kind, "secret": "cf-token-1234567890", "model": "" if kind == "cloudflare" else "gpt-4o-mini"})
-    assert r.status_code == 201, r.text
-    return r.json()["id"]
-
-
-def test_records_are_matched_to_the_server_behind_their_address(owner, cloudflare):
-    eid, _, _ = fleet(owner)
-    owner.post("/api/v1/bgp/ips", json={"server_id": eid, "ip": EXTRA_IP, "label": "second NIC"})
-    cid = add_token(owner)
-    r = owner.get("/api/v1/bgp/domains/%d" % cid)
-    assert r.status_code == 200, r.text
-    got = r.json()
-    assert got["zones"] == 2 and got["cached"] is False and got["errors"] == {}
-    by_name = {x["name"]: x for x in got["records"]}
-    assert set(by_name) == {"a.example.com", "b.example.com", "www.example.com", "stray.example.com", "c.example.net"}
-    assert by_name["a.example.com"]["server_id"] == eid and by_name["a.example.com"]["proxied"] is True and by_name["a.example.com"]["ip"] == EXIT_IP
-    assert by_name["b.example.com"]["ip_label"] == "second NIC" and by_name["b.example.com"]["proxied"] is False
-    assert by_name["www.example.com"]["server_id"] == eid and by_name["www.example.com"]["type"] == "CNAME"
-    assert by_name["stray.example.com"]["server_id"] is None and by_name["c.example.net"]["server_id"] is None
-    assert got["unmapped"] == 2
-    assert got["by_server"] == [{"server_id": eid, "records": 3, "proxied": 2}]
-    assert [x["server_id"] is None for x in got["records"]] == [False, False, False, True, True]
-
-
-def test_a_second_read_inside_two_minutes_comes_from_the_cache_without_asking_cloudflare(owner, cloudflare):
-    fleet(owner)
-    cid = add_token(owner)
-    assert owner.get("/api/v1/bgp/domains/%d" % cid).json()["cached"] is False
-    asked = len(cloudflare)
-    assert owner.get("/api/v1/bgp/domains/%d" % cid).json()["cached"] is True
-    assert len(cloudflare) == asked
-
-
-def test_one_zone_failing_is_counted_and_the_rest_still_show(owner, monkeypatch):
-    domains._cache.clear()
-    monkeypatch.setattr(domains.failover, "zones", lambda token: list(ZONES))
-
-    def records(token, zone_id):
-        if zone_id == "z2":
-            raise domains.failover.CloudError("incomplete")
-        return [r for r in RECORDS[zone_id] if r["type"] in domains.TYPES]
-
-    monkeypatch.setattr(domains, "zone_records", records)
-    fleet(owner)
-    got = owner.get("/api/v1/bgp/domains/%d" % add_token(owner)).json()
-    assert got["errors"] == {"incomplete": 1} and got["zones"] == 2 and len(got["records"]) == 4
-
-
-def test_cloudflare_refusing_the_token_is_a_502_that_never_echoes_the_secret(owner, monkeypatch):
-    domains._cache.clear()
-
-    def refuse(token):
-        raise domains.httpx.ConnectError("cf-token-1234567890 refused")
-
-    monkeypatch.setattr(domains.failover, "zones", refuse)
-    r = owner.get("/api/v1/bgp/domains/%d" % add_token(owner))
-    assert r.status_code == 502 and r.json()["code"] == "cloud.unavailable" and "cf-token" not in r.text
-
-
-def test_only_a_cloudflare_credential_of_this_workspace_can_be_read(owner, cloudflare):
-    assert owner.get("/api/v1/bgp/domains/9999").json()["code"] == "credential.not_found"
-    assert owner.get("/api/v1/bgp/domains/%d" % add_token(owner, "openai")).json()["code"] == "credential.wrong_kind"
+           {"type": "TXT", "name": "t.example.com", "content": "v=spf1", "proxied": False}]
 
 
 class Page:
@@ -310,7 +226,7 @@ def test_zone_records_walks_every_page_keeps_only_address_records_and_sends_the_
 
     def fake_get(url, params, headers, timeout, follow_redirects):
         seen.append((url, params["page"], headers["Authorization"], follow_redirects))
-        return Page([RECORDS["z1"][params["page"] - 1]], total_pages=3)
+        return Page([RECORDS[params["page"] - 1]], total_pages=3)
 
     monkeypatch.setattr(domains.httpx, "get", fake_get)
     got = domains.zone_records("tok", "z1")
@@ -322,8 +238,9 @@ def test_an_unsuccessful_cloudflare_answer_is_an_error_not_an_empty_zone(monkeyp
     monkeypatch.setattr(domains.httpx, "get", lambda *a, **k: Page([], success=False))
     with pytest.raises(domains.failover.CloudError):
         domains.zone_records("tok", "z1")
-    assert domains._read("tok", {"id": "z1", "name": "example.com"}) == ("example.com", None, "incomplete")
+    zone = {"id": "z1", "name": "example.com"}
+    assert domains.read_zone("tok", zone) == (zone, None, "incomplete")
     monkeypatch.setattr(domains.httpx, "get", lambda *a, **k: Page([], status=403))
-    assert domains._read("tok", {"id": "z1", "name": "example.com"}) == ("example.com", None, "auth")
+    assert domains.read_zone("tok", zone) == (zone, None, "auth")
     monkeypatch.setattr(domains.httpx, "get", lambda *a, **k: Page([], status=500))
-    assert domains._read("tok", {"id": "z1", "name": "example.com"}) == ("example.com", None, "http")
+    assert domains.read_zone("tok", zone) == (zone, None, "http")

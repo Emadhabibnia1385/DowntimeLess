@@ -24,6 +24,35 @@ export const BgpMapResponse = zod.object({
 			via: zod.array(zod.enum(["dnat", "tunnel"])),
 		}),
 	),
+	dns: zod.object({
+		credential_id: zod.union([zod.int(), zod.null()]),
+		error: zod.enum(["", "auth", "http", "incomplete"]),
+		failed_zones: zod.int(),
+		label: zod.string(),
+		records: zod.int(),
+		synced_at: zod.int(),
+		zones: zod.int(),
+	}),
+	domains: zod.array(
+		zod.object({
+			exit_ids: zod.array(zod.int()),
+			lines: zod.array(
+				zod.object({
+					content: zod.string(),
+					id: zod.int(),
+					ip: zod.union([zod.string(), zod.null()]),
+					proxied: zod.boolean(),
+					server_id: zod.union([zod.int(), zod.null()]),
+					ttl: zod.int(),
+					type: zod.enum(["A", "AAAA", "CNAME"]),
+				}),
+			),
+			name: zod.string(),
+			proxied: zod.boolean(),
+			relay_ids: zod.array(zod.int()),
+			zone: zod.string(),
+		}),
+	),
 	edges: zod.array(
 		zod.object({
 			exit_id: zod.int(),
@@ -92,6 +121,7 @@ export const BgpMapResponse = zod.object({
 	}),
 	unassigned: zod.array(
 		zod.object({
+			domains: zod.array(zod.string()),
 			ip: zod.string(),
 			ports: zod.array(zod.int()),
 			server_ids: zod.array(zod.int()),
@@ -100,44 +130,86 @@ export const BgpMapResponse = zod.object({
 });
 
 /**
- * The Cloudflare records of one stored token, each matched to the server behind it. Read-only; cached for two minutes.
- * @summary Read Domains
+ * Point a fleet domain at one more address of the workspace's servers: creates one A or AAAA record in Cloudflare.
+ * @summary Add Line
  */
-export const BgpDomainsParams = zod.object({
-	credential_id: zod.int(),
-});
-
-export const BgpDomainsHeader = zod.object({
+export const BgpAddLineHeader = zod.object({
 	authorization: zod.union([zod.string(), zod.null()]).optional(),
 });
 
-export const BgpDomainsResponse = zod.object({
-	by_server: zod.array(
-		zod.object({
-			proxied: zod.int(),
-			records: zod.int(),
-			server_id: zod.int(),
-		}),
-	),
-	cached: zod.boolean(),
-	credential_id: zod.int(),
-	errors: zod.record(zod.string(), zod.int()),
-	generated_at: zod.int(),
-	records: zod.array(
-		zod.object({
-			content: zod.string(),
-			ip: zod.union([zod.string(), zod.null()]),
-			ip_label: zod.union([zod.string(), zod.null()]),
-			name: zod.string(),
-			proxied: zod.boolean(),
-			server_id: zod.union([zod.int(), zod.null()]),
-			server_name: zod.union([zod.string(), zod.null()]),
-			type: zod.enum(["A", "AAAA", "CNAME"]),
-			zone: zod.string(),
-		}),
-	),
-	truncated: zod.boolean(),
-	unmapped: zod.int(),
+export const bgpAddLineBodyIpMin = 3;
+export const bgpAddLineBodyIpMax = 45;
+
+export const bgpAddLineBodyNameMax = 253;
+
+export const BgpAddLineBody = zod.object({
+	ip: zod.string().min(bgpAddLineBodyIpMin).max(bgpAddLineBodyIpMax),
+	name: zod.string().min(1).max(bgpAddLineBodyNameMax),
+});
+
+export const BgpAddLineResponse = zod.object({
+	content: zod.string(),
+	id: zod.int(),
+	ip: zod.union([zod.string(), zod.null()]),
+	name: zod.string(),
+	proxied: zod.boolean(),
+	server_id: zod.union([zod.int(), zod.null()]),
+	ttl: zod.int(),
+	type: zod.enum(["A", "AAAA", "CNAME"]),
+	zone: zod.string(),
+});
+
+/**
+ * Remove one line of a fleet domain from Cloudflare. Never the last line of a name, never one an automatic rule manages.
+ * @summary Delete Line
+ */
+export const BgpDeleteLineParams = zod.object({
+	line_id: zod.int(),
+});
+
+export const BgpDeleteLineHeader = zod.object({
+	authorization: zod.union([zod.string(), zod.null()]).optional(),
+});
+
+export const BgpDeleteLineResponse = zod.void();
+
+/**
+ * Follow the records of one stored Cloudflare account (or none); the first read happens now, the next ones every ten minutes.
+ * @summary Set Source
+ */
+export const BgpDnsSourceHeader = zod.object({
+	authorization: zod.union([zod.string(), zod.null()]).optional(),
+});
+
+export const BgpDnsSourceBody = zod.object({
+	credential_id: zod.union([zod.int(), zod.null()]),
+});
+
+export const BgpDnsSourceResponse = zod.object({
+	credential_id: zod.union([zod.int(), zod.null()]),
+	error: zod.enum(["", "auth", "http", "incomplete"]),
+	failed_zones: zod.int(),
+	label: zod.string(),
+	records: zod.int(),
+	synced_at: zod.int(),
+	zones: zod.int(),
+});
+
+/**
+ * Read the followed Cloudflare account again now (read-only).
+ * @summary Sync Now
+ */
+export const BgpDnsSyncHeader = zod.object({
+	authorization: zod.union([zod.string(), zod.null()]).optional(),
+});
+
+export const BgpDnsSyncResponse = zod.object({
+	credential_id: zod.union([zod.int(), zod.null()]),
+	error: zod.enum(["", "auth", "http", "incomplete"]),
+	failed_zones: zod.int(),
+	label: zod.string(),
+	records: zod.int(),
+	synced_at: zod.int(),
 	zones: zod.int(),
 });
 

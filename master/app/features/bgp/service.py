@@ -15,6 +15,7 @@ from ..overview import locations
 from ..overview.forwards import PRIVATE
 from ..reports import paths
 from ..servers.service import status_of
+from . import dns
 
 PROBLEM = {"blacklisted", "relay_filtered", "relay_egress", "exit_down"}
 SOFT = {"icmp_only", "unconfirmed"}
@@ -92,6 +93,17 @@ def _link(edges: Dict[Tuple[int, int], _Edge], chains: Dict[Tuple[int, int], _Ed
         e.active.append(active)
 
 
+def _domains(found: List[Dict[str, Any]], by_id: Dict[int, sqlite3.Row], out_edges: List[Dict[str, Any]]) -> List[Dict[str, Any]]:
+    """Each fleet domain with the relays its lines end at and the foreign servers behind those relays."""
+    for d in found:
+        ends = {line["server_id"] for line in d["lines"] if line["server_id"] is not None}
+        relays = {i for i in ends if by_id[i]["role"] == "relay"}
+        behind = {e["exit_id"] for e in out_edges if e["relay_id"] in relays}
+        d["relay_ids"] = sorted(relays)
+        d["exit_ids"] = sorted(behind | (ends - relays))
+    return found
+
+
 def build(db: sqlite3.Connection, ws: int, now: Optional[int] = None) -> Dict[str, Any]:
     now = now or int(time.time())
     servers = db.execute("SELECT * FROM servers WHERE workspace_id=? ORDER BY id", (ws,)).fetchall()
@@ -167,11 +179,19 @@ def build(db: sqlite3.Connection, ws: int, now: Optional[int] = None) -> Dict[st
 
     relays = [node(s) for s in servers if s["role"] == "relay"]
     exits = sorted((node(s) for s in servers if s["role"] != "relay"), key=lambda x: (x["role"] != "exit", x["name"].lower()))
-    unassigned = [{"ip": ip, "server_ids": sorted(who), "ports": sorted(prt)} for ip, (who, prt) in sorted(loose.items())]
+    fleet_domains = _domains(dns.domains_of(dns.rows(db, ws), owners), by_id, out_edges)
+    named: Dict[str, Set[str]] = {}
+    for d in fleet_domains:
+        for line in d["lines"]:
+            if line["server_id"] is None and line["type"] != "CNAME" and not PRIVATE.match(line["content"]) and clean_ip(line["content"]):
+                named.setdefault(line["content"], set()).add(d["name"])
+    unassigned = [{"ip": ip, "server_ids": sorted(loose[ip][0]) if ip in loose else [], "ports": sorted(loose[ip][1]) if ip in loose else [],
+                   "domains": sorted(named.get(ip, ()))[:5]} for ip in sorted(set(loose) | set(named))]
     hops = [{"from_id": a, "to_id": b, "ips": sorted(e.ips), "via": sorted(e.via), "ports": sorted(e.ports)}
             for (a, b), e in sorted(chains.items())]
     return {
         "generated_at": now, "relays": relays, "exits": exits, "edges": out_edges, "chains": hops, "unassigned": unassigned, "note": NOTE,
+        "dns": dns.status(db, ws), "domains": fleet_domains,
         "summary": {"relays": len(relays), "exits": len(exits), "edges": len(out_edges),
                     "broken": sum(1 for e in out_edges if e["state"] in ("broken", "down")), "unassigned": len(unassigned)},
     }

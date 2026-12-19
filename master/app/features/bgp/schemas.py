@@ -1,4 +1,4 @@
-from typing import Dict, List, Literal, Optional
+from typing import List, Literal, Optional
 
 from pydantic import BaseModel, Field
 
@@ -54,6 +54,7 @@ class BgpUnassigned(BaseModel):
     ip: str
     server_ids: List[int]  # servers whose DNAT or tunnel points at it
     ports: List[int]
+    domains: List[str]  # fleet domains that have a Cloudflare line to it
 
 
 class BgpSummary(BaseModel):
@@ -64,6 +65,35 @@ class BgpSummary(BaseModel):
     unassigned: int
 
 
+class BgpLine(BaseModel):
+    id: int
+    type: Literal["A", "AAAA", "CNAME"]
+    content: str
+    proxied: bool
+    ttl: int
+    server_id: Optional[int]  # the server the line ends at, through aliases
+    ip: Optional[str]
+
+
+class BgpDomain(BaseModel):
+    name: str
+    zone: str
+    proxied: bool
+    lines: List[BgpLine]
+    relay_ids: List[int]
+    exit_ids: List[int]
+
+
+class BgpDns(BaseModel):
+    credential_id: Optional[int]
+    label: str
+    synced_at: int
+    error: Literal["", "auth", "http", "incomplete"]
+    zones: int
+    failed_zones: int
+    records: int
+
+
 class BgpMap(BaseModel):
     generated_at: int
     relays: List[BgpNode]
@@ -71,6 +101,8 @@ class BgpMap(BaseModel):
     edges: List[BgpEdge]
     chains: List[BgpChain]
     unassigned: List[BgpUnassigned]
+    domains: List[BgpDomain]
+    dns: BgpDns
     summary: BgpSummary
     note: str
 
@@ -88,31 +120,22 @@ class IpOut(BaseModel):
     label: str
 
 
-class DomainRecord(BaseModel):
+class SourceIn(BaseModel):
+    credential_id: Optional[int]  # None stops following Cloudflare and forgets the snapshot
+
+
+class LineIn(BaseModel):
+    name: str = Field(min_length=1, max_length=253)
+    ip: str = Field(min_length=3, max_length=45)
+
+
+class LineOut(BaseModel):
+    id: int
     name: str
+    zone: str
     type: Literal["A", "AAAA", "CNAME"]
     content: str
     proxied: bool
-    zone: str
+    ttl: int
     server_id: Optional[int]
-    server_name: Optional[str]
     ip: Optional[str]
-    ip_label: Optional[str]
-
-
-class DomainServer(BaseModel):
-    server_id: int
-    records: int
-    proxied: int
-
-
-class DomainsOut(BaseModel):
-    generated_at: int
-    credential_id: int
-    zones: int
-    records: List[DomainRecord]
-    by_server: List[DomainServer]
-    unmapped: int
-    truncated: bool
-    cached: bool
-    errors: Dict[str, int]
