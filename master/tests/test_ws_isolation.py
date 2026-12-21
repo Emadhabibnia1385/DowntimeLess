@@ -9,7 +9,7 @@ from ws_world import A_MARKS, B_MARKS, build, dump, switch
 
 NOT_FOUND = {"server.not_found", "category.not_found", "key.not_found", "channel.not_found",
              "member.not_found", "issue.not_found", "ack.not_found", "member.invite_not_found", "credential.not_found",
-             "rule.not_found", "approval.not_found", "bgp.ip_not_found", "bgp.line_not_found",
+             "rule.not_found", "group.not_found", "approval.not_found", "bgp.ip_not_found", "bgp.line_not_found",
              "ai.conversation_not_found", "ai.action_not_found",
              "cloudflare.log_not_found"}
 
@@ -27,6 +27,8 @@ def requests_into_b(w):
     bs, bx = b["servers"]["bee-relay"], b["servers"]["bee-exit"]
     a_exit = w["a"]["servers"]["alfa-exit"]
     s = "/api/v1/servers/%d" % bx
+    group_body = {"credential_id": b["credential"], "zone_id": "c" * 32, "name": "bee-edge.example.com", "main_server_id": bx,
+                  "backup_server_ids": [bs]}
     return {
         ("GET", "/api/v1/automation"): ("GET", "/api/v1/automation", None, "list"),
         ("GET", "/api/v1/ai/settings"): ("GET", "/api/v1/ai/settings", None, "list"),
@@ -50,6 +52,12 @@ def requests_into_b(w):
         ("POST", "/api/v1/automation/rules/{rid}/restore"): ("POST", "/api/v1/automation/rules/%d/restore" % b["rule"], None, "nf"),
         ("POST", "/api/v1/automation/rules/{rid}/release"): ("POST", "/api/v1/automation/rules/%d/release" % b["rule"], None, "nf"),
         ("POST", "/api/v1/automation/rules/{rid}/ack"): ("POST", "/api/v1/automation/rules/%d/ack" % b["rule"], None, "nf"),
+        ("GET", "/api/v1/automation/groups"): ("GET", "/api/v1/automation/groups", None, "list"),
+        ("GET", "/api/v1/automation/groups/routes"): ("GET", "/api/v1/automation/groups/routes", None, "list"),
+        ("POST", "/api/v1/automation/groups/preview"): ("POST", "/api/v1/automation/groups/preview", group_body, "nf"),
+        ("POST", "/api/v1/automation/groups"): ("POST", "/api/v1/automation/groups", group_body, "nf"),
+        ("PUT", "/api/v1/automation/groups/{gid}"): ("PUT", "/api/v1/automation/groups/%d" % b["group"], group_body, "nf"),
+        ("DELETE", "/api/v1/automation/groups/{gid}"): ("DELETE", "/api/v1/automation/groups/%d" % b["group"], None, "nf"),
         ("GET", "/api/v1/automation/log"): ("GET", "/api/v1/automation/log?server_id=%d" % bx, None, "list"),
         ("GET", "/api/v1/automation/approvals"): ("GET", "/api/v1/automation/approvals", None, "list"),
         ("POST", "/api/v1/automation/approvals/{aid}"): ("POST", "/api/v1/automation/approvals/%d" % b["approval"], {"decision": "approve"}, "nf"),

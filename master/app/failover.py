@@ -23,8 +23,8 @@ LOOKUP_TYPES = ("A", "AAAA", "CNAME")
 TARGET_TYPES = ("MX", "SRV", "NS")  # records that name a host: shown as dependents, never changed
 
 
-def verdict(db, ws, address, port, now):
-    """'up' or 'down' only when at least two online relays of this workspace agree over three spaced probes."""
+def verdict(db, ws, address, port, now, spacing=40):
+    """'up' or 'down' only when at least two online relays of this workspace agree over three probes `spacing` s apart or more."""
     rows = db.execute(
         "SELECT p.server_id, p.ts, p.ok, p.tls FROM probes p JOIN servers s ON s.id=p.server_id "
         "WHERE s.workspace_id=? AND s.role='relay' AND s.last_seen>=? AND p.target=? AND p.port=? AND p.ts BETWEEN ? AND ? "
@@ -36,7 +36,7 @@ def verdict(db, ws, address, port, now):
     votes = []
     for group in samples.values():
         times = list(group)[:3]
-        if len(times) == 3 and times[0] >= now - 75 and times[0] - times[-1] >= 40:
+        if len(times) == 3 and times[0] >= now - 75 and times[0] - times[-1] >= spacing:
             votes.append(sum(group[t] for t in times))
     if len(votes) >= 2 and min(votes) == 3:
         return "up"

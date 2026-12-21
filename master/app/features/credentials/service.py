@@ -28,8 +28,9 @@ def secret(db: sqlite3.Connection, ws: int, cid: int, kinds=KINDS) -> Tuple[sqli
 
 
 def usage(db: sqlite3.Connection, ws: int, cid: int) -> int:
-    return db.execute("SELECT COUNT(*) FROM automation_rules WHERE workspace_id=? AND (credential_id=? OR ai_id=?)",
-                      (ws, cid, cid)).fetchone()[0]
+    return (db.execute("SELECT COUNT(*) FROM automation_rules WHERE workspace_id=? AND (credential_id=? OR ai_id=?)",
+                       (ws, cid, cid)).fetchone()[0]
+            + db.execute("SELECT COUNT(*) FROM failover_groups WHERE workspace_id=? AND credential_id=?", (ws, cid)).fetchone()[0])
 
 
 def out(db: sqlite3.Connection, found: sqlite3.Row) -> Dict[str, Any]:
