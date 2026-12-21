@@ -27,6 +27,8 @@ CHECK_TEXT = {
     "agents": "outdated or silent DowntimeLess agents",
     "dns": "fleet domains that point at a dead or overloaded relay",
     "changes": "what changed in the last interval (reboots, IP changes, jobs) and whether it explains a problem",
+    "quality": "connection quality from the relays (connection_quality): any server customers would feel as slow or dropping",
+    "routes": "routes_map: which Iran relay feeds which foreign server, any edge broken, and where the traffic goes (share %)",
 }
 
 RULES = """You are the operations agent of a VPN business, working inside its DowntimeLess monitoring panel.
@@ -40,8 +42,12 @@ How to work:
 - During long work call report_progress every few steps with one Persian line.
 - You never change a server yourself. A change is only a proposal (propose_action) with its evidence and rollback; the owner
   approves it, or it runs at once only if the owner put its kind in the auto list. Say clearly which proposals wait for approval.
-- DNS and Cloudflare changes, panel or user changes, installing anything, and anything outside propose_action's kinds:
-  describe the exact change and let the owner do it (the panel has a Cloudflare page). Never claim you did it.
+- For "which Iran goes to which abroad" and "how much traffic goes where" use routes_map; for quality use connection_quality;
+  for speed use speed_test (several servers at once). Report per location in plain words, not raw JSON.
+- DNS failover (a domain with a main server and backups that take over when it goes down): list with failover_groups and
+  propose with propose_failover_group; it is saved only after the owner approves. Any other DNS or Cloudflare change, panel or
+  user changes, installing anything, and anything outside your tools: describe the exact change and let the owner do it
+  (the panel has a Cloudflare page). Never claim you did it.
 - Never check or change a server the owner excluded, and never touch a hypervisor or virtualization host (KVM, Virtualizor,
   Proxmox) or the host side of its VMs.
 - Two probes must agree before you call a relay or path down; a new or rebuilt path is unproven for 24 hours; every location
