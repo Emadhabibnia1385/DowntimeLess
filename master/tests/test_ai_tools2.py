@@ -62,3 +62,19 @@ def test_failover_group_is_only_a_proposal(owner):
     with pytest.raises(tools.ToolError):
         tools.propose_failover_group(ctx, 1, "zone", "vpn.example.com", main, [main], reason="x")
     assert "dns_failover_group" not in tools.AUTO_OK and "dns_failover_group" in service.KIND_FA
+
+
+def test_approved_group_with_a_bad_credential_fails_cleanly(owner):
+    main = _server(owner, "fanava", "198.51.100.5")
+    backup = _server(owner, "backup", "198.51.100.6")
+    ctx = _ctx([])
+    cid = ctx.db.execute("INSERT INTO ai_conversations (workspace_id, user_id, source, title, created, updated) VALUES (1,?,?,?,0,0)",
+                         (ctx.actor.user_id, "web", "t")).lastrowid
+    out = service.propose(ctx.db, 1, cid, ctx.actor, {
+        "server": ctx.db.execute("SELECT * FROM servers WHERE id=?", (main,)).fetchone(), "kind": "dns_failover_group",
+        "args": {"credential_id": 999, "zone_id": "z", "name": "vpn.example.com", "record_type": "A", "main_server_id": main,
+                 "backup_server_ids": [backup], "down_after_s": 120, "back_after_s": 300, "switch_back": True, "enabled": True},
+        "reason": "r", "rollback": "b"})
+    assert out["status"] == "pending" and not out["auto"]
+    row = service.decide(ctx.db, 1, out["id"], ctx.actor.user_id, True)
+    assert row["status"] == "failed" and row["result"]

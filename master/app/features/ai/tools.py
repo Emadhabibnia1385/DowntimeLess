@@ -173,7 +173,7 @@ def routes_map(ctx: Ctx) -> str:
             continue
         r = relays.setdefault(e["relay_id"], {"relay": names.get(e["relay_id"], "#%d" % e["relay_id"]), "relay_id": e["relay_id"], "exits": []})
         r["exits"].append({k: v for k, v in e.items() if k not in ("relay_id", "ips")} | {"exit": names.get(e["exit_id"], "")})
-    extra = {k: data[k] for k in ("summary", "relay_totals", "exit_totals") if k in data}
+    extra = {k: data[k] for k in ("summary", "traffic") if k in data}
     return _json({"relays": list(relays.values()), **extra,
                   "note": "state comes from relay probes; traffic fields appear only where agents report byte counters"})
 
