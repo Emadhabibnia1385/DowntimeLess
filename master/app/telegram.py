@@ -50,6 +50,40 @@ class Telegram:
             log.warning("send to %s failed: %s", chat_id, exc)
             return False
 
+    def send_rich(self, chat_id: Union[int, str], rich: Dict[str, Any]) -> Optional[int]:
+        """sendRichMessage (an InputRichMessage), silently; the new message id, or None when Telegram refused it."""
+        try:
+            return int(self.call("sendRichMessage", chat_id=chat_id, rich_message=rich, disable_notification=True)["message_id"])
+        except Exception as exc:
+            log.warning("rich send to %s failed: %s", chat_id, exc)
+            return None
+
+    def send_html(self, chat_id: Union[int, str], text: str) -> Optional[int]:
+        """sendMessage with HTML, silently; the new message id, or None when Telegram refused it."""
+        try:
+            return int(self.call("sendMessage", chat_id=chat_id, text=text, parse_mode="HTML", disable_web_page_preview=True,
+                                 disable_notification=True)["message_id"])
+        except Exception as exc:
+            log.warning("send to %s failed: %s", chat_id, exc)
+            return None
+
+    def edit_rich(self, chat_id: Union[int, str], message_id: int, rich: Dict[str, Any]) -> bool:
+        return self._edit(chat_id=chat_id, message_id=message_id, rich_message=rich)
+
+    def edit_html(self, chat_id: Union[int, str], message_id: int, text: str) -> bool:
+        return self._edit(chat_id=chat_id, message_id=message_id, text=text, parse_mode="HTML", disable_web_page_preview=True)
+
+    def _edit(self, **params: Any) -> bool:
+        """editMessageText; an unchanged message counts as edited."""
+        try:
+            self.call("editMessageText", **params)
+            return True
+        except Exception as exc:
+            if "not modified" in str(exc):
+                return True
+            log.warning("edit of %s failed: %s", params.get("message_id"), exc)
+            return False
+
     def edit(self, chat_id: int, message_id: int, text: str) -> None:
         try:
             self.call("editMessageText", chat_id=chat_id, message_id=message_id, text=text, parse_mode="HTML")

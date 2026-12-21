@@ -18,6 +18,12 @@ class FakeTelegram:
         # chat -> administrators (ChatMember objects); a chat not listed has the bot and the usual test people as admins
         self.admins = {}
         self.default_admin_ids = (111, 222, 333)
+        # rich messages and the plain-HTML fallback: (chat, payload) per sent message, (chat, id, payload) per edit
+        self.rich_ok = True  # False: an older Bot API that refuses sendRichMessage
+        self.edit_ok = True
+        self.fail_after = None  # refuse every send after this many succeeded
+        self.rich, self.html, self.edits = [], [], []
+        self._next_id = 100
 
     def bot_id(self):
         return BOT_ID
@@ -38,6 +44,38 @@ class FakeTelegram:
 
     def edit(self, *a, **k):
         pass
+
+    def _new_id(self):
+        if self.refuse or (self.fail_after is not None and len(self.rich) + len(self.html) >= self.fail_after):
+            return None
+        self._next_id += 1
+        return self._next_id
+
+    def send_rich(self, chat_id, rich):
+        if not self.rich_ok:
+            return None
+        mid = self._new_id()
+        if mid is not None:
+            self.rich.append((chat_id, rich))
+        return mid
+
+    def send_html(self, chat_id, text):
+        mid = self._new_id()
+        if mid is not None:
+            self.html.append((chat_id, text))
+        return mid
+
+    def edit_rich(self, chat_id, message_id, rich):
+        if not (self.edit_ok and self.rich_ok) or self.refuse:
+            return False
+        self.edits.append((chat_id, message_id, rich))
+        return True
+
+    def edit_html(self, chat_id, message_id, text):
+        if not self.edit_ok or self.refuse:
+            return False
+        self.edits.append((chat_id, message_id, text))
+        return True
 
     def answer(self, *a, **k):
         pass
