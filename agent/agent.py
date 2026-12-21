@@ -26,7 +26,7 @@ import urllib.error
 import urllib.parse
 import urllib.request
 
-VERSION = "0.3.5"
+VERSION = "0.3.6"
 UA = "DowntimeLess-Agent/" + VERSION
 SELF_PATH = os.path.realpath(__file__)
 # With no address they describe the caller's outbound address; with one, that address itself.
@@ -945,6 +945,24 @@ NUMGEN_RE = re.compile(r"\b(tcp|udp)\s+dport\s+(\d{1,5})(?![-\d])\b.*?\bdnat\b.*
 IPV4_TEXT = re.compile(r"\b\d{1,3}(?:\.\d{1,3}){3}\b")
 DNAT_SKIP_CHAINS = ("DOCKER",)  # docker's own port publishing, not a relay forward
 DNAT_MAX = LIST_MAX
+COUNTER_RE = re.compile(r"\bcounter\s+packets\s+(\d+)\s+bytes\s+(\d+)")
+TRAFFIC_WINDOW_S = 600  # counters are compared with the oldest sample of the last ten minutes
+TRAFFIC_SAMPLES = 30
+
+
+def window_deltas(memo, key, values, now=None):
+    """(seconds, {k: growth}) of cumulative counters against the oldest kept sample of the last ten minutes, or (None, {}).
+
+    A counter that went down (reload, reboot) or is new has no growth and is left out rather than guessed."""
+    now = time.monotonic() if now is None else now
+    hist = memo.setdefault(key, [])
+    hist.append((now, dict(values)))
+    while len(hist) > 2 and (now - hist[1][0] >= TRAFFIC_WINDOW_S or len(hist) > TRAFFIC_SAMPLES):
+        hist.pop(0)
+    base_at, base = hist[0]
+    if now - base_at < 1:
+        return None, {}
+    return int(round(now - base_at)), {k: v - base[k] for k, v in values.items() if k in base and v >= base[k]}
 
 
 def parse_dnat_rule(line):
@@ -960,7 +978,7 @@ def parse_dnat_rule(line):
 
 def nft_dnat_counter():
     """Counts DNAT rules per table and keeps the plain forwards (port and destination only, never comments)."""
-    by_table, cur, rules, odd, pools = {}, [None, None], [], [0], []
+    by_table, cur, rules, odd, pools, counts = {}, [None, None], [], [0], [], {}
 
     def on_line(raw):
         line = raw.decode("utf-8", "replace").strip()
@@ -982,7 +1000,11 @@ def nft_dnat_counter():
                                   "dests": max(2, len(set(IPV4_TEXT.findall(line))), int(pool.group(3)))})
             elif len(rules) < DNAT_MAX:
                 rules.append({"table": cur[0], "proto": rule[0], "port": rule[1], "to": rule[2], "to_port": rule[3]})
-    on_line.rules, on_line.odd, on_line.numgen = rules, odd, pools
+                hits = COUNTER_RE.search(line)  # a nat-chain counter sees only the first packet of each connection
+                if hits:
+                    key = (cur[0], rule[0], rule[1], rule[2], rule[3])
+                    counts[key] = counts.get(key, 0) + int(hits.group(1))
+    on_line.rules, on_line.odd, on_line.numgen, on_line.counts = rules, odd, pools, counts
     return by_table, on_line
 
 
@@ -999,6 +1021,11 @@ def collect_nft(memo):
            "ip_forward": read_int("/proc/sys/net/ipv4/ip_forward")}
     if on_line.numgen:
         out["numgen"] = on_line.numgen
+    window, grown = window_deltas(memo, "dnat_counts", on_line.counts)
+    if window is not None:
+        out["dnat_window_s"] = window
+        out["dnat_new"] = [{"table": k[0], "proto": k[1], "port": k[2], "to": k[3], "to_port": k[4], "conns": v}
+                           for k, v in sorted(grown.items())][:DNAT_MAX]
     return out
 
 
@@ -1293,7 +1320,16 @@ def collect_tunnels(memo):
         if t["iface"]:
             b = iface_bytes(t["iface"])
             t["rx_bytes"], t["tx_bytes"] = (b[0], b[1]) if b else (None, None)
-    return {"configs": found[:LIST_MAX], "links": links}
+    totals = {(t["type"], t["name"]): t["rx_bytes"] + t["tx_bytes"] for t in found
+              if isinstance(t.get("rx_bytes"), int) and isinstance(t.get("tx_bytes"), int)}
+    window, grown = window_deltas(memo, "tunnel_bytes", totals)
+    out = {"configs": found[:LIST_MAX], "links": links}
+    if window is not None:
+        out["window_s"] = window
+        for t in found:
+            if (t["type"], t["name"]) in grown:
+                t["window_bytes"] = grown[t["type"], t["name"]]
+    return out
 
 
 # -- real-user path quality: `ss -Htin` per listening port and peer (like scripts/node/realuse.sh) --

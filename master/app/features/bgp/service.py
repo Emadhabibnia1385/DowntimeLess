@@ -15,7 +15,7 @@ from ..overview import locations
 from ..overview.forwards import PRIVATE
 from ..reports import paths
 from ..servers.service import status_of
-from . import dns
+from . import dns, traffic
 
 PROBLEM = {"blacklisted", "relay_filtered", "relay_egress", "exit_down"}
 SOFT = {"icmp_only", "unconfirmed"}
@@ -58,6 +58,14 @@ class _Edge:
         self.via: Set[str] = set()
         self.ports: Set[int] = set()
         self.active: List[bool] = []
+        self.conns_pm: Optional[float] = None  # new connections a minute through its DNAT rules, from nft counters
+        self.mbps: Optional[float] = None  # Mbit/s both ways through its tunnel interfaces
+
+    def add(self, conns_pm: Optional[float], mbps: Optional[float]) -> None:
+        if conns_pm is not None:
+            self.conns_pm = (self.conns_pm or 0.0) + conns_pm
+        if mbps is not None:
+            self.mbps = (self.mbps or 0.0) + mbps
 
 
 def owners_of(servers: List[sqlite3.Row], extra: List[sqlite3.Row]) -> Dict[str, Tuple[int, str, str, Optional[int]]]:
@@ -76,7 +84,8 @@ def extra_rows(db: sqlite3.Connection, ws: int) -> List[sqlite3.Row]:
 
 
 def _link(edges: Dict[Tuple[int, int], _Edge], chains: Dict[Tuple[int, int], _Edge], by_id: Dict[int, sqlite3.Row],
-          a: int, b: int, ip: str, via: str, ports: List[int], active: Optional[bool]) -> None:
+          a: int, b: int, ip: str, via: str, ports: List[int], active: Optional[bool],
+          conns_pm: Optional[float] = None, mbps: Optional[float] = None) -> None:
     """Record one link: a relay and another server make an edge, two non-relays a chain (a hop between foreign servers)."""
     ra, rb = by_id[a]["role"] == "relay", by_id[b]["role"] == "relay"
     if ra and rb:
@@ -91,6 +100,7 @@ def _link(edges: Dict[Tuple[int, int], _Edge], chains: Dict[Tuple[int, int], _Ed
     e.ports.update(p for p in ports if 0 < p < 65536)
     if active is not None:
         e.active.append(active)
+    e.add(conns_pm, mbps)
 
 
 def _domains(found: List[Dict[str, Any]], by_id: Dict[int, sqlite3.Row], out_edges: List[Dict[str, Any]]) -> List[Dict[str, Any]]:
@@ -123,10 +133,13 @@ def build(db: sqlite3.Connection, ws: int, now: Optional[int] = None) -> Dict[st
 
     for s in servers:
         rep = m.report_of(s)
+        conns = traffic.dnat_conns_pm(rep)
+        tunnel_mbps = traffic.tunnel_mbps(rep)
         for r in m.dnat_rules(rep):
             owner = owners.get(r["to"])
             if owner and owner[0] != s["id"]:
-                _link(edges, chains, by_id, s["id"], owner[0], r["to"], "dnat", [r["to_port"]], None)
+                key = (r["table"], r["proto"], r["port"], r["to"], r["to_port"])
+                _link(edges, chains, by_id, s["id"], owner[0], r["to"], "dnat", [r["to_port"]], None, conns.get(key))
             elif not owner:
                 unowned(r["to"], s["id"], [r["to_port"]])
         for c in locations.tunnel_configs(rep):
@@ -137,7 +150,8 @@ def build(db: sqlite3.Connection, ws: int, now: Optional[int] = None) -> Dict[st
             ports = [p for p in (m.num(x) for x in c.get("ports") or []) if p is not None]
             active = (c.get("active") == "active") if isinstance(c.get("active"), str) else None
             if owner and owner[0] != s["id"]:
-                _link(edges, chains, by_id, s["id"], owner[0], peer, "tunnel", ports, active)
+                _link(edges, chains, by_id, s["id"], owner[0], peer, "tunnel", ports, active, None,
+                      tunnel_mbps.get((c.get("type"), c.get("name"))))
             elif peer and not owner:
                 unowned(peer, s["id"], ports)
 
@@ -161,7 +175,9 @@ def build(db: sqlite3.Connection, ws: int, now: Optional[int] = None) -> Dict[st
             "relay_id": relay_id, "exit_id": other_id, "ips": sorted(e.ips), "via": sorted(e.via), "ports": sorted(e.ports),
             "state": state, "verdict": verdict, "loss_pct": p["loss_pct"] if p else None, "rtt_ms": p["rtt_ms"] if p else None,
             "tcp_fail_pct": p["tcp_fail_pct"] if p else None, "tunnel_active": active,
+            "traffic_mbps": traffic.rounded(e.mbps), "traffic_conns_per_min": traffic.rounded(e.conns_pm),
         })
+    fleet = traffic.shares(out_edges)
 
     used: Dict[str, Set[int]] = {}  # address -> the servers on the other side that point at it
     for (relay_id, other_id), e in edges.items():
@@ -175,7 +191,7 @@ def build(db: sqlite3.Connection, ws: int, now: Optional[int] = None) -> Dict[st
         ips += [{"id": r["id"], "ip": r["ip"], "kind": "extra", "label": r["label"], "peer_ids": sorted(used.get(r["ip"], ()))}
                 for r in extra if r["server_id"] == s["id"]]
         peers = {e["exit_id"] if e["relay_id"] == s["id"] else e["relay_id"] for e in out_edges if s["id"] in (e["relay_id"], e["exit_id"])}
-        return {**_brief(s), "ips": ips, "peer_ids": sorted(peers)}
+        return {**_brief(s), "ips": ips, "peer_ids": sorted(peers), **traffic.node_total(s["id"], out_edges, fleet)}
 
     relays = [node(s) for s in servers if s["role"] == "relay"]
     exits = sorted((node(s) for s in servers if s["role"] != "relay"), key=lambda x: (x["role"] != "exit", x["name"].lower()))
@@ -191,7 +207,7 @@ def build(db: sqlite3.Connection, ws: int, now: Optional[int] = None) -> Dict[st
             for (a, b), e in sorted(chains.items())]
     return {
         "generated_at": now, "relays": relays, "exits": exits, "edges": out_edges, "chains": hops, "unassigned": unassigned, "note": NOTE,
-        "dns": dns.status(db, ws), "domains": fleet_domains,
+        "dns": dns.status(db, ws), "domains": fleet_domains, "traffic": fleet,
         "summary": {"relays": len(relays), "exits": len(exits), "edges": len(out_edges),
                     "broken": sum(1 for e in out_edges if e["state"] in ("broken", "down")), "unassigned": len(unassigned)},
     }

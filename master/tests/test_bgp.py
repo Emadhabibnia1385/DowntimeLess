@@ -244,3 +244,84 @@ def test_an_unsuccessful_cloudflare_answer_is_an_error_not_an_empty_zone(monkeyp
     assert domains.read_zone("tok", zone) == (zone, None, "auth")
     monkeypatch.setattr(domains.httpx, "get", lambda *a, **k: Page([], status=500))
     assert domains.read_zone("tok", zone) == (zone, None, "http")
+
+
+# -- traffic share per edge (agent 0.3.6 counters) --
+
+EXIT2_IP = "198.51.100.3"
+
+
+def counted(rules, window=600, **conns):
+    """An nft block whose DNAT rules grew by `conns[port]` new connections over the window."""
+    out = nft(*rules)
+    out["dnat_window_s"] = window
+    out["dnat_new"] = [{**r, "conns": conns["p%d" % r["port"]]} for r in rules if "p%d" % r["port"] in conns]
+    return out
+
+
+def two_exits(owner):
+    eid, ek = make_server(owner, "nl-1", "exit")
+    report(owner, ek, agent_version="0.3.6", public_ip=EXIT_IP)
+    e2, e2k = make_server(owner, "de-1", "exit")
+    report(owner, e2k, agent_version="0.3.6", public_ip=EXIT2_IP)
+    return eid, e2
+
+
+def test_one_relay_splits_its_new_connections_between_its_exits_and_the_fleet(owner):
+    eid, e2 = two_exits(owner)
+    rid, rk = make_server(owner, "iran-1", "relay")
+    rules = [rule(21001, EXIT_IP), rule(21002, EXIT_IP), rule(21003, EXIT2_IP)]
+    report(owner, rk, agent_version="0.3.6", public_ip=RELAY_IP, checks={"nft": counted(rules, p21001=200, p21002=100, p21003=100)})
+    got = get(owner)
+    by = {e["exit_id"]: e for e in got["edges"]}
+    assert by[eid]["traffic_conns_per_min"] == 30.0 and by[e2]["traffic_conns_per_min"] == 10.0
+    assert by[eid]["traffic_share_pct"] == 75.0 and by[e2]["traffic_share_pct"] == 25.0
+    assert by[eid]["traffic_basis"] == "conns" and by[eid]["traffic_mbps"] is None
+    assert by[eid]["fleet_share_pct"] == 75.0
+    assert got["traffic"] == {"basis": "conns", "total_mbps": None, "total_conns_per_min": 40.0, "edges_with_data": 2, "edges": 2}
+    nodes = {n["id"]: n for n in got["exits"] + got["relays"]}
+    assert nodes[eid]["traffic_share_pct"] == 75.0 and nodes[rid]["traffic_share_pct"] == 100.0
+    assert nodes[rid]["traffic_conns_per_min"] == 40.0
+
+
+def test_an_agent_without_counters_gives_no_share_never_a_guess(owner):
+    eid, rid, r2 = fleet(owner, relay_rules=[rule(21001, EXIT_IP)])
+    got = get(owner)
+    [edge] = got["edges"]
+    assert edge["traffic_share_pct"] is None and edge["traffic_conns_per_min"] is None and edge["traffic_basis"] is None
+    assert edge["fleet_share_pct"] is None
+    assert got["traffic"] == {"basis": None, "total_mbps": None, "total_conns_per_min": None, "edges_with_data": 0, "edges": 1}
+    assert all(n["traffic_share_pct"] is None for n in got["exits"] + got["relays"])
+
+
+def test_an_edge_without_counter_growth_has_no_share_while_its_sibling_does(owner):
+    eid, e2 = two_exits(owner)
+    rid, rk = make_server(owner, "iran-1", "relay")
+    rules = [rule(21001, EXIT_IP), rule(21003, EXIT2_IP)]
+    report(owner, rk, agent_version="0.3.6", public_ip=RELAY_IP, checks={"nft": counted(rules, p21001=60)})
+    by = {e["exit_id"]: e for e in get(owner)["edges"]}
+    assert by[eid]["traffic_share_pct"] == 100.0 and by[e2]["traffic_share_pct"] is None and by[e2]["traffic_conns_per_min"] is None
+
+
+def test_two_relays_each_have_their_own_split_and_tunnel_bytes_are_mbit_per_second(owner):
+    eid, e2 = two_exits(owner)
+    rid, rk = make_server(owner, "iran-1", "relay")
+    report(owner, rk, agent_version="0.3.6", public_ip=RELAY_IP, checks={"nft": counted([rule(21001, EXIT_IP)], p21001=10)})
+    r2, r2k = make_server(owner, "iran-2", "relay")
+    gre = {"name": "gre-de", "type": "backpack", "mode": "dial", "ports": [], "peer": EXIT2_IP, "iface": "gre-de",
+           "rx_bytes": 9, "tx_bytes": 9, "window_bytes": 600 * 10_000_000 // 8}  # 10 Mbit/s for 600 s
+    report(owner, r2k, agent_version="0.3.6", public_ip=RELAY2_IP, checks={"tunnels": {"configs": [gre], "links": [], "window_s": 600}})
+    got = get(owner)
+    by = {e["relay_id"]: e for e in got["edges"]}
+    assert by[rid]["traffic_share_pct"] == 100.0 and by[rid]["traffic_basis"] == "conns"
+    assert by[r2]["traffic_mbps"] == 10.0 and by[r2]["traffic_share_pct"] == 100.0 and by[r2]["traffic_basis"] == "bytes"
+    # the fleet basis is the measure that covers more edges (a tie goes to bytes); the other edge has no fleet share
+    assert got["traffic"]["basis"] == "bytes" and by[r2]["fleet_share_pct"] == 100.0 and by[rid]["fleet_share_pct"] is None
+
+
+def test_counter_values_that_are_not_numbers_are_ignored():
+    from app.features.bgp import traffic
+    rep = {"checks": {"nft": {"dnat_window_s": 600, "dnat_new": [{"table": "t", "proto": "tcp", "port": 1, "to": EXIT_IP, "to_port": 1,
+                                                                    "conns": "x"}, {"proto": "icmp", "port": 1, "to": EXIT_IP, "to_port": 1, "conns": 5}]},
+                      "tunnels": {"window_s": 0, "configs": [{"type": "a", "name": "b", "window_bytes": 5}]}}}
+    assert traffic.dnat_conns_pm(rep) == {} and traffic.tunnel_mbps(rep) == {}

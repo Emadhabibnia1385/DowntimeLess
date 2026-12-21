@@ -705,3 +705,27 @@ def test_reserved_ports_are_compared_as_a_set_of_ports(monkeypatch):
     assert [x["key"] for x in got["mismatch"]] == ["net.core.rmem_default"]  # the kernel merged the ranges: same ports, not drift
     files["/proc/sys/net/ipv4/ip_local_reserved_ports"] = "22,443,1000-1001\n"
     assert "net.ipv4.ip_local_reserved_ports" in [x["key"] for x in agent.collect_drift({})["sysctl"]["mismatch"]]
+
+
+def test_dnat_counters_become_new_connections_over_the_window(monkeypatch):
+    FakeHost({"nft"}).on(["nft", "list", "tables"], cx.NFT_TABLES).on(["nft", "list", "ruleset"], cx.NFT_RULESET) \
+        .install(monkeypatch, {"/proc/sys/net/ipv4/ip_forward": "1\n"})
+    memo = {}
+    first = agent.collect_nft(memo)
+    assert "dnat_window_s" not in first and "dnat_new" not in first  # one sample is no rate
+    memo["dnat_counts"][0] = (memo["dnat_counts"][0][0] - 300, {("relay_dnat", "tcp", 21001, "198.51.100.10", 21001): 4,
+                                                                ("relay_dnat", "tcp", 21002, "10.77.1.2", 21002): 9})
+    got = agent.collect_nft(memo)
+    assert 299 <= got["dnat_window_s"] <= 301
+    # 21002 went down from 9 to 0 (a reload): left out, never guessed; the docker rule has no counter kept
+    assert got["dnat_new"] == [{"table": "relay_dnat", "proto": "tcp", "port": 21001, "to": "198.51.100.10", "to_port": 21001, "conns": 6}]
+
+
+def test_window_deltas_keep_ten_minutes_and_skip_new_or_reset_counters():
+    memo = {}
+    assert agent.window_deltas(memo, "k", {"a": 1}, now=0) == (None, {})
+    for t in range(60, 1200, 60):
+        agent.window_deltas(memo, "k", {"a": 1 + t, "b": 5}, now=t)
+    window, grown = agent.window_deltas(memo, "k", {"a": 1300, "b": 2, "c": 7}, now=1200)
+    assert 540 <= window <= 600 and grown["a"] == 1300 - (1 + 1200 - window) and "b" not in grown and "c" not in grown
+    assert len(memo["k"]) <= agent.TRAFFIC_SAMPLES

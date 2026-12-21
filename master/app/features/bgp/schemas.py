@@ -3,6 +3,7 @@ from typing import List, Literal, Optional
 from pydantic import BaseModel, Field
 
 EdgeState = Literal["ok", "degraded", "broken", "down", "unknown"]
+TrafficBasis = Literal["bytes", "conns"]
 
 
 class BgpServer(BaseModel):
@@ -26,6 +27,9 @@ class BgpIp(BaseModel):
 class BgpNode(BgpServer):
     ips: List[BgpIp]
     peer_ids: List[int]  # every server on the other side joined to this one by an edge
+    traffic_mbps: Optional[float] = None  # Mbit/s both ways over its tunnel edges (last ~10 min); None: no byte counter
+    traffic_conns_per_min: Optional[float] = None  # new connections a minute over its DNAT edges; None: no nft counter
+    traffic_share_pct: Optional[float] = None  # its share of the fleet's traffic on BgpTraffic.basis; None: no data
 
 
 class BgpEdge(BaseModel):
@@ -40,6 +44,11 @@ class BgpEdge(BaseModel):
     rtt_ms: Optional[float]
     tcp_fail_pct: Optional[float]
     tunnel_active: Optional[bool]
+    traffic_mbps: Optional[float] = None  # Mbit/s both ways through its tunnel interfaces over the last ~10 min
+    traffic_conns_per_min: Optional[float] = None  # new connections a minute through its DNAT rules over the last ~10 min
+    traffic_basis: Optional[TrafficBasis] = None  # the measure its relay's shares use; None: the relay has no counter data
+    traffic_share_pct: Optional[float] = None  # its share of its relay's forwarded traffic; None: no data for this edge
+    fleet_share_pct: Optional[float] = None  # its share of the whole fleet's traffic on BgpTraffic.basis
 
 
 class BgpChain(BaseModel):
@@ -94,6 +103,14 @@ class BgpDns(BaseModel):
     records: int
 
 
+class BgpTraffic(BaseModel):
+    basis: Optional[TrafficBasis]  # the measure fleet shares use: bytes (tunnel Mbit/s) or conns (DNAT new connections)
+    total_mbps: Optional[float]
+    total_conns_per_min: Optional[float]
+    edges_with_data: int
+    edges: int
+
+
 class BgpMap(BaseModel):
     generated_at: int
     relays: List[BgpNode]
@@ -104,6 +121,7 @@ class BgpMap(BaseModel):
     domains: List[BgpDomain]
     dns: BgpDns
     summary: BgpSummary
+    traffic: BgpTraffic
     note: str
 
 
