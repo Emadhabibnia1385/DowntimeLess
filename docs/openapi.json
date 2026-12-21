@@ -3564,6 +3564,44 @@
         "title": "GroupIn",
         "type": "object"
       },
+      "GroupMember": {
+        "properties": {
+          "address": {
+            "title": "Address",
+            "type": "string"
+          },
+          "health": {
+            "title": "Health",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "position": {
+            "title": "Position",
+            "type": "integer"
+          },
+          "role": {
+            "title": "Role",
+            "type": "string"
+          },
+          "server_id": {
+            "title": "Server Id",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "server_id",
+          "name",
+          "position",
+          "role",
+          "address",
+          "health"
+        ],
+        "title": "GroupMember",
+        "type": "object"
+      },
       "GroupOut": {
         "properties": {
           "back_after_s": {
@@ -3615,7 +3653,7 @@
           "last_switch": {
             "anyOf": [
               {
-                "$ref": "#/components/schemas/Switch"
+                "$ref": "#/components/schemas/GroupSwitch"
               },
               {
                 "type": "null"
@@ -3628,7 +3666,7 @@
           },
           "members": {
             "items": {
-              "$ref": "#/components/schemas/Member"
+              "$ref": "#/components/schemas/GroupMember"
             },
             "title": "Members",
             "type": "array"
@@ -3704,7 +3742,7 @@
           },
           "members": {
             "items": {
-              "$ref": "#/components/schemas/Member"
+              "$ref": "#/components/schemas/GroupMember"
             },
             "title": "Members",
             "type": "array"
@@ -3725,7 +3763,7 @@
             "title": "Next Server Id"
           },
           "record": {
-            "$ref": "#/components/schemas/app__features__failover_groups__router__PreviewRecord"
+            "$ref": "#/components/schemas/GroupRecord"
           }
         },
         "required": [
@@ -3734,6 +3772,88 @@
           "next_address"
         ],
         "title": "GroupPreview",
+        "type": "object"
+      },
+      "GroupRecord": {
+        "properties": {
+          "content": {
+            "title": "Content",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "proxied": {
+            "title": "Proxied",
+            "type": "boolean"
+          },
+          "ttl": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ttl"
+          },
+          "type": {
+            "title": "Type",
+            "type": "string"
+          },
+          "zone_id": {
+            "title": "Zone Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "name",
+          "type",
+          "content",
+          "proxied",
+          "zone_id"
+        ],
+        "title": "GroupRecord",
+        "type": "object"
+      },
+      "GroupSwitch": {
+        "properties": {
+          "at": {
+            "title": "At",
+            "type": "integer"
+          },
+          "from_address": {
+            "title": "From Address",
+            "type": "string"
+          },
+          "from_server_id": {
+            "title": "From Server Id",
+            "type": "integer"
+          },
+          "reason": {
+            "title": "Reason",
+            "type": "string"
+          },
+          "to_address": {
+            "title": "To Address",
+            "type": "string"
+          },
+          "to_server_id": {
+            "title": "To Server Id",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "at",
+          "from_server_id",
+          "to_server_id",
+          "from_address",
+          "to_address",
+          "reason"
+        ],
+        "title": "GroupSwitch",
         "type": "object"
       },
       "GroupsOut": {
@@ -6451,44 +6571,6 @@
         "title": "LoginRequest",
         "type": "object"
       },
-      "Member": {
-        "properties": {
-          "address": {
-            "title": "Address",
-            "type": "string"
-          },
-          "health": {
-            "title": "Health",
-            "type": "string"
-          },
-          "name": {
-            "title": "Name",
-            "type": "string"
-          },
-          "position": {
-            "title": "Position",
-            "type": "integer"
-          },
-          "role": {
-            "title": "Role",
-            "type": "string"
-          },
-          "server_id": {
-            "title": "Server Id",
-            "type": "integer"
-          }
-        },
-        "required": [
-          "server_id",
-          "name",
-          "position",
-          "role",
-          "address",
-          "health"
-        ],
-        "title": "Member",
-        "type": "object"
-      },
       "MemberCreate": {
         "properties": {
           "name": {
@@ -7710,7 +7792,7 @@
           "records": {
             "additionalProperties": {
               "items": {
-                "$ref": "#/components/schemas/app__automation__PreviewRecord"
+                "$ref": "#/components/schemas/PreviewRecord"
               },
               "type": "array"
             },
@@ -7735,6 +7817,45 @@
           "dependents"
         ],
         "title": "Preview",
+        "type": "object"
+      },
+      "PreviewRecord": {
+        "properties": {
+          "content": {
+            "title": "Content",
+            "type": "string"
+          },
+          "proxied": {
+            "title": "Proxied",
+            "type": "boolean"
+          },
+          "ttl": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ttl"
+          },
+          "type": {
+            "title": "Type",
+            "type": "string"
+          },
+          "zone": {
+            "title": "Zone",
+            "type": "string"
+          }
+        },
+        "required": [
+          "type",
+          "content",
+          "proxied",
+          "zone"
+        ],
+        "title": "PreviewRecord",
         "type": "object"
       },
       "ProbeTarget": {
@@ -9570,44 +9691,6 @@
         "title": "StartResult",
         "type": "object"
       },
-      "Switch": {
-        "properties": {
-          "at": {
-            "title": "At",
-            "type": "integer"
-          },
-          "from_address": {
-            "title": "From Address",
-            "type": "string"
-          },
-          "from_server_id": {
-            "title": "From Server Id",
-            "type": "integer"
-          },
-          "reason": {
-            "title": "Reason",
-            "type": "string"
-          },
-          "to_address": {
-            "title": "To Address",
-            "type": "string"
-          },
-          "to_server_id": {
-            "title": "To Server Id",
-            "type": "integer"
-          }
-        },
-        "required": [
-          "at",
-          "from_server_id",
-          "to_server_id",
-          "from_address",
-          "to_address",
-          "reason"
-        ],
-        "title": "Switch",
-        "type": "object"
-      },
       "SwitchWorkspace": {
         "properties": {
           "workspace_id": {
@@ -10024,89 +10107,6 @@
           "name"
         ],
         "title": "Zone",
-        "type": "object"
-      },
-      "app__automation__PreviewRecord": {
-        "properties": {
-          "content": {
-            "title": "Content",
-            "type": "string"
-          },
-          "proxied": {
-            "title": "Proxied",
-            "type": "boolean"
-          },
-          "ttl": {
-            "anyOf": [
-              {
-                "type": "integer"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Ttl"
-          },
-          "type": {
-            "title": "Type",
-            "type": "string"
-          },
-          "zone": {
-            "title": "Zone",
-            "type": "string"
-          }
-        },
-        "required": [
-          "type",
-          "content",
-          "proxied",
-          "zone"
-        ],
-        "title": "PreviewRecord",
-        "type": "object"
-      },
-      "app__features__failover_groups__router__PreviewRecord": {
-        "properties": {
-          "content": {
-            "title": "Content",
-            "type": "string"
-          },
-          "name": {
-            "title": "Name",
-            "type": "string"
-          },
-          "proxied": {
-            "title": "Proxied",
-            "type": "boolean"
-          },
-          "ttl": {
-            "anyOf": [
-              {
-                "type": "integer"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Ttl"
-          },
-          "type": {
-            "title": "Type",
-            "type": "string"
-          },
-          "zone_id": {
-            "title": "Zone Id",
-            "type": "string"
-          }
-        },
-        "required": [
-          "name",
-          "type",
-          "content",
-          "proxied",
-          "zone_id"
-        ],
-        "title": "PreviewRecord",
         "type": "object"
       }
     }

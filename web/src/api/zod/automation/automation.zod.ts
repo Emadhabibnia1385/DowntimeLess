@@ -212,6 +212,383 @@ export const AutomationDecideResponse = zod.object({
 });
 
 /**
+ * @summary Groups List
+ */
+export const AutomationGroupsListHeader = zod.object({
+	authorization: zod.union([zod.string(), zod.null()]).optional(),
+});
+
+export const AutomationGroupsListResponse = zod.object({
+	back_choices: zod.array(zod.int()),
+	down_choices: zod.array(zod.int()),
+	groups: zod.array(
+		zod.object({
+			back_after_s: zod.int(),
+			backup_server_ids: zod.array(zod.int()),
+			created: zod.int(),
+			credential_id: zod.int(),
+			current_address: zod.string(),
+			current_server_id: zod.union([zod.int(), zod.null()]).optional(),
+			down_after_s: zod.int(),
+			enabled: zod.boolean(),
+			id: zod.int(),
+			last_switch: zod
+				.union([
+					zod.object({
+						at: zod.int(),
+						from_address: zod.string(),
+						from_server_id: zod.int(),
+						reason: zod.string(),
+						to_address: zod.string(),
+						to_server_id: zod.int(),
+					}),
+					zod.null(),
+				])
+				.optional(),
+			main_server_id: zod.int(),
+			members: zod.array(
+				zod.object({
+					address: zod.string(),
+					health: zod.string(),
+					name: zod.string(),
+					position: zod.int(),
+					role: zod.string(),
+					server_id: zod.int(),
+				}),
+			),
+			name: zod.string(),
+			port: zod.int(),
+			record_type: zod.string(),
+			status: zod.string(),
+			switch_back: zod.boolean(),
+			switches: zod.int(),
+			updated: zod.int(),
+			zone_id: zod.string(),
+		}),
+	),
+	max_backups: zod.int(),
+	max_groups: zod.int(),
+});
+
+/**
+ * @summary Groups Create
+ */
+export const AutomationGroupsCreateHeader = zod.object({
+	authorization: zod.union([zod.string(), zod.null()]).optional(),
+});
+
+export const automationGroupsCreateBodyBackAfterSDefault = 300;
+export const automationGroupsCreateBodyBackupServerIdsMax = 3;
+
+export const automationGroupsCreateBodyCredentialIdExclusiveMin = 0;
+
+export const automationGroupsCreateBodyDownAfterSDefault = 120;
+export const automationGroupsCreateBodyEnabledDefault = true;
+export const automationGroupsCreateBodyMainServerIdExclusiveMin = 0;
+
+export const automationGroupsCreateBodyNameMax = 253;
+
+export const automationGroupsCreateBodyPortDefault = 443;
+export const automationGroupsCreateBodyPortMax = 65535;
+
+export const automationGroupsCreateBodyRecordTypeDefault = `A`;
+export const automationGroupsCreateBodySwitchBackDefault = true;
+export const automationGroupsCreateBodyZoneIdMax = 64;
+
+export const AutomationGroupsCreateBody = zod.object({
+	back_after_s: zod.int().default(automationGroupsCreateBodyBackAfterSDefault),
+	backup_server_ids: zod.array(zod.int()).min(1).max(automationGroupsCreateBodyBackupServerIdsMax),
+	credential_id: zod.int().gt(automationGroupsCreateBodyCredentialIdExclusiveMin),
+	down_after_s: zod.int().default(automationGroupsCreateBodyDownAfterSDefault),
+	enabled: zod.boolean().default(automationGroupsCreateBodyEnabledDefault),
+	main_server_id: zod.int().gt(automationGroupsCreateBodyMainServerIdExclusiveMin),
+	name: zod.string().max(automationGroupsCreateBodyNameMax),
+	port: zod
+		.int()
+		.min(1)
+		.max(automationGroupsCreateBodyPortMax)
+		.default(automationGroupsCreateBodyPortDefault),
+	record_type: zod.string().default(automationGroupsCreateBodyRecordTypeDefault),
+	switch_back: zod.boolean().default(automationGroupsCreateBodySwitchBackDefault),
+	zone_id: zod.string().max(automationGroupsCreateBodyZoneIdMax),
+});
+
+export const AutomationGroupsCreateResponse = zod.object({
+	back_after_s: zod.int(),
+	backup_server_ids: zod.array(zod.int()),
+	created: zod.int(),
+	credential_id: zod.int(),
+	current_address: zod.string(),
+	current_server_id: zod.union([zod.int(), zod.null()]).optional(),
+	down_after_s: zod.int(),
+	enabled: zod.boolean(),
+	id: zod.int(),
+	last_switch: zod
+		.union([
+			zod.object({
+				at: zod.int(),
+				from_address: zod.string(),
+				from_server_id: zod.int(),
+				reason: zod.string(),
+				to_address: zod.string(),
+				to_server_id: zod.int(),
+			}),
+			zod.null(),
+		])
+		.optional(),
+	main_server_id: zod.int(),
+	members: zod.array(
+		zod.object({
+			address: zod.string(),
+			health: zod.string(),
+			name: zod.string(),
+			position: zod.int(),
+			role: zod.string(),
+			server_id: zod.int(),
+		}),
+	),
+	name: zod.string(),
+	port: zod.int(),
+	record_type: zod.string(),
+	status: zod.string(),
+	switch_back: zod.boolean(),
+	switches: zod.int(),
+	updated: zod.int(),
+	zone_id: zod.string(),
+});
+
+/**
+ * @summary Groups Preview
+ */
+export const AutomationGroupsPreviewQueryParams = zod.object({
+	gid: zod.union([zod.int(), zod.null()]).optional(),
+});
+
+export const AutomationGroupsPreviewHeader = zod.object({
+	authorization: zod.union([zod.string(), zod.null()]).optional(),
+});
+
+export const automationGroupsPreviewBodyBackAfterSDefault = 300;
+export const automationGroupsPreviewBodyBackupServerIdsMax = 3;
+
+export const automationGroupsPreviewBodyCredentialIdExclusiveMin = 0;
+
+export const automationGroupsPreviewBodyDownAfterSDefault = 120;
+export const automationGroupsPreviewBodyEnabledDefault = true;
+export const automationGroupsPreviewBodyMainServerIdExclusiveMin = 0;
+
+export const automationGroupsPreviewBodyNameMax = 253;
+
+export const automationGroupsPreviewBodyPortDefault = 443;
+export const automationGroupsPreviewBodyPortMax = 65535;
+
+export const automationGroupsPreviewBodyRecordTypeDefault = `A`;
+export const automationGroupsPreviewBodySwitchBackDefault = true;
+export const automationGroupsPreviewBodyZoneIdMax = 64;
+
+export const AutomationGroupsPreviewBody = zod.object({
+	back_after_s: zod.int().default(automationGroupsPreviewBodyBackAfterSDefault),
+	backup_server_ids: zod.array(zod.int()).min(1).max(automationGroupsPreviewBodyBackupServerIdsMax),
+	credential_id: zod.int().gt(automationGroupsPreviewBodyCredentialIdExclusiveMin),
+	down_after_s: zod.int().default(automationGroupsPreviewBodyDownAfterSDefault),
+	enabled: zod.boolean().default(automationGroupsPreviewBodyEnabledDefault),
+	main_server_id: zod.int().gt(automationGroupsPreviewBodyMainServerIdExclusiveMin),
+	name: zod.string().max(automationGroupsPreviewBodyNameMax),
+	port: zod
+		.int()
+		.min(1)
+		.max(automationGroupsPreviewBodyPortMax)
+		.default(automationGroupsPreviewBodyPortDefault),
+	record_type: zod.string().default(automationGroupsPreviewBodyRecordTypeDefault),
+	switch_back: zod.boolean().default(automationGroupsPreviewBodySwitchBackDefault),
+	zone_id: zod.string().max(automationGroupsPreviewBodyZoneIdMax),
+});
+
+export const AutomationGroupsPreviewResponse = zod.object({
+	current_server_id: zod.union([zod.int(), zod.null()]).optional(),
+	members: zod.array(
+		zod.object({
+			address: zod.string(),
+			health: zod.string(),
+			name: zod.string(),
+			position: zod.int(),
+			role: zod.string(),
+			server_id: zod.int(),
+		}),
+	),
+	next_address: zod.string(),
+	next_server_id: zod.union([zod.int(), zod.null()]).optional(),
+	record: zod.object({
+		content: zod.string(),
+		name: zod.string(),
+		proxied: zod.boolean(),
+		ttl: zod.union([zod.int(), zod.null()]).optional(),
+		type: zod.string(),
+		zone_id: zod.string(),
+	}),
+});
+
+/**
+ * @summary Groups Routes
+ */
+export const AutomationGroupsRoutesHeader = zod.object({
+	authorization: zod.union([zod.string(), zod.null()]).optional(),
+});
+
+export const AutomationGroupsRoutesResponse = zod.object({
+	domains: zod.array(
+		zod.object({
+			edges: zod.array(
+				zod.object({
+					exit_id: zod.int(),
+					relay_id: zod.int(),
+					state: zod.string(),
+				}),
+			),
+			exit_ids: zod.array(zod.int()),
+			name: zod.string(),
+			relay_ids: zod.array(zod.int()),
+		}),
+	),
+	edges: zod.array(
+		zod.object({
+			exit_id: zod.int(),
+			relay_id: zod.int(),
+			state: zod.string(),
+		}),
+	),
+	groups: zod.array(
+		zod.object({
+			current_server_id: zod.union([zod.int(), zod.null()]).optional(),
+			edges: zod.array(
+				zod.object({
+					exit_id: zod.int(),
+					relay_id: zod.int(),
+					state: zod.string(),
+				}),
+			),
+			id: zod.int(),
+			name: zod.string(),
+			server_ids: zod.array(zod.int()),
+		}),
+	),
+	servers: zod.array(
+		zod.object({
+			country: zod.union([zod.string(), zod.null()]).optional(),
+			id: zod.int(),
+			name: zod.string(),
+			role: zod.string(),
+			status: zod.string(),
+		}),
+	),
+	synced_at: zod.int(),
+});
+
+/**
+ * @summary Groups Delete
+ */
+export const AutomationGroupsDeleteParams = zod.object({
+	gid: zod.int(),
+});
+
+export const AutomationGroupsDeleteHeader = zod.object({
+	authorization: zod.union([zod.string(), zod.null()]).optional(),
+});
+
+export const AutomationGroupsDeleteResponse = zod.void();
+
+/**
+ * @summary Groups Update
+ */
+export const AutomationGroupsUpdateParams = zod.object({
+	gid: zod.int(),
+});
+
+export const AutomationGroupsUpdateHeader = zod.object({
+	authorization: zod.union([zod.string(), zod.null()]).optional(),
+});
+
+export const automationGroupsUpdateBodyBackAfterSDefault = 300;
+export const automationGroupsUpdateBodyBackupServerIdsMax = 3;
+
+export const automationGroupsUpdateBodyCredentialIdExclusiveMin = 0;
+
+export const automationGroupsUpdateBodyDownAfterSDefault = 120;
+export const automationGroupsUpdateBodyEnabledDefault = true;
+export const automationGroupsUpdateBodyMainServerIdExclusiveMin = 0;
+
+export const automationGroupsUpdateBodyNameMax = 253;
+
+export const automationGroupsUpdateBodyPortDefault = 443;
+export const automationGroupsUpdateBodyPortMax = 65535;
+
+export const automationGroupsUpdateBodyRecordTypeDefault = `A`;
+export const automationGroupsUpdateBodySwitchBackDefault = true;
+export const automationGroupsUpdateBodyZoneIdMax = 64;
+
+export const AutomationGroupsUpdateBody = zod.object({
+	back_after_s: zod.int().default(automationGroupsUpdateBodyBackAfterSDefault),
+	backup_server_ids: zod.array(zod.int()).min(1).max(automationGroupsUpdateBodyBackupServerIdsMax),
+	credential_id: zod.int().gt(automationGroupsUpdateBodyCredentialIdExclusiveMin),
+	down_after_s: zod.int().default(automationGroupsUpdateBodyDownAfterSDefault),
+	enabled: zod.boolean().default(automationGroupsUpdateBodyEnabledDefault),
+	main_server_id: zod.int().gt(automationGroupsUpdateBodyMainServerIdExclusiveMin),
+	name: zod.string().max(automationGroupsUpdateBodyNameMax),
+	port: zod
+		.int()
+		.min(1)
+		.max(automationGroupsUpdateBodyPortMax)
+		.default(automationGroupsUpdateBodyPortDefault),
+	record_type: zod.string().default(automationGroupsUpdateBodyRecordTypeDefault),
+	switch_back: zod.boolean().default(automationGroupsUpdateBodySwitchBackDefault),
+	zone_id: zod.string().max(automationGroupsUpdateBodyZoneIdMax),
+});
+
+export const AutomationGroupsUpdateResponse = zod.object({
+	back_after_s: zod.int(),
+	backup_server_ids: zod.array(zod.int()),
+	created: zod.int(),
+	credential_id: zod.int(),
+	current_address: zod.string(),
+	current_server_id: zod.union([zod.int(), zod.null()]).optional(),
+	down_after_s: zod.int(),
+	enabled: zod.boolean(),
+	id: zod.int(),
+	last_switch: zod
+		.union([
+			zod.object({
+				at: zod.int(),
+				from_address: zod.string(),
+				from_server_id: zod.int(),
+				reason: zod.string(),
+				to_address: zod.string(),
+				to_server_id: zod.int(),
+			}),
+			zod.null(),
+		])
+		.optional(),
+	main_server_id: zod.int(),
+	members: zod.array(
+		zod.object({
+			address: zod.string(),
+			health: zod.string(),
+			name: zod.string(),
+			position: zod.int(),
+			role: zod.string(),
+			server_id: zod.int(),
+		}),
+	),
+	name: zod.string(),
+	port: zod.int(),
+	record_type: zod.string(),
+	status: zod.string(),
+	switch_back: zod.boolean(),
+	switches: zod.int(),
+	updated: zod.int(),
+	zone_id: zod.string(),
+});
+
+/**
  * @summary Log List
  */
 export const automationLogQueryLimitDefault = 50;

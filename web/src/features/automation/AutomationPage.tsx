@@ -1,17 +1,25 @@
 import { EmptyState, PageHeader, Tabs } from "@nyxon/nasim";
 import { useState } from "react";
-import { useAutomationApprovals, useAutomationList } from "@/api/generated/automation/automation";
+import {
+	useAutomationApprovals,
+	useAutomationGroupsList,
+	useAutomationGroupsRoutes,
+	useAutomationList,
+} from "@/api/generated/automation/automation";
 import { useRole } from "@/features/auth";
 import { Loadable } from "@/shared/Loadable";
 import { useDocumentTitle } from "@/shared/useDocumentTitle";
 import { formatNumber, t } from "@/strings";
 import { ApprovalsPanel } from "./ApprovalsPanel";
 import { CredentialsPanel } from "./CredentialsPanel";
+import { GroupsPanel } from "./GroupsPanel";
 import { LogPanel } from "./LogPanel";
+import { RoutesPanel } from "./RoutesPanel";
 import { RulesPanel } from "./RulesPanel";
 
 const c = t.automation;
-const TABS = ["rules", "approvals", "credentials", "log"] as const;
+const g = t.failoverGroups;
+const TABS = ["rules", "groups", "routes", "approvals", "credentials", "log"] as const;
 type Tab = (typeof TABS)[number];
 const isTab = (id: string): id is Tab => (TABS as readonly string[]).includes(id);
 
@@ -27,6 +35,12 @@ export function AutomationPage() {
 function Shell() {
 	const [tab, setTab] = useState<Tab>("rules");
 	const rules = useAutomationList({ query: { refetchInterval: 30000 } });
+	const groups = useAutomationGroupsList({
+		query: { refetchInterval: 30000, enabled: tab === "groups" },
+	});
+	const routes = useAutomationGroupsRoutes({
+		query: { refetchInterval: 60000, enabled: tab === "routes" },
+	});
 	const approvals = useAutomationApprovals({ query: { refetchInterval: 15000 } });
 	const waiting = (approvals.data ?? []).filter((a) => a.status === "pending").length;
 	return (
@@ -41,6 +55,16 @@ function Shell() {
 						id: "rules",
 						label: c.tabRules,
 						content: <Loadable query={rules}>{(data) => <RulesPanel data={data} />}</Loadable>,
+					},
+					{
+						id: "groups",
+						label: g.tab,
+						content: <Loadable query={groups}>{(data) => <GroupsPanel data={data} />}</Loadable>,
+					},
+					{
+						id: "routes",
+						label: g.routesTab,
+						content: <Loadable query={routes}>{(data) => <RoutesPanel data={data} />}</Loadable>,
 					},
 					{
 						id: "approvals",

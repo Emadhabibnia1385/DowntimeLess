@@ -22,14 +22,20 @@ import type {
 
 import type {
 	ApprovalOut,
+	AutomationGroupsPreviewParams,
 	AutomationLogParams,
 	AutomationOut,
 	Decision,
 	DnsCfg,
+	GroupIn,
+	GroupOut,
+	GroupPreview,
+	GroupsOut,
 	HTTPValidationError,
 	LogOut,
 	Preview,
 	RecoveryCfg,
+	RoutesOut,
 	RuleOut,
 	RulePatch,
 } from "../model";
@@ -400,6 +406,686 @@ export const useAutomationDecide = <TError = ErrorType<HTTPValidationError>, TCo
 	TContext
 > => {
 	return useMutation(getAutomationDecideMutationOptions(options), queryClient);
+};
+export const getAutomationGroupsListUrl = () => {
+	return `/api/v1/automation/groups`;
+};
+
+/**
+ * @summary Groups List
+ */
+export const automationGroupsList = async (
+	options?: Parameters<typeof apiFetch>[1],
+): Promise<GroupsOut> => {
+	return apiFetch<GroupsOut>(getAutomationGroupsListUrl(), {
+		...options,
+		method: "GET",
+	});
+};
+
+export const getAutomationGroupsListQueryKey = () => {
+	return [`/api/v1/automation/groups`] as const;
+};
+
+export const useAutomationGroupsListQueryOptions = <
+	TData = Awaited<ReturnType<typeof automationGroupsList>>,
+	TError = ErrorType<HTTPValidationError>,
+>(options?: {
+	query?: Partial<UseQueryOptions<Awaited<ReturnType<typeof automationGroupsList>>, TError, TData>>;
+	request?: SecondParameter<typeof apiFetch>;
+}) => {
+	const { query: queryOptions, request: requestOptions } = options ?? {};
+
+	const queryKey = queryOptions?.queryKey ?? getAutomationGroupsListQueryKey();
+
+	const queryFn: QueryFunction<Awaited<ReturnType<typeof automationGroupsList>>> = ({ signal }) =>
+		automationGroupsList({ signal, ...requestOptions });
+
+	const customOptions = queryDefaults({ queryKey, queryFn, ...queryOptions });
+
+	return customOptions as UseQueryOptions<
+		Awaited<ReturnType<typeof automationGroupsList>>,
+		TError,
+		TData
+	> & { queryKey: DataTag<QueryKey, TData, TError> };
+};
+
+export type AutomationGroupsListQueryResult = NonNullable<
+	Awaited<ReturnType<typeof automationGroupsList>>
+>;
+export type AutomationGroupsListQueryError = ErrorType<HTTPValidationError>;
+
+export function useAutomationGroupsList<
+	TData = Awaited<ReturnType<typeof automationGroupsList>>,
+	TError = ErrorType<HTTPValidationError>,
+>(
+	options: {
+		query: Partial<
+			UseQueryOptions<Awaited<ReturnType<typeof automationGroupsList>>, TError, TData>
+		> &
+			Pick<
+				DefinedInitialDataOptions<
+					Awaited<ReturnType<typeof automationGroupsList>>,
+					TError,
+					Awaited<ReturnType<typeof automationGroupsList>>
+				>,
+				"initialData"
+			>;
+		request?: SecondParameter<typeof apiFetch>;
+	},
+	queryClient?: QueryClient,
+): DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+export function useAutomationGroupsList<
+	TData = Awaited<ReturnType<typeof automationGroupsList>>,
+	TError = ErrorType<HTTPValidationError>,
+>(
+	options?: {
+		query?: Partial<
+			UseQueryOptions<Awaited<ReturnType<typeof automationGroupsList>>, TError, TData>
+		> &
+			Pick<
+				UndefinedInitialDataOptions<
+					Awaited<ReturnType<typeof automationGroupsList>>,
+					TError,
+					Awaited<ReturnType<typeof automationGroupsList>>
+				>,
+				"initialData"
+			>;
+		request?: SecondParameter<typeof apiFetch>;
+	},
+	queryClient?: QueryClient,
+): UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+export function useAutomationGroupsList<
+	TData = Awaited<ReturnType<typeof automationGroupsList>>,
+	TError = ErrorType<HTTPValidationError>,
+>(
+	options?: {
+		query?: Partial<
+			UseQueryOptions<Awaited<ReturnType<typeof automationGroupsList>>, TError, TData>
+		>;
+		request?: SecondParameter<typeof apiFetch>;
+	},
+	queryClient?: QueryClient,
+): UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+/**
+ * @summary Groups List
+ */
+
+export function useAutomationGroupsList<
+	TData = Awaited<ReturnType<typeof automationGroupsList>>,
+	TError = ErrorType<HTTPValidationError>,
+>(
+	options?: {
+		query?: Partial<
+			UseQueryOptions<Awaited<ReturnType<typeof automationGroupsList>>, TError, TData>
+		>;
+		request?: SecondParameter<typeof apiFetch>;
+	},
+	queryClient?: QueryClient,
+): UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+	const queryOptions = useAutomationGroupsListQueryOptions(options);
+
+	const query = useQuery(queryOptions, queryClient) as UseQueryResult<TData, TError> & {
+		queryKey: DataTag<QueryKey, TData, TError>;
+	};
+
+	return withQueryKey(query, queryOptions.queryKey);
+}
+
+export const getAutomationGroupsCreateUrl = () => {
+	return `/api/v1/automation/groups`;
+};
+
+/**
+ * @summary Groups Create
+ */
+export const automationGroupsCreate = async (
+	groupIn: GroupIn,
+	options?: Parameters<typeof apiFetch>[1],
+): Promise<GroupOut> => {
+	const getHeaders = (
+		h?: NonNullable<RequestInit["headers"]>,
+	): Record<string, string | readonly string[]> => {
+		if (!h) return {};
+		if (h instanceof Headers) return Object.fromEntries(h.entries());
+		if (Symbol.iterator in h) {
+			return Object.fromEntries(
+				Array.from(
+					h as Iterable<Iterable<string>>,
+					(entry) => Array.from(entry) as [string, string],
+				),
+			);
+		}
+		const headers: Record<string, string | readonly string[]> = {};
+		for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+			if (value !== undefined) headers[name] = value;
+		}
+		return headers;
+	};
+	return apiFetch<GroupOut>(getAutomationGroupsCreateUrl(), {
+		...options,
+		method: "POST",
+		headers: { "Content-Type": "application/json", ...getHeaders(options?.headers) },
+		body: JSON.stringify(groupIn),
+	});
+};
+
+export const getAutomationGroupsCreateMutationKey = () => ["automationGroupsCreate"] as const;
+
+export const getAutomationGroupsCreateMutationOptions = <
+	TError = ErrorType<HTTPValidationError>,
+	TContext = unknown,
+>(options?: {
+	mutation?: UseMutationOptions<
+		Awaited<ReturnType<typeof automationGroupsCreate>>,
+		TError,
+		AutomationGroupsCreateMutationVariables,
+		TContext
+	>;
+	request?: SecondParameter<typeof apiFetch>;
+}): UseMutationOptions<
+	Awaited<ReturnType<typeof automationGroupsCreate>>,
+	TError,
+	AutomationGroupsCreateMutationVariables,
+	TContext
+> => {
+	const mutationKey = getAutomationGroupsCreateMutationKey();
+	const { mutation: mutationOptions, request: requestOptions } = options
+		? options.mutation && "mutationKey" in options.mutation && options.mutation.mutationKey
+			? options
+			: { ...options, mutation: { ...options.mutation, mutationKey } }
+		: { mutation: { mutationKey }, request: undefined };
+
+	const mutationFn: MutationFunction<
+		Awaited<ReturnType<typeof automationGroupsCreate>>,
+		AutomationGroupsCreateMutationVariables
+	> = (props) => {
+		const { data } = props ?? {};
+
+		return automationGroupsCreate(data, requestOptions);
+	};
+
+	return { mutationFn, ...mutationOptions };
+};
+
+export type AutomationGroupsCreateMutationResult = NonNullable<
+	Awaited<ReturnType<typeof automationGroupsCreate>>
+>;
+export type AutomationGroupsCreateMutationBody = GroupIn;
+export type AutomationGroupsCreateMutationError = ErrorType<HTTPValidationError>;
+export type AutomationGroupsCreateMutationVariables = { data: GroupIn };
+
+/**
+ * @summary Groups Create
+ */
+export const useAutomationGroupsCreate = <
+	TError = ErrorType<HTTPValidationError>,
+	TContext = unknown,
+>(
+	options?: {
+		mutation?: UseMutationOptions<
+			Awaited<ReturnType<typeof automationGroupsCreate>>,
+			TError,
+			AutomationGroupsCreateMutationVariables,
+			TContext
+		>;
+		request?: SecondParameter<typeof apiFetch>;
+	},
+	queryClient?: QueryClient,
+): UseMutationResult<
+	Awaited<ReturnType<typeof automationGroupsCreate>>,
+	TError,
+	AutomationGroupsCreateMutationVariables,
+	TContext
+> => {
+	return useMutation(getAutomationGroupsCreateMutationOptions(options), queryClient);
+};
+export const getAutomationGroupsPreviewUrl = (params?: AutomationGroupsPreviewParams) => {
+	const normalizedParams = new URLSearchParams();
+
+	Object.entries(params || {}).forEach(([key, value]) => {
+		if (value !== undefined) {
+			normalizedParams.append(key, value === null ? "null" : String(value));
+		}
+	});
+
+	const stringifiedParams = normalizedParams.toString();
+
+	return stringifiedParams.length > 0
+		? `/api/v1/automation/groups/preview?${stringifiedParams}`
+		: `/api/v1/automation/groups/preview`;
+};
+
+/**
+ * @summary Groups Preview
+ */
+export const automationGroupsPreview = async (
+	groupIn: GroupIn,
+	params?: AutomationGroupsPreviewParams,
+	options?: Parameters<typeof apiFetch>[1],
+): Promise<GroupPreview> => {
+	const getHeaders = (
+		h?: NonNullable<RequestInit["headers"]>,
+	): Record<string, string | readonly string[]> => {
+		if (!h) return {};
+		if (h instanceof Headers) return Object.fromEntries(h.entries());
+		if (Symbol.iterator in h) {
+			return Object.fromEntries(
+				Array.from(
+					h as Iterable<Iterable<string>>,
+					(entry) => Array.from(entry) as [string, string],
+				),
+			);
+		}
+		const headers: Record<string, string | readonly string[]> = {};
+		for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+			if (value !== undefined) headers[name] = value;
+		}
+		return headers;
+	};
+	return apiFetch<GroupPreview>(getAutomationGroupsPreviewUrl(params), {
+		...options,
+		method: "POST",
+		headers: { "Content-Type": "application/json", ...getHeaders(options?.headers) },
+		body: JSON.stringify(groupIn),
+	});
+};
+
+export const getAutomationGroupsPreviewMutationKey = () => ["automationGroupsPreview"] as const;
+
+export const getAutomationGroupsPreviewMutationOptions = <
+	TError = ErrorType<HTTPValidationError>,
+	TContext = unknown,
+>(options?: {
+	mutation?: UseMutationOptions<
+		Awaited<ReturnType<typeof automationGroupsPreview>>,
+		TError,
+		AutomationGroupsPreviewMutationVariables,
+		TContext
+	>;
+	request?: SecondParameter<typeof apiFetch>;
+}): UseMutationOptions<
+	Awaited<ReturnType<typeof automationGroupsPreview>>,
+	TError,
+	AutomationGroupsPreviewMutationVariables,
+	TContext
+> => {
+	const mutationKey = getAutomationGroupsPreviewMutationKey();
+	const { mutation: mutationOptions, request: requestOptions } = options
+		? options.mutation && "mutationKey" in options.mutation && options.mutation.mutationKey
+			? options
+			: { ...options, mutation: { ...options.mutation, mutationKey } }
+		: { mutation: { mutationKey }, request: undefined };
+
+	const mutationFn: MutationFunction<
+		Awaited<ReturnType<typeof automationGroupsPreview>>,
+		AutomationGroupsPreviewMutationVariables
+	> = (props) => {
+		const { data, params } = props ?? {};
+
+		return automationGroupsPreview(data, params, requestOptions);
+	};
+
+	return { mutationFn, ...mutationOptions };
+};
+
+export type AutomationGroupsPreviewMutationResult = NonNullable<
+	Awaited<ReturnType<typeof automationGroupsPreview>>
+>;
+export type AutomationGroupsPreviewMutationBody = GroupIn;
+export type AutomationGroupsPreviewMutationError = ErrorType<HTTPValidationError>;
+export type AutomationGroupsPreviewMutationVariables = {
+	data: GroupIn;
+	params?: AutomationGroupsPreviewParams;
+};
+
+/**
+ * @summary Groups Preview
+ */
+export const useAutomationGroupsPreview = <
+	TError = ErrorType<HTTPValidationError>,
+	TContext = unknown,
+>(
+	options?: {
+		mutation?: UseMutationOptions<
+			Awaited<ReturnType<typeof automationGroupsPreview>>,
+			TError,
+			AutomationGroupsPreviewMutationVariables,
+			TContext
+		>;
+		request?: SecondParameter<typeof apiFetch>;
+	},
+	queryClient?: QueryClient,
+): UseMutationResult<
+	Awaited<ReturnType<typeof automationGroupsPreview>>,
+	TError,
+	AutomationGroupsPreviewMutationVariables,
+	TContext
+> => {
+	return useMutation(getAutomationGroupsPreviewMutationOptions(options), queryClient);
+};
+export const getAutomationGroupsRoutesUrl = () => {
+	return `/api/v1/automation/groups/routes`;
+};
+
+/**
+ * @summary Groups Routes
+ */
+export const automationGroupsRoutes = async (
+	options?: Parameters<typeof apiFetch>[1],
+): Promise<RoutesOut> => {
+	return apiFetch<RoutesOut>(getAutomationGroupsRoutesUrl(), {
+		...options,
+		method: "GET",
+	});
+};
+
+export const getAutomationGroupsRoutesQueryKey = () => {
+	return [`/api/v1/automation/groups/routes`] as const;
+};
+
+export const useAutomationGroupsRoutesQueryOptions = <
+	TData = Awaited<ReturnType<typeof automationGroupsRoutes>>,
+	TError = ErrorType<HTTPValidationError>,
+>(options?: {
+	query?: Partial<
+		UseQueryOptions<Awaited<ReturnType<typeof automationGroupsRoutes>>, TError, TData>
+	>;
+	request?: SecondParameter<typeof apiFetch>;
+}) => {
+	const { query: queryOptions, request: requestOptions } = options ?? {};
+
+	const queryKey = queryOptions?.queryKey ?? getAutomationGroupsRoutesQueryKey();
+
+	const queryFn: QueryFunction<Awaited<ReturnType<typeof automationGroupsRoutes>>> = ({ signal }) =>
+		automationGroupsRoutes({ signal, ...requestOptions });
+
+	const customOptions = queryDefaults({ queryKey, queryFn, ...queryOptions });
+
+	return customOptions as UseQueryOptions<
+		Awaited<ReturnType<typeof automationGroupsRoutes>>,
+		TError,
+		TData
+	> & { queryKey: DataTag<QueryKey, TData, TError> };
+};
+
+export type AutomationGroupsRoutesQueryResult = NonNullable<
+	Awaited<ReturnType<typeof automationGroupsRoutes>>
+>;
+export type AutomationGroupsRoutesQueryError = ErrorType<HTTPValidationError>;
+
+export function useAutomationGroupsRoutes<
+	TData = Awaited<ReturnType<typeof automationGroupsRoutes>>,
+	TError = ErrorType<HTTPValidationError>,
+>(
+	options: {
+		query: Partial<
+			UseQueryOptions<Awaited<ReturnType<typeof automationGroupsRoutes>>, TError, TData>
+		> &
+			Pick<
+				DefinedInitialDataOptions<
+					Awaited<ReturnType<typeof automationGroupsRoutes>>,
+					TError,
+					Awaited<ReturnType<typeof automationGroupsRoutes>>
+				>,
+				"initialData"
+			>;
+		request?: SecondParameter<typeof apiFetch>;
+	},
+	queryClient?: QueryClient,
+): DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+export function useAutomationGroupsRoutes<
+	TData = Awaited<ReturnType<typeof automationGroupsRoutes>>,
+	TError = ErrorType<HTTPValidationError>,
+>(
+	options?: {
+		query?: Partial<
+			UseQueryOptions<Awaited<ReturnType<typeof automationGroupsRoutes>>, TError, TData>
+		> &
+			Pick<
+				UndefinedInitialDataOptions<
+					Awaited<ReturnType<typeof automationGroupsRoutes>>,
+					TError,
+					Awaited<ReturnType<typeof automationGroupsRoutes>>
+				>,
+				"initialData"
+			>;
+		request?: SecondParameter<typeof apiFetch>;
+	},
+	queryClient?: QueryClient,
+): UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+export function useAutomationGroupsRoutes<
+	TData = Awaited<ReturnType<typeof automationGroupsRoutes>>,
+	TError = ErrorType<HTTPValidationError>,
+>(
+	options?: {
+		query?: Partial<
+			UseQueryOptions<Awaited<ReturnType<typeof automationGroupsRoutes>>, TError, TData>
+		>;
+		request?: SecondParameter<typeof apiFetch>;
+	},
+	queryClient?: QueryClient,
+): UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+/**
+ * @summary Groups Routes
+ */
+
+export function useAutomationGroupsRoutes<
+	TData = Awaited<ReturnType<typeof automationGroupsRoutes>>,
+	TError = ErrorType<HTTPValidationError>,
+>(
+	options?: {
+		query?: Partial<
+			UseQueryOptions<Awaited<ReturnType<typeof automationGroupsRoutes>>, TError, TData>
+		>;
+		request?: SecondParameter<typeof apiFetch>;
+	},
+	queryClient?: QueryClient,
+): UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+	const queryOptions = useAutomationGroupsRoutesQueryOptions(options);
+
+	const query = useQuery(queryOptions, queryClient) as UseQueryResult<TData, TError> & {
+		queryKey: DataTag<QueryKey, TData, TError>;
+	};
+
+	return withQueryKey(query, queryOptions.queryKey);
+}
+
+export const getAutomationGroupsDeleteUrl = (gid: number) => {
+	return `/api/v1/automation/groups/${gid}`;
+};
+
+/**
+ * @summary Groups Delete
+ */
+export const automationGroupsDelete = async (
+	gid: number,
+	options?: Parameters<typeof apiFetch>[1],
+): Promise<void> => {
+	return apiFetch<void>(getAutomationGroupsDeleteUrl(gid), {
+		...options,
+		method: "DELETE",
+	});
+};
+
+export const getAutomationGroupsDeleteMutationKey = () => ["automationGroupsDelete"] as const;
+
+export const getAutomationGroupsDeleteMutationOptions = <
+	TError = ErrorType<HTTPValidationError>,
+	TContext = unknown,
+>(options?: {
+	mutation?: UseMutationOptions<
+		Awaited<ReturnType<typeof automationGroupsDelete>>,
+		TError,
+		AutomationGroupsDeleteMutationVariables,
+		TContext
+	>;
+	request?: SecondParameter<typeof apiFetch>;
+}): UseMutationOptions<
+	Awaited<ReturnType<typeof automationGroupsDelete>>,
+	TError,
+	AutomationGroupsDeleteMutationVariables,
+	TContext
+> => {
+	const mutationKey = getAutomationGroupsDeleteMutationKey();
+	const { mutation: mutationOptions, request: requestOptions } = options
+		? options.mutation && "mutationKey" in options.mutation && options.mutation.mutationKey
+			? options
+			: { ...options, mutation: { ...options.mutation, mutationKey } }
+		: { mutation: { mutationKey }, request: undefined };
+
+	const mutationFn: MutationFunction<
+		Awaited<ReturnType<typeof automationGroupsDelete>>,
+		AutomationGroupsDeleteMutationVariables
+	> = (props) => {
+		const { gid } = props ?? {};
+
+		return automationGroupsDelete(gid, requestOptions);
+	};
+
+	return { mutationFn, ...mutationOptions };
+};
+
+export type AutomationGroupsDeleteMutationResult = NonNullable<
+	Awaited<ReturnType<typeof automationGroupsDelete>>
+>;
+
+export type AutomationGroupsDeleteMutationError = ErrorType<HTTPValidationError>;
+export type AutomationGroupsDeleteMutationVariables = { gid: number };
+
+/**
+ * @summary Groups Delete
+ */
+export const useAutomationGroupsDelete = <
+	TError = ErrorType<HTTPValidationError>,
+	TContext = unknown,
+>(
+	options?: {
+		mutation?: UseMutationOptions<
+			Awaited<ReturnType<typeof automationGroupsDelete>>,
+			TError,
+			AutomationGroupsDeleteMutationVariables,
+			TContext
+		>;
+		request?: SecondParameter<typeof apiFetch>;
+	},
+	queryClient?: QueryClient,
+): UseMutationResult<
+	Awaited<ReturnType<typeof automationGroupsDelete>>,
+	TError,
+	AutomationGroupsDeleteMutationVariables,
+	TContext
+> => {
+	return useMutation(getAutomationGroupsDeleteMutationOptions(options), queryClient);
+};
+export const getAutomationGroupsUpdateUrl = (gid: number) => {
+	return `/api/v1/automation/groups/${gid}`;
+};
+
+/**
+ * @summary Groups Update
+ */
+export const automationGroupsUpdate = async (
+	gid: number,
+	groupIn: GroupIn,
+	options?: Parameters<typeof apiFetch>[1],
+): Promise<GroupOut> => {
+	const getHeaders = (
+		h?: NonNullable<RequestInit["headers"]>,
+	): Record<string, string | readonly string[]> => {
+		if (!h) return {};
+		if (h instanceof Headers) return Object.fromEntries(h.entries());
+		if (Symbol.iterator in h) {
+			return Object.fromEntries(
+				Array.from(
+					h as Iterable<Iterable<string>>,
+					(entry) => Array.from(entry) as [string, string],
+				),
+			);
+		}
+		const headers: Record<string, string | readonly string[]> = {};
+		for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+			if (value !== undefined) headers[name] = value;
+		}
+		return headers;
+	};
+	return apiFetch<GroupOut>(getAutomationGroupsUpdateUrl(gid), {
+		...options,
+		method: "PUT",
+		headers: { "Content-Type": "application/json", ...getHeaders(options?.headers) },
+		body: JSON.stringify(groupIn),
+	});
+};
+
+export const getAutomationGroupsUpdateMutationKey = () => ["automationGroupsUpdate"] as const;
+
+export const getAutomationGroupsUpdateMutationOptions = <
+	TError = ErrorType<HTTPValidationError>,
+	TContext = unknown,
+>(options?: {
+	mutation?: UseMutationOptions<
+		Awaited<ReturnType<typeof automationGroupsUpdate>>,
+		TError,
+		AutomationGroupsUpdateMutationVariables,
+		TContext
+	>;
+	request?: SecondParameter<typeof apiFetch>;
+}): UseMutationOptions<
+	Awaited<ReturnType<typeof automationGroupsUpdate>>,
+	TError,
+	AutomationGroupsUpdateMutationVariables,
+	TContext
+> => {
+	const mutationKey = getAutomationGroupsUpdateMutationKey();
+	const { mutation: mutationOptions, request: requestOptions } = options
+		? options.mutation && "mutationKey" in options.mutation && options.mutation.mutationKey
+			? options
+			: { ...options, mutation: { ...options.mutation, mutationKey } }
+		: { mutation: { mutationKey }, request: undefined };
+
+	const mutationFn: MutationFunction<
+		Awaited<ReturnType<typeof automationGroupsUpdate>>,
+		AutomationGroupsUpdateMutationVariables
+	> = (props) => {
+		const { gid, data } = props ?? {};
+
+		return automationGroupsUpdate(gid, data, requestOptions);
+	};
+
+	return { mutationFn, ...mutationOptions };
+};
+
+export type AutomationGroupsUpdateMutationResult = NonNullable<
+	Awaited<ReturnType<typeof automationGroupsUpdate>>
+>;
+export type AutomationGroupsUpdateMutationBody = GroupIn;
+export type AutomationGroupsUpdateMutationError = ErrorType<HTTPValidationError>;
+export type AutomationGroupsUpdateMutationVariables = { gid: number; data: GroupIn };
+
+/**
+ * @summary Groups Update
+ */
+export const useAutomationGroupsUpdate = <
+	TError = ErrorType<HTTPValidationError>,
+	TContext = unknown,
+>(
+	options?: {
+		mutation?: UseMutationOptions<
+			Awaited<ReturnType<typeof automationGroupsUpdate>>,
+			TError,
+			AutomationGroupsUpdateMutationVariables,
+			TContext
+		>;
+		request?: SecondParameter<typeof apiFetch>;
+	},
+	queryClient?: QueryClient,
+): UseMutationResult<
+	Awaited<ReturnType<typeof automationGroupsUpdate>>,
+	TError,
+	AutomationGroupsUpdateMutationVariables,
+	TContext
+> => {
+	return useMutation(getAutomationGroupsUpdateMutationOptions(options), queryClient);
 };
 export const getAutomationLogUrl = (params?: AutomationLogParams) => {
 	const normalizedParams = new URLSearchParams();

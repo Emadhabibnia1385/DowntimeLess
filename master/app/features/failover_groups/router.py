@@ -15,7 +15,7 @@ from .service import GroupIn
 router = APIRouter(prefix="/automation/groups", tags=["automation"])
 
 
-class Member(BaseModel):
+class GroupMember(BaseModel):
     server_id: int
     name: str
     position: int
@@ -24,7 +24,7 @@ class Member(BaseModel):
     health: str
 
 
-class Switch(BaseModel):
+class GroupSwitch(BaseModel):
     at: int
     from_server_id: int
     to_server_id: int
@@ -49,8 +49,8 @@ class GroupOut(BaseModel):
     status: str
     current_address: str
     current_server_id: Optional[int] = None
-    members: List[Member]
-    last_switch: Optional[Switch] = None
+    members: List[GroupMember]
+    last_switch: Optional[GroupSwitch] = None
     switches: int
     created: int
     updated: int
@@ -64,7 +64,7 @@ class GroupsOut(BaseModel):
     back_choices: List[int]
 
 
-class PreviewRecord(BaseModel):
+class GroupRecord(BaseModel):
     name: str
     type: str
     content: str
@@ -74,9 +74,9 @@ class PreviewRecord(BaseModel):
 
 
 class GroupPreview(BaseModel):
-    record: PreviewRecord
+    record: GroupRecord
     current_server_id: Optional[int] = None
-    members: List[Member]
+    members: List[GroupMember]
     next_server_id: Optional[int] = None
     next_address: str
 
