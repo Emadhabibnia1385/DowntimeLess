@@ -32,6 +32,8 @@ export type NavItem = {
 	/** Shown in the phone's bottom bar too. */
 	primary?: boolean;
 	ownerOnly?: boolean;
+	/** The owner and admins. */
+	staffOnly?: boolean;
 };
 
 export const NAV: readonly NavItem[] = [
@@ -41,7 +43,7 @@ export const NAV: readonly NavItem[] = [
 	{ to: "/ping-matrix", label: t.nav.pingMatrix, icon: PingIcon, primary: true },
 	{ to: "/bgp", label: t.bgp.title, icon: BgpIcon },
 	{ to: "/members", label: t.nav.members, icon: UsersIcon, ownerOnly: true },
-	{ to: "/assistant", label: t.assistant.title, icon: BoltIcon, ownerOnly: true },
+	{ to: "/assistant", label: t.assistant.title, icon: BoltIcon, staffOnly: true },
 	{ to: "/automation", label: t.automation.title, icon: ShieldIcon, ownerOnly: true },
 	{ to: "/api-keys", label: t.nav.apiKeys, icon: KeyIcon, ownerOnly: true },
 	{ to: "/account", label: t.nav.account, icon: AccountIcon, primary: true },

@@ -14,6 +14,8 @@ from . import automation, engine
 from .db import connect, migrate
 from .errors import DLError, dl_error_handler
 from .features.agent.router import router as agent_router
+from .features.ai import runner as ai_runner
+from .features.ai.router import router as ai_router
 from .features.auth.router import router as auth_router
 from .features.bgp import dns as bgp_dns
 from .features.bgp.router import router as bgp_router
@@ -78,6 +80,7 @@ async def lifespan(app: FastAPI):
             log.error("telegram bot disabled: %s", exc)
     threading.Thread(target=engine.run, args=(app, stop), daemon=True).start()
     threading.Thread(target=bgp_dns.run, args=(app, stop), daemon=True).start()
+    threading.Thread(target=ai_runner.run_forever, args=(app, stop), daemon=True).start()
     yield
     stop.set()
 
@@ -89,6 +92,7 @@ def create_app() -> FastAPI:
     app.include_router(assistant_router, prefix="/api/v1")
     app.include_router(automation.router, prefix="/api/v1")
     app.include_router(credentials_router, prefix="/api/v1")
+    app.include_router(ai_router, prefix="/api/v1")
     for r in (auth_router, servers_router, categories_router, overview_router, issues_router, settings_router, keys_router, telegram_router, reports_router, changes_router, members_router, checks_router, uptime_router, bgp_router):
         app.include_router(r, prefix="/api/v1")
     app.include_router(agent_router, prefix="/api")

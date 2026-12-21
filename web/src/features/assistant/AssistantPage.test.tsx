@@ -1,6 +1,6 @@
 import { QueryClient } from "@tanstack/react-query";
 import { createMemoryHistory, createRouter } from "@tanstack/react-router";
-import { render, screen, waitFor } from "@testing-library/react";
+import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { AppProviders } from "@/app/providers";
@@ -9,7 +9,7 @@ import { t } from "@/strings";
 
 const KEY = {
 	id: 7,
-	kind: "openai",
+	kind: "anthropic",
 	label: "main-model",
 	model: "model-1",
 	hint: "wxyz",
@@ -20,7 +20,46 @@ const KEY = {
 	in_use: 0,
 };
 
-function open(path: string, opts: { credentials?: unknown[]; role?: string } = {}) {
+const ACTION = {
+	id: 3,
+	conversation_id: 5,
+	server_id: 1,
+	server_name: "edge-1",
+	kind: "reboot",
+	args: {},
+	reason: "kernel update pending",
+	rollback: "nothing to undo",
+	status: "pending",
+	auto: false,
+	job_id: null,
+	result: "",
+	created: 1700000000,
+	expires: 1700086400,
+	decided_by: null,
+	decided_at: null,
+};
+const DETAIL = {
+	conversation: {
+		id: 5,
+		title: "status",
+		source: "web",
+		status: "idle",
+		report: "",
+		created: 1700000000,
+		updated: 1700000000,
+	},
+	messages: [
+		{ id: 1, role: "user", content: "status", ts: 1700000000 },
+		{ id: 2, role: "tool", content: "list_servers: raw tool output", ts: 1700000001 },
+		{ id: 3, role: "assistant", content: "Example reply", ts: 1700000002 },
+	],
+	actions: [ACTION],
+};
+
+function open(
+	path: string,
+	opts: { credentials?: unknown[]; role?: string; noModel?: boolean } = {},
+) {
 	const requests: { url: string; init: RequestInit }[] = [];
 	vi.stubGlobal("fetch", async (input: RequestInfo | URL, init: RequestInit = {}) => {
 		const url = new URL(String(input), "http://localhost").pathname.replace("/api/v1", "");
@@ -33,7 +72,24 @@ function open(path: string, opts: { credentials?: unknown[]; role?: string } = {
 			"/credentials": opts.credentials ?? [KEY],
 			"/automation": { rules: [], admins: [] },
 			"/automation/approvals": [],
-			"/assistant/chat": { reply: "Example reply" },
+			"/ai/settings": {
+				credential_id: opts.noModel ? null : 7,
+				schedule_on: false,
+				interval_s: 3600,
+				checklist: ["issues"],
+				auto_apply: false,
+				auto_kinds: [],
+				telegram_report: true,
+				intervals: [1800, 3600],
+				checklist_options: ["issues", "tunnels"],
+				auto_options: ["vacuum_logs", "tunnel_restart"],
+				next_run: 0,
+				updated: 0,
+			},
+			"/ai/conversations": init.method === "POST" ? DETAIL : [],
+			"/ai/conversations/5": DETAIL,
+			"/ai/actions": [ACTION],
+			"/ai/actions/3/decide": { ...ACTION, status: "queued", job_id: 9 },
 		};
 		if (init.method && init.method !== "GET") requests.push({ url, init });
 		return Response.json(data[url] ?? []);
@@ -56,30 +112,47 @@ beforeEach(() => {
 });
 afterEach(() => vi.unstubAllGlobals());
 
-it("asks with a stored key chosen by id, never a typed secret, and clears the conversation", async () => {
+it("chats through the stored settings, hides tool output and asks before a proposed change runs", async () => {
 	const user = userEvent.setup();
 	const requests = open("/assistant");
 	await user.type(await screen.findByLabelText(t.assistant.ask), "status");
 	await user.click(screen.getByRole("button", { name: t.assistant.send }));
 	expect(await screen.findByText("Example reply")).toBeTruthy();
-	const sent = requests.find((r) => r.url === "/assistant/chat");
-	expect(sent).toBeTruthy();
-	const body = JSON.parse(String(sent?.init.body));
-	expect(body.credential_id).toBe(KEY.id);
-	expect(JSON.stringify(sent)).not.toContain("wxyz");
-	expect(new Headers(sent?.init.headers).get("X-Model-Key")).toBeNull();
-	await user.click(screen.getByRole("button", { name: t.assistant.reset }));
-	expect(screen.queryByText("Example reply")).toBeNull();
+	expect(screen.queryByText(/raw tool output/)).toBeNull();
+	const sent = requests.find((r) => r.url === "/ai/conversations");
+	expect(JSON.parse(String(sent?.init.body))).toEqual({ message: "status" });
+	expect(JSON.stringify(requests)).not.toContain("wxyz");
+	await user.click(screen.getByRole("button", { name: t.assistant.approve }));
+	expect(requests.some((r) => r.url.includes("/decide"))).toBe(false); // a dialog first
+	const dialog = await screen.findByRole("alertdialog");
+	await user.click(within(dialog).getByRole("button", { name: t.assistant.approve }));
+	await waitFor(() => expect(requests.some((r) => r.url === "/ai/actions/3/decide")).toBe(true));
+	const decided = requests.find((r) => r.url === "/ai/actions/3/decide");
+	expect(JSON.parse(String(decided?.init.body))).toEqual({ approve: true });
 });
 
-it("points to the key vault when no model key is stored, and has no key field", async () => {
-	open("/assistant", { credentials: [{ ...KEY, kind: "cloudflare", model: "" }] });
+it("points to the settings when no model key is chosen", async () => {
+	open("/assistant", { noModel: true });
 	expect(await screen.findByText(t.assistant.noCredential)).toBeTruthy();
-	expect(screen.getByRole("link", { name: t.assistant.addCredential })).toBeTruthy();
 	expect(screen.queryByLabelText(t.assistant.ask)).toBeNull();
 });
 
-it("keeps the assistant and the automation page from anyone but the owner", async () => {
+it("keeps auto-apply off and its kinds locked until the owner turns it on", async () => {
+	const user = userEvent.setup();
+	open("/assistant?tab=settings");
+	const auto = await screen.findByRole("switch", { name: t.assistant.autoApply });
+	expect((auto as HTMLInputElement).checked).toBe(false);
+	const kind = screen.getByRole("checkbox", { name: t.assistant.kinds.vacuum_logs });
+	expect((kind as HTMLInputElement).disabled).toBe(true);
+	expect(screen.queryByRole("checkbox", { name: t.assistant.kinds.reboot })).toBeNull();
+	await user.click(auto);
+	expect(
+		(screen.getByRole("checkbox", { name: t.assistant.kinds.vacuum_logs }) as HTMLInputElement)
+			.disabled,
+	).toBe(false);
+});
+
+it("keeps the assistant and the automation page from viewers", async () => {
 	open("/assistant", { role: "viewer" });
 	expect(await screen.findByText(t.automation.ownerOnlyTitle)).toBeTruthy();
 	expect(screen.queryByLabelText(t.assistant.ask)).toBeNull();

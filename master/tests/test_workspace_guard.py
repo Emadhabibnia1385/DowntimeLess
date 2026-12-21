@@ -18,7 +18,8 @@ NOT_SCOPED_EXACT = {
 # tables that carry workspace_id themselves, and tables that reach it through server_id
 DIRECT = ("server_ips", "dns_source", "dns_records", "servers", "categories", "settings", "api_keys", "telegram_channels", "rule_routes", "incidents",
           "events", "alert_state", "flapping", "issue_acks", "listener_baseline", "check_state", "check_ignores",
-          "probe_ports", "credentials", "automation_rules", "approvals", "automation_log")
+          "probe_ports", "credentials", "automation_rules", "approvals", "automation_log",
+          "ai_settings", "ai_conversations", "ai_messages", "ai_actions", "ai_telegram_chats")
 CHILD = ("metrics", "pings", "probes", "jobs")
 SCOPED = re.compile(r"\b(%s)\b" % "|".join(DIRECT + CHILD))
 REF = re.compile(r"\b(FROM|JOIN|INTO|UPDATE)\s+(%s)\b(?:\s+(?:AS\s+)?(\w+))?" % "|".join(DIRECT + CHILD), re.I)

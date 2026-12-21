@@ -163,8 +163,17 @@ Owner-only (session, never an API key). User-facing description in Persian: `doc
 - **Uptime** (`GET /servers/{id}/uptime`, `GET /uptime`): three separate sources, never blended: agent heartbeat (`metrics`, 90 d),
   real service connections (`probes`, 48 h) and ICMP (`pings`, 7 d). `complete=false` plus `covered_s` tells the UI that a window is
   only partly covered; a bucket without data is `nodata`, never 0 % or 100 %.
-- **Assistant** (`POST /assistant/chat`): a stored credential id, never a key in the request; the prompt holds ids, roles, status
-  and numbers only (no names, IPs or evidence); the reply is redacted for the key and is read-only advice.
+- **Assistant** (`POST /assistant/chat`, kept for API clients): a stored credential id, never a key in the request; the prompt holds
+  ids, roles, status and numbers only (no names, IPs or evidence); the reply is redacted for the key and is read-only advice.
+- **AI agent** (`master/app/features/ai/`, `/ai/*`, owner and admins by session only): a tool loop over Claude or ChatGPT
+  (`llm.py`, raw HTTP, the key stays on the master) in a background thread (`runner.py`). Its tools (`tools.py`) read the
+  briefing, servers, issues, playbooks and the public vpnopsnyx skill (`kb.py`, downloaded once a day into `DL_DATA_DIR/knowledge`),
+  run read-only jobs (`SAFE_KINDS | DIAG_KINDS`), and *propose* changes: a proposal is a row in `ai_actions` with a reason and a
+  rollback, and runs only after an owner or admin approves it in the panel or with the Telegram button, as that person. With
+  auto-apply on, only the kinds the owner ticked from `AUTO_OK` (never reboot, upgrades, ipset or DNS) run at once, as the owner.
+  Servers with `agent_managed = 0` (a hypervisor host) are invisible to it. The schedule (`ai_settings`, every 30 min to 24 h)
+  runs a checklist and posts one Telegram report; `ai_messages` keeps the chat, tool results stay on the master, the key is
+  redacted before storage. The bot's `/agent` (or its button) opens a chat; plain private text goes to the agent until `/stop`.
 
 ## Reports and the AI briefing (`master/app/features/reports/`)
 

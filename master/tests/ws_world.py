@@ -129,6 +129,12 @@ def _fill(client, ws, prefix, ips, chat):
                 "INSERT INTO dns_records (workspace_id, credential_id, zone_id, zone, record_id, name, type, content, proxied, ttl) "
                 "VALUES (?,?,?,?,?,?,?,?,?,?)",
                 (ws, cred.json()["id"], "zone-bee", "bee.example.com", "bee-rec-%d" % n, "bee-edge.example.com", "A", ips[exit_], 0, 1)).lastrowid
+    conv = db.execute("INSERT INTO ai_conversations (workspace_id, user_id, source, title, created, updated) VALUES (?,?,?,?,?,?)",
+                      (ws, None, "web", prefix + "-incident chat", now, now)).lastrowid
+    db.execute("INSERT INTO ai_messages (workspace_id, conversation_id, role, content, ts) VALUES (?,?,?,?,?)",
+               (ws, conv, "user", tag + "-relay question", now))
+    action = db.execute("INSERT INTO ai_actions (workspace_id, conversation_id, server_id, kind, args, reason, created, expires) "
+                        "VALUES (?,?,?,?,?,?,?,?)", (ws, conv, ids[exit_], "reboot", "{}", prefix + "-incident", now, now + 3600)).lastrowid
     db.execute("INSERT INTO alert_state (workspace_id, key, level) VALUES (?,?,?)", (ws, "server:%d:disk" % ids[exit_], "warning"))
     db.execute("INSERT INTO flapping (workspace_id, key, since) VALUES (?,?,?)", (ws, prefix + "-flap", now))
     db.execute("INSERT INTO issue_acks (workspace_id, key, mode, severity, note, created_at) VALUES (?,?,'always','warning',?,?)",
@@ -136,7 +142,7 @@ def _fill(client, ws, prefix, ips, chat):
     db.close()
     return {"servers": ids, "agent_keys": keys, "category": cat, "key": key["id"], "key_token": key["token"], "channel": chan,
             "job": job, "invite": inv, "credential": cred.json()["id"], "ip_id": nic.json()["id"], "line": line,
-            "rule": rule.json()["id"], "approval": approval}
+            "rule": rule.json()["id"], "approval": approval, "conversation": conv, "action": action}
 
 
 def build(owner, tg):
@@ -168,7 +174,8 @@ def dump(ws):
         out = {}
         for table in ("servers", "categories", "settings", "api_keys", "telegram_channels", "rule_routes",
                       "incidents", "events", "alert_state", "flapping", "issue_acks", "workspace_invites", "probe_ports",
-                      "credentials", "automation_rules", "approvals", "automation_log", "server_ips", "dns_source", "dns_records"):
+                      "credentials", "automation_rules", "approvals", "automation_log", "server_ips", "dns_source", "dns_records",
+                      "ai_settings", "ai_conversations", "ai_messages", "ai_actions"):
             out[table] = sorted(tuple(r) for r in db.execute("SELECT * FROM %s WHERE workspace_id=?" % table, (ws,)))
         for table in CHECK_TABLES:
             out[table] = sorted(tuple(r) for r in db.execute("SELECT * FROM %s WHERE workspace_id=?" % table, (ws,)))

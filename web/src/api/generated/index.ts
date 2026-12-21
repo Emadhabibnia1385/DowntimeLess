@@ -1,4 +1,5 @@
 export * from "./agent/agent";
+export * from "./ai/ai";
 export * from "./assistant/assistant";
 export * from "./auth/auth";
 export * from "./automation/automation";

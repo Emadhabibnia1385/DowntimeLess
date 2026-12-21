@@ -13,7 +13,11 @@ import { WorkspaceSwitcher } from "./WorkspaceSwitcher";
 function Shell() {
 	const pathname = useRouterState({ select: (state) => state.location.pathname });
 	const role = useRole();
-	const items = NAV.filter((item) => !item.ownerOnly || role === "owner");
+	const items = NAV.filter(
+		(item) =>
+			(!item.ownerOnly || role === "owner") &&
+			(!item.staffOnly || role === "owner" || role === "admin"),
+	);
 	return (
 		<AppShell
 			brand={<Brand />}

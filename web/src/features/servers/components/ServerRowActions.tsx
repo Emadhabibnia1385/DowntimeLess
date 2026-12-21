@@ -58,6 +58,7 @@ export function ServerRowActions({ server }: { server: ServerOut }) {
 		quota_gb: server.quota_gb ?? undefined,
 		quota_reset_day: server.quota_reset_day ?? undefined,
 		count_upload: server.count_upload !== false,
+		agent_managed: server.agent_managed !== false,
 		role: (ROLES.includes(server.role) ? server.role : "other") as ServerFormValues["role"],
 	};
 	const canUpdate = server.status === "online";

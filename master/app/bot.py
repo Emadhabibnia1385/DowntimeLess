@@ -5,6 +5,7 @@ from html import escape
 from typing import Any, Dict
 
 from . import invites
+from .features.ai import telegram_chat as agent_chat
 from .db import connect
 from .features.auth import linking
 from .features.auth import service as auth
@@ -156,11 +157,14 @@ def _message(tg: Telegram, db, msg: Dict[str, Any]) -> None:
             return
         url = get_settings().public_url.rstrip("/")
         if command == "/agent":
-            if member_role(db, ws, user["id"]) != "owner":
-                return
-            tg.send(chat, "برای گفت‌وگو وارد پنل شوید. کلید مدل را در تلگرام نفرستید.\n" + escape(url + "/assistant"))
+            agent_chat.start(tg, db, chat, ws, user["id"])
             return
         tg.send(chat, _server_status(db, ws, query.strip(), url) if query.strip() else _fleet_status(db, ws, user["id"], url))
+        return
+    if command == "/stop" and msg["chat"].get("type") == "private":
+        agent_chat.stop(tg, db, chat)
+        return
+    if not text.startswith("/") and msg["chat"].get("type") == "private" and chat == frm["id"] and agent_chat.forward(tg, db, chat, text):
         return
     arg = text.split(" ", 1)[1].strip() if text.startswith("/start ") else ""
     if text == "/start":  # only a plain start, never a login or link start: an invite is offered, not pushed
@@ -179,9 +183,13 @@ def _message(tg: Telegram, db, msg: Dict[str, Any]) -> None:
         if not res:
             tg.send(chat, "⛔ درخواست ورود پیدا نشد یا منقضی شده است.")
         elif res[1] is None:
-            tg.send(chat, "⛔ این حساب تلگرام در پنل ثبت نشده است. از مالک پنل بخواهید شما را اضافه کند.")
+            log.info("login challenge %d refused: telegram id %d is not a member", res[0]["id"], frm["id"])
+            tg.send(chat, "⛔ این حساب تلگرام در پنل ثبت نشده است.\nشناسهٔ عددی این حساب: <code>%d</code>\n\nاگر مالک پنل هستید، "
+                    "احتمالاً با حساب تلگرام دیگری وارد شده‌اید؛ با همان حسابی که پنل را با آن ساختید وارد شوید، یا این شناسه را در "
+                    "صفحهٔ اعضا اضافه کنید." % frm["id"])
         else:
             ch = res[0]
+            log.info("login challenge %d linked to user %d", ch["id"], res[1]["id"])
             # someone added by Telegram id alone gets the name Telegram knows, for the member list and their own workspace
             db.execute("UPDATE users SET name=? WHERE id=? AND name=''", (_name(frm)[:64], res[1]["id"]))
             db.execute("UPDATE users SET tg_username=? WHERE id=? AND tg_username IS NULL", (frm.get("username"), res[1]["id"]))
@@ -193,8 +201,9 @@ def _message(tg: Telegram, db, msg: Dict[str, Any]) -> None:
     else:
         s = get_settings()
         # the numeric id is what an owner needs to add this person as a member
+        private = msg["chat"].get("type") == "private" and chat == frm["id"]
         tg.send(chat, "🛡 <b>DowntimeLess</b>\nمانیتور و مدیریت سرورهای VPN\n\nشناسهٔ عددی تلگرام شما: <code>%d</code>\n\nتوسعه‌دهنده: @%s\nGitHub: github.com/%s"
-                % (frm["id"], s.dev_telegram, s.dev_github))
+                % (frm["id"], s.dev_telegram, s.dev_github), agent_chat.buttons(db, frm["id"]) if private else None)
 
 
 def _callback(tg: Telegram, db, cb: Dict[str, Any]) -> None:
@@ -220,6 +229,20 @@ def _callback(tg: Telegram, db, cb: Dict[str, Any]) -> None:
         tg.answer(cb["id"], label[:180])
         if "message" in cb:
             tg.edit(cb["message"]["chat"]["id"], cb["message"]["message_id"], escape(label))
+        return
+    if len(parts) == 3 and parts[0] == "aa" and parts[1] in ("ok", "no") and parts[2].isdigit():
+        from .features.ai import service as ai_service
+        label = ai_service.by_telegram(db, cb["from"]["id"], int(parts[2]), parts[1] == "ok")
+        tg.answer(cb["id"], label[:180])
+        if "message" in cb:
+            tg.edit(cb["message"]["chat"]["id"], cb["message"]["message_id"], escape(label))
+        return
+    if parts == ["ai", "start"] and "message" in cb:
+        tg.answer(cb["id"])
+        user = db.execute("SELECT id FROM users WHERE tg_id=?", (cb["from"]["id"],)).fetchone()
+        ws = default_workspace(db, user["id"]) if user else None
+        if ws is not None and cb["message"]["chat"]["id"] == cb["from"]["id"]:
+            agent_chat.start(tg, db, cb["from"]["id"], ws, user["id"])
         return
     if len(parts) == 3 and parts[0] == "ln" and parts[2].isdigit():
         code = linking.bot_decide(db, int(parts[2]), cb["from"]["id"], parts[1] == "ok")

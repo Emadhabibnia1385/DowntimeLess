@@ -38,6 +38,7 @@ const schema = z.object({
 		.max(31, { error: t.servers.quotaDayRange })
 		.optional(),
 	count_upload: z.boolean().optional(),
+	agent_managed: z.boolean().optional(),
 });
 export type ServerFormValues = z.output<typeof schema>;
 
@@ -96,6 +97,11 @@ export function ServerForm({
 						name="count_upload"
 						label={t.servers.countUpload}
 						description={t.servers.countUploadHint}
+					/>
+					<SwitchField
+						name="agent_managed"
+						label={t.servers.agentManaged}
+						description={t.servers.agentManagedHint}
 					/>
 				</>
 			) : null}

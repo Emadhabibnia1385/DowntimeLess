@@ -110,6 +110,7 @@ def server_out(row: sqlite3.Row) -> Dict[str, Any]:
         "agent_outdated": agent_outdated(row["agent_version"]),
         "quota_gb": row["quota_gb"], "quota_reset_day": row["quota_reset_day"],
         "count_upload": bool(row["count_upload"]),
+        "agent_managed": bool(row["agent_managed"]) if "agent_managed" in row.keys() else True,
         "latest": latest_of(row),
         "system": system_of(row),
     }

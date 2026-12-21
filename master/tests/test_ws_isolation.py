@@ -9,7 +9,8 @@ from ws_world import A_MARKS, B_MARKS, build, dump, switch
 
 NOT_FOUND = {"server.not_found", "category.not_found", "key.not_found", "channel.not_found",
              "member.not_found", "issue.not_found", "ack.not_found", "member.invite_not_found", "credential.not_found",
-             "rule.not_found", "approval.not_found", "bgp.ip_not_found", "bgp.line_not_found"}
+             "rule.not_found", "approval.not_found", "bgp.ip_not_found", "bgp.line_not_found",
+             "ai.conversation_not_found", "ai.action_not_found"}
 
 
 @pytest.fixture
@@ -27,6 +28,17 @@ def requests_into_b(w):
     s = "/api/v1/servers/%d" % bx
     return {
         ("GET", "/api/v1/automation"): ("GET", "/api/v1/automation", None, "list"),
+        ("GET", "/api/v1/ai/settings"): ("GET", "/api/v1/ai/settings", None, "list"),
+        ("PUT", "/api/v1/ai/settings"): ("PUT", "/api/v1/ai/settings", {"credential_id": b["credential"]}, "nf"),
+        ("GET", "/api/v1/ai/conversations"): ("GET", "/api/v1/ai/conversations", None, "list"),
+        ("POST", "/api/v1/ai/conversations"): ("POST", "/api/v1/ai/conversations", {"message": "x"}, (409, "ai.no_credential")),
+        ("GET", "/api/v1/ai/conversations/{cid}"): ("GET", "/api/v1/ai/conversations/%d" % b["conversation"], None, "nf"),
+        ("POST", "/api/v1/ai/conversations/{cid}/messages"): ("POST", "/api/v1/ai/conversations/%d/messages" % b["conversation"],
+                                                             {"message": "x"}, "nf"),
+        ("DELETE", "/api/v1/ai/conversations/{cid}"): ("DELETE", "/api/v1/ai/conversations/%d" % b["conversation"], None, "nf"),
+        ("POST", "/api/v1/ai/run-now"): ("POST", "/api/v1/ai/run-now", None, (409, "ai.no_credential")),
+        ("GET", "/api/v1/ai/actions"): ("GET", "/api/v1/ai/actions", None, "list"),
+        ("POST", "/api/v1/ai/actions/{aid}/decide"): ("POST", "/api/v1/ai/actions/%d/decide" % b["action"], {"approve": True}, "nf"),
         ("POST", "/api/v1/automation/preview"): ("POST", "/api/v1/automation/preview", {
             "credential_id": b["credential"], "domain": "edge.example.com", "zone": "c" * 32}, "nf"),
         ("PUT", "/api/v1/automation/servers/{sid}/recovery"): ("PUT", "/api/v1/automation/servers/%d/recovery" % bx, {}, "nf"),

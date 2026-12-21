@@ -13,6 +13,7 @@ export const ServersListHeader = zod.object({
 	authorization: zod.union([zod.string(), zod.null()]).optional(),
 });
 
+export const serversListResponseAgentManagedDefault = true;
 export const serversListResponseAgentOutdatedDefault = false;
 export const serversListResponseCountUploadDefault = true;
 export const serversListResponseLatestFailedUnitsDefault = [];
@@ -20,6 +21,7 @@ export const serversListResponseLatestRebootRequiredDefault = false;
 export const serversListResponseSystemDefault = {};
 
 export const ServersListResponseItem = zod.object({
+	agent_managed: zod.boolean().default(serversListResponseAgentManagedDefault),
 	agent_outdated: zod.boolean().default(serversListResponseAgentOutdatedDefault),
 	agent_version: zod.union([zod.string(), zod.null()]),
 	alias: zod.string(),
@@ -98,6 +100,7 @@ export const ServersCreateBody = zod.object({
 	role: zod.string().regex(serversCreateBodyRoleRegExp).default(serversCreateBodyRoleDefault),
 });
 
+export const serversCreateResponseServerAgentManagedDefault = true;
 export const serversCreateResponseServerAgentOutdatedDefault = false;
 export const serversCreateResponseServerCountUploadDefault = true;
 export const serversCreateResponseServerLatestFailedUnitsDefault = [];
@@ -107,6 +110,7 @@ export const serversCreateResponseServerSystemDefault = {};
 export const ServersCreateResponse = zod.object({
 	install_command: zod.string(),
 	server: zod.object({
+		agent_managed: zod.boolean().default(serversCreateResponseServerAgentManagedDefault),
 		agent_outdated: zod.boolean().default(serversCreateResponseServerAgentOutdatedDefault),
 		agent_version: zod.union([zod.string(), zod.null()]),
 		alias: zod.string(),
@@ -191,6 +195,7 @@ export const ServersGetHeader = zod.object({
 	authorization: zod.union([zod.string(), zod.null()]).optional(),
 });
 
+export const serversGetResponseAgentManagedDefault = true;
 export const serversGetResponseAgentOutdatedDefault = false;
 export const serversGetResponseCountUploadDefault = true;
 export const serversGetResponseLatestFailedUnitsDefault = [];
@@ -198,6 +203,7 @@ export const serversGetResponseLatestRebootRequiredDefault = false;
 export const serversGetResponseSystemDefault = {};
 
 export const ServersGetResponse = zod.object({
+	agent_managed: zod.boolean().default(serversGetResponseAgentManagedDefault),
 	agent_outdated: zod.boolean().default(serversGetResponseAgentOutdatedDefault),
 	agent_version: zod.union([zod.string(), zod.null()]),
 	alias: zod.string(),
@@ -277,6 +283,7 @@ export const serversUpdateBodyQuotaResetDayOneMax = 31;
 export const serversUpdateBodyRoleOneRegExp = new RegExp("^(relay|exit|panel|panel_only|other)$");
 
 export const ServersUpdateBody = zod.object({
+	agent_managed: zod.union([zod.boolean(), zod.null()]).optional(),
 	alias: zod.union([zod.string().max(serversUpdateBodyAliasOneMax), zod.null()]).optional(),
 	category_id: zod.union([zod.int(), zod.null()]).optional(),
 	count_upload: zod.union([zod.boolean(), zod.null()]).optional(),
@@ -296,6 +303,7 @@ export const ServersUpdateBody = zod.object({
 	role: zod.union([zod.string().regex(serversUpdateBodyRoleOneRegExp), zod.null()]).optional(),
 });
 
+export const serversUpdateResponseAgentManagedDefault = true;
 export const serversUpdateResponseAgentOutdatedDefault = false;
 export const serversUpdateResponseCountUploadDefault = true;
 export const serversUpdateResponseLatestFailedUnitsDefault = [];
@@ -303,6 +311,7 @@ export const serversUpdateResponseLatestRebootRequiredDefault = false;
 export const serversUpdateResponseSystemDefault = {};
 
 export const ServersUpdateResponse = zod.object({
+	agent_managed: zod.boolean().default(serversUpdateResponseAgentManagedDefault),
 	agent_outdated: zod.boolean().default(serversUpdateResponseAgentOutdatedDefault),
 	agent_version: zod.union([zod.string(), zod.null()]),
 	alias: zod.string(),
@@ -369,6 +378,7 @@ export const ServersNewEnrollTokenHeader = zod.object({
 	authorization: zod.union([zod.string(), zod.null()]).optional(),
 });
 
+export const serversNewEnrollTokenResponseServerAgentManagedDefault = true;
 export const serversNewEnrollTokenResponseServerAgentOutdatedDefault = false;
 export const serversNewEnrollTokenResponseServerCountUploadDefault = true;
 export const serversNewEnrollTokenResponseServerLatestFailedUnitsDefault = [];
@@ -378,6 +388,7 @@ export const serversNewEnrollTokenResponseServerSystemDefault = {};
 export const ServersNewEnrollTokenResponse = zod.object({
 	install_command: zod.string(),
 	server: zod.object({
+		agent_managed: zod.boolean().default(serversNewEnrollTokenResponseServerAgentManagedDefault),
 		agent_outdated: zod.boolean().default(serversNewEnrollTokenResponseServerAgentOutdatedDefault),
 		agent_version: zod.union([zod.string(), zod.null()]),
 		alias: zod.string(),

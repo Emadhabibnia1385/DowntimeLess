@@ -6,6 +6,7 @@
  */
 
 export interface ServerPatch {
+	agent_managed?: boolean | null;
 	alias?: string | null;
 	category_id?: number | null;
 	count_upload?: boolean | null;

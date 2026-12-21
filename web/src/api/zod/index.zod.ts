@@ -1,4 +1,5 @@
 export * from "./agent/agent.zod";
+export * from "./ai/ai.zod";
 export * from "./assistant/assistant.zod";
 export * from "./auth/auth.zod";
 export * from "./automation/automation.zod";
