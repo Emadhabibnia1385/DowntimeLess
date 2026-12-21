@@ -254,7 +254,7 @@ function PreviewBox({ info }: { info: GroupPreview }) {
 		>
 			<div className="min-w-0">
 				<p className="font-medium">{c.previewRecord}</p>
-				<bdi dir="ltr" className="[overflow-wrap:anywhere]">
+				<bdi dir="ltr" className="font-mono [overflow-wrap:anywhere]">
 					{info.record.type + " " + info.record.name + " → " + info.record.content}
 				</bdi>
 			</div>
@@ -266,7 +266,10 @@ function PreviewBox({ info }: { info: GroupPreview }) {
 				{next ? (
 					<>
 						{c.previewNext + ": "}
-						<b>{next.name}</b> <bdi dir="ltr">{next.address}</bdi>
+						<b>{next.name}</b>{" "}
+						<bdi dir="ltr" className="font-mono">
+							{next.address}
+						</bdi>
 					</>
 				) : (
 					c.previewNothing

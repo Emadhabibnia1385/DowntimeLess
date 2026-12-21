@@ -4,6 +4,7 @@ import { useAutomationGroupsDelete } from "@/api/generated/automation/automation
 import type { GroupOut, GroupsOut } from "@/api/generated/model";
 import { errorMessage } from "@/api/transport";
 import { AddIcon } from "@/shared/icons";
+import { IpText } from "@/shared/IpText";
 import { useRefreshAll } from "@/shared/useRefreshAll";
 import { formatDateTime, formatDuration, formatNumber, t } from "@/strings";
 import { GroupDialog } from "./GroupDialog";
@@ -86,9 +87,7 @@ function GroupCard({ group, onEdit }: { group: GroupOut; onEdit: () => void }) {
 									{m.position === 0 ? c.main : c.backupField(formatNumber(m.position))}
 								</span>
 								<span className="font-medium [overflow-wrap:anywhere]">{m.name}</span>
-								<bdi dir="ltr" className="text-sm text-muted">
-									{m.address}
-								</bdi>
+								{m.address ? <IpText ip={m.address} className="text-sm text-muted" /> : null}
 							</div>
 							<div className="flex flex-wrap gap-2">
 								{m.server_id === group.current_server_id ? (
