@@ -19,6 +19,7 @@ from .features.bgp import dns as bgp_dns
 from .features.bgp.router import router as bgp_router
 from .features.categories.router import router as categories_router
 from .features.checks.router import router as checks_router
+from .features.cloudflare.router import router as cloudflare_router
 from .features.credentials.router import router as credentials_router
 from .features.keys.router import router as keys_router
 from .features.members.router import router as members_router
@@ -89,7 +90,7 @@ def create_app() -> FastAPI:
     app.include_router(assistant_router, prefix="/api/v1")
     app.include_router(automation.router, prefix="/api/v1")
     app.include_router(credentials_router, prefix="/api/v1")
-    for r in (auth_router, servers_router, categories_router, overview_router, issues_router, settings_router, keys_router, telegram_router, reports_router, changes_router, members_router, checks_router, uptime_router, bgp_router):
+    for r in (auth_router, servers_router, categories_router, overview_router, issues_router, settings_router, keys_router, telegram_router, reports_router, changes_router, members_router, checks_router, uptime_router, bgp_router, cloudflare_router):
         app.include_router(r, prefix="/api/v1")
     app.include_router(agent_router, prefix="/api")
 

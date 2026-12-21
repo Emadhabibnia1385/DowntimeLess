@@ -120,6 +120,9 @@ Only Telegram ids that are a member of some workspace can sign in; the first sig
 | `GET /bgp`, `POST /bgp/ips`, `DELETE /bgp/ips/{id}` | Iran relays against foreign servers: the edges the agents report (a relay DNAT or tunnel that names a foreign address) with the probe state of each, chains (the same between two non-relay servers), the extra addresses an admin attached to a server (`server_ips`), addresses no server owns (named with the servers and the domains that point at them), and the fleet domains of the followed Cloudflare account with the relays and foreign servers behind each |
 | `PUT /bgp/dns/source`, `POST /bgp/dns/sync` | owner, signed in: choose the stored Cloudflare credential to follow (or none) and read it now; the engine thread `features/bgp/dns.py` refreshes it every 10 minutes, read-only, into `dns_records` (a zone that fails keeps its last rows) |
 | `POST /bgp/dns/lines`, `DELETE /bgp/dns/lines/{id}` | owner, signed in: add or remove one A/AAAA record of a fleet domain in Cloudflare. Only names that already end at one of our servers, only addresses of our servers, never the last line of a name, never a name an automatic DNS rule manages, a removal is compared with Cloudflare right before it runs, and every change is written to the automation log |
+| `GET /cloudflare/{cid}/zones`, `GET /cloudflare/{cid}/zones/{zone}/records` | owner, signed in: the zones a stored Cloudflare token sees (with whether it may edit DNS) and one page of a zone's records (search by name, filter by type), each marked when an automatic DNS rule manages it or it points at one of our servers |
+| `POST`, `PATCH`, `DELETE /cloudflare/{cid}/zones/{zone}/records[/{id}]` | owner, signed in: create, change or delete one A/AAAA/CNAME/TXT/MX record. A change or delete carries the record the owner saw and is refused when Cloudflare holds something else; never a name an automatic DNS rule manages, never the last A/AAAA of a name that reaches one of our servers. Each write goes to the automation log with the record before and after (never the token) |
+| `GET /cloudflare/log`, `POST /cloudflare/log/{id}/rollback` | owner, signed in: the dashboard's own changes, and putting one change's before-state back (checked against Cloudflare first, same guards, logged as a change of its own, once per entry) |
 | `GET /auth/workspaces`, `POST /auth/workspace` | my workspaces with my role; switch the session's workspace |
 | `GET/POST /members`, `PATCH/DELETE /members/{user_id}` | members of the current workspace (owner, signed in) |
 | `GET/POST/DELETE /keys` | API keys of the current workspace (owner). Token shown once, only a SHA-256 is stored |
@@ -147,7 +150,9 @@ Owner-only (session, never an API key). User-facing description in Persian: `doc
 
 - **Vault** (`vault.py`, `features/credentials/`): model keys and Cloudflare tokens are sealed with Fernet (`data_dir/automation.key`),
   bound to (workspace, credential id). The API returns only the last four characters; `/credentials/{id}/test` reports a status
-  word and never the provider body. A credential in use by a rule cannot be deleted.
+  word and never the provider body. For Cloudflare (`features/cloudflare/client.py`) the word tells `rejected` (revoked or unknown
+  token, confirmed with `/user/tokens/verify` or the account's own verify) from `permission` (alive but missing Zone:Read or DNS:Edit)
+  and `no_zones`; rotating a secret clears the old verdict. A credential in use by a rule cannot be deleted.
 - **Rules** (`automation_rules`): `recovery` (one per server; restart one allowed `systemd` unit, ask-or-auto approval, cooldown, attempt
   cap) and `dns` (many per server; A/AAAA/CNAME, dry-run first, live after an explicit switch). Approvals live in `approvals`; a
   decision builds the job from the stored action only, as the deciding human, and is idempotent (`UPDATE ... WHERE status='pending'`).

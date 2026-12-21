@@ -9,6 +9,7 @@ from fastapi import APIRouter, Depends
 from pydantic import BaseModel, Field
 
 from ... import assistant, audit, failover, ratelimit, vault
+from ..cloudflare import client as cloudflare
 from ...db import get_db
 from ...deps import Actor, current_workspace, session_only
 from ...errors import DLError
@@ -121,8 +122,10 @@ def update(cid: int, body: CredentialPatch, _: Actor = Depends(owner), ws: int =
         except vault.VaultError:
             raise DLError("vault.unavailable") from None
     try:
-        db.execute("UPDATE credentials SET label=?, model=?, secret=?, hint=?, updated=?, status=CASE WHEN ? THEN '' ELSE status END "
-                   "WHERE id=? AND workspace_id=?", (label, model, sealed, hint, int(time.time()), int(rotated), cid, ws))
+        # a new secret has not been tested yet: the old verdict and its time go with the old secret
+        db.execute("UPDATE credentials SET label=?, model=?, secret=?, hint=?, updated=?, status=CASE WHEN ? THEN '' ELSE status END, "
+                   "checked=CASE WHEN ? THEN 0 ELSE checked END WHERE id=? AND workspace_id=?",
+                   (label, model, sealed, hint, int(time.time()), int(rotated), int(rotated), cid, ws))
     except sqlite3.IntegrityError:
         raise DLError("credential.exists") from None
     audit.record(db, ws, "auto_credential", "credential %s: %s" % ("rotated" if rotated else "edited", label), detail={"id": cid})
@@ -150,15 +153,15 @@ def _verdict(exc: Exception) -> str:
 def test(cid: int, actor: Actor = Depends(owner), ws: int = Depends(current_workspace), db: sqlite3.Connection = Depends(get_db)):
     ratelimit.hit("credential-test:%s" % actor.user_id, 10, 60)
     found, secret = svc.secret(db, ws, cid)
-    try:
-        if found["kind"] == "cloudflare":
-            failover.zones(secret)
-        else:
+    if found["kind"] == "cloudflare":
+        status = cloudflare.check(secret)  # rejected, permission, no_zones, ... never the provider's words
+    else:
+        try:
             if not assistant.complete(found["kind"], found["model"], secret, "Reply with the single word: ok").strip():
                 raise ValueError("empty")
-        status = "ok"
-    except Exception as exc:
-        status = _verdict(exc) if isinstance(exc, httpx.HTTPError) else "failed"
+            status = "ok"
+        except Exception as exc:
+            status = _verdict(exc) if isinstance(exc, httpx.HTTPError) else "failed"
     db.execute("UPDATE credentials SET checked=?, status=? WHERE id=? AND workspace_id=?", (int(time.time()), status, cid, ws))
     return {"ok": status == "ok", "status": status}
 

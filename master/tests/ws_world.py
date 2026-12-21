@@ -3,6 +3,7 @@
 A (workspace 1) belongs to the conftest owner X (Telegram 111). B is the personal workspace of Y (222), created at Y's first
 sign-in. X is a viewer in B, Y a viewer in A, Carol (333) an admin in B only. B also holds a server with the same public IP
 as A's exit, so a join on the IP alone would mix the two fleets."""
+import json
 import time
 
 from fastapi.testclient import TestClient
@@ -129,6 +130,12 @@ def _fill(client, ws, prefix, ips, chat):
                 "INSERT INTO dns_records (workspace_id, credential_id, zone_id, zone, record_id, name, type, content, proxied, ttl) "
                 "VALUES (?,?,?,?,?,?,?,?,?,?)",
                 (ws, cred.json()["id"], "zone-bee", "bee.example.com", "bee-rec-%d" % n, "bee-edge.example.com", "A", ips[exit_], 0, 1)).lastrowid
+    cf_log = db.execute(  # a change made from the Cloudflare page, with the record before and after
+        "INSERT INTO automation_log (workspace_id, ts, kind, title, detail) VALUES (?,?,?,?,?)",
+        (ws, now, "cf_update", "cloudflare: changed A %s-edge.example.com" % tag, json.dumps({
+            "credential_id": cred.json()["id"], "zone_id": "c" * 32, "zone": "example.com", "record_id": "d" * 32, "by": 1,
+            "before": {"type": "A", "name": "%s-edge.example.com" % tag, "content": ips[exit_], "proxied": False, "ttl": 1},
+            "after": {"type": "A", "name": "%s-edge.example.com" % tag, "content": ips[relay], "proxied": False, "ttl": 1}}))).lastrowid
     db.execute("INSERT INTO alert_state (workspace_id, key, level) VALUES (?,?,?)", (ws, "server:%d:disk" % ids[exit_], "warning"))
     db.execute("INSERT INTO flapping (workspace_id, key, since) VALUES (?,?,?)", (ws, prefix + "-flap", now))
     db.execute("INSERT INTO issue_acks (workspace_id, key, mode, severity, note, created_at) VALUES (?,?,'always','warning',?,?)",
@@ -136,7 +143,7 @@ def _fill(client, ws, prefix, ips, chat):
     db.close()
     return {"servers": ids, "agent_keys": keys, "category": cat, "key": key["id"], "key_token": key["token"], "channel": chan,
             "job": job, "invite": inv, "credential": cred.json()["id"], "ip_id": nic.json()["id"], "line": line,
-            "rule": rule.json()["id"], "approval": approval}
+            "rule": rule.json()["id"], "approval": approval, "cf_log": cf_log}
 
 
 def build(owner, tg):
