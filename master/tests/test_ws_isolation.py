@@ -10,7 +10,8 @@ from ws_world import A_MARKS, B_MARKS, build, dump, switch
 NOT_FOUND = {"server.not_found", "category.not_found", "key.not_found", "channel.not_found",
              "member.not_found", "issue.not_found", "ack.not_found", "member.invite_not_found", "credential.not_found",
              "rule.not_found", "approval.not_found", "bgp.ip_not_found", "bgp.line_not_found",
-             "ai.conversation_not_found", "ai.action_not_found"}
+             "ai.conversation_not_found", "ai.action_not_found",
+             "cloudflare.log_not_found"}
 
 
 @pytest.fixture
@@ -58,6 +59,20 @@ def requests_into_b(w):
         ("DELETE", "/api/v1/credentials/{cid}"): ("DELETE", "/api/v1/credentials/%d" % b["credential"], None, "nf"),
         ("POST", "/api/v1/credentials/{cid}/test"): ("POST", "/api/v1/credentials/%d/test" % b["credential"], None, "nf"),
         ("GET", "/api/v1/credentials/{cid}/zones"): ("GET", "/api/v1/credentials/%d/zones" % b["credential"], None, "nf"),
+        ("GET", "/api/v1/cloudflare/{cid}/zones"): ("GET", "/api/v1/cloudflare/%d/zones" % b["credential"], None, "nf"),
+        ("GET", "/api/v1/cloudflare/{cid}/zones/{zone_id}/records"): (
+            "GET", "/api/v1/cloudflare/%d/zones/%s/records" % (b["credential"], "c" * 32), None, "nf"),
+        ("POST", "/api/v1/cloudflare/{cid}/zones/{zone_id}/records"): (
+            "POST", "/api/v1/cloudflare/%d/zones/%s/records" % (b["credential"], "c" * 32), {"type": "A", "name": "x", "content": "192.0.2.1"}, "nf"),
+        ("PATCH", "/api/v1/cloudflare/{cid}/zones/{zone_id}/records/{record_id}"): (
+            "PATCH", "/api/v1/cloudflare/%d/zones/%s/records/%s" % (b["credential"], "c" * 32, "d" * 32), {
+                "expected": {"type": "A", "name": "x.example.com", "content": "192.0.2.1"},
+                "record": {"type": "A", "name": "x", "content": "192.0.2.2"}}, "nf"),
+        ("DELETE", "/api/v1/cloudflare/{cid}/zones/{zone_id}/records/{record_id}"): (
+            "DELETE", "/api/v1/cloudflare/%d/zones/%s/records/%s" % (b["credential"], "c" * 32, "d" * 32), {
+                "expected": {"type": "A", "name": "x.example.com", "content": "192.0.2.1"}}, "nf"),
+        ("GET", "/api/v1/cloudflare/log"): ("GET", "/api/v1/cloudflare/log", None, "list"),
+        ("POST", "/api/v1/cloudflare/log/{log_id}/rollback"): ("POST", "/api/v1/cloudflare/log/%d/rollback" % b["cf_log"], None, "nf"),
         ("POST", "/api/v1/assistant/chat"): ("POST", "/api/v1/assistant/chat", {
             "credential_id": b["credential"], "server_id": bx, "message": "status"}, "nf"),
         ("GET", "/api/v1/bgp"): ("GET", "/api/v1/bgp", None, "list"),

@@ -6,6 +6,7 @@ export * from "./automation/automation.zod";
 export * from "./bgp/bgp.zod";
 export * from "./categories/categories.zod";
 export * from "./checks/checks.zod";
+export * from "./cloudflare/cloudflare.zod";
 export * from "./credentials/credentials.zod";
 export * from "./issues/issues.zod";
 export * from "./keys/keys.zod";

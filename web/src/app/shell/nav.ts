@@ -3,6 +3,7 @@ import {
 	AccountIcon,
 	BgpIcon,
 	BoltIcon,
+	CloudIcon,
 	DashboardIcon,
 	IssuesIcon,
 	KeyIcon,
@@ -25,6 +26,7 @@ export type NavItem = {
 		| "/api-keys"
 		| "/assistant"
 		| "/automation"
+		| "/cloudflare"
 		| "/members"
 		| "/account";
 	label: string;
@@ -45,6 +47,7 @@ export const NAV: readonly NavItem[] = [
 	{ to: "/members", label: t.nav.members, icon: UsersIcon, ownerOnly: true },
 	{ to: "/assistant", label: t.assistant.title, icon: BoltIcon, staffOnly: true },
 	{ to: "/automation", label: t.automation.title, icon: ShieldIcon, ownerOnly: true },
+	{ to: "/cloudflare", label: t.cloudflare.title, icon: CloudIcon, ownerOnly: true },
 	{ to: "/api-keys", label: t.nav.apiKeys, icon: KeyIcon, ownerOnly: true },
 	{ to: "/account", label: t.nav.account, icon: AccountIcon, primary: true },
 ];

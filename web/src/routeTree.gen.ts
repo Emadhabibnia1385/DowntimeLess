@@ -17,6 +17,7 @@ import { Route as AppApiKeysRouteImport } from './routes/_app/api-keys'
 import { Route as AppAssistantRouteImport } from './routes/_app/assistant'
 import { Route as AppAutomationRouteImport } from './routes/_app/automation'
 import { Route as AppBgpRouteImport } from './routes/_app/bgp'
+import { Route as AppCloudflareRouteImport } from './routes/_app/cloudflare'
 import { Route as AppIssuesRouteImport } from './routes/_app/issues'
 import { Route as AppMembersRouteImport } from './routes/_app/members'
 import { Route as AppPingMatrixRouteImport } from './routes/_app/ping-matrix'
@@ -64,6 +65,11 @@ const AppBgpRoute = AppBgpRouteImport.update({
   path: '/bgp',
   getParentRoute: () => AppRoute,
 } as any)
+const AppCloudflareRoute = AppCloudflareRouteImport.update({
+  id: '/cloudflare',
+  path: '/cloudflare',
+  getParentRoute: () => AppRoute,
+} as any)
 const AppIssuesRoute = AppIssuesRouteImport.update({
   id: '/issues',
   path: '/issues',
@@ -108,6 +114,7 @@ export interface FileRoutesByFullPath {
   '/assistant': typeof AppAssistantRoute
   '/automation': typeof AppAutomationRoute
   '/bgp': typeof AppBgpRoute
+  '/cloudflare': typeof AppCloudflareRoute
   '/issues': typeof AppIssuesRoute
   '/members': typeof AppMembersRoute
   '/ping-matrix': typeof AppPingMatrixRoute
@@ -123,6 +130,7 @@ export interface FileRoutesByTo {
   '/assistant': typeof AppAssistantRoute
   '/automation': typeof AppAutomationRoute
   '/bgp': typeof AppBgpRoute
+  '/cloudflare': typeof AppCloudflareRoute
   '/issues': typeof AppIssuesRoute
   '/members': typeof AppMembersRoute
   '/ping-matrix': typeof AppPingMatrixRoute
@@ -141,6 +149,7 @@ export interface FileRoutesById {
   '/_app/assistant': typeof AppAssistantRoute
   '/_app/automation': typeof AppAutomationRoute
   '/_app/bgp': typeof AppBgpRoute
+  '/_app/cloudflare': typeof AppCloudflareRoute
   '/_app/issues': typeof AppIssuesRoute
   '/_app/members': typeof AppMembersRoute
   '/_app/ping-matrix': typeof AppPingMatrixRoute
@@ -160,6 +169,7 @@ export interface FileRouteTypes {
     | '/assistant'
     | '/automation'
     | '/bgp'
+    | '/cloudflare'
     | '/issues'
     | '/members'
     | '/ping-matrix'
@@ -175,6 +185,7 @@ export interface FileRouteTypes {
     | '/assistant'
     | '/automation'
     | '/bgp'
+    | '/cloudflare'
     | '/issues'
     | '/members'
     | '/ping-matrix'
@@ -192,6 +203,7 @@ export interface FileRouteTypes {
     | '/_app/assistant'
     | '/_app/automation'
     | '/_app/bgp'
+    | '/_app/cloudflare'
     | '/_app/issues'
     | '/_app/members'
     | '/_app/ping-matrix'
@@ -265,6 +277,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AppBgpRouteImport
       parentRoute: typeof AppRoute
     }
+    '/_app/cloudflare': {
+      id: '/_app/cloudflare'
+      path: '/cloudflare'
+      fullPath: '/cloudflare'
+      preLoaderRoute: typeof AppCloudflareRouteImport
+      parentRoute: typeof AppRoute
+    }
     '/_app/issues': {
       id: '/_app/issues'
       path: '/issues'
@@ -323,6 +342,7 @@ interface AppRouteChildren {
   AppAssistantRoute: typeof AppAssistantRoute
   AppAutomationRoute: typeof AppAutomationRoute
   AppBgpRoute: typeof AppBgpRoute
+  AppCloudflareRoute: typeof AppCloudflareRoute
   AppIssuesRoute: typeof AppIssuesRoute
   AppMembersRoute: typeof AppMembersRoute
   AppPingMatrixRoute: typeof AppPingMatrixRoute
@@ -339,6 +359,7 @@ const AppRouteChildren: AppRouteChildren = {
   AppAssistantRoute: AppAssistantRoute,
   AppAutomationRoute: AppAutomationRoute,
   AppBgpRoute: AppBgpRoute,
+  AppCloudflareRoute: AppCloudflareRoute,
   AppIssuesRoute: AppIssuesRoute,
   AppMembersRoute: AppMembersRoute,
   AppPingMatrixRoute: AppPingMatrixRoute,

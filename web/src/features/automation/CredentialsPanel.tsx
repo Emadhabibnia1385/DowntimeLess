@@ -4,6 +4,7 @@ import {
 	ConfirmDialog,
 	EmptyState,
 	FormRoot,
+	LtrText,
 	Modal,
 	Notice,
 	SectionCard,
@@ -35,6 +36,8 @@ const KINDS = ["openai", "anthropic", "gemini", "cloudflare"] as const;
 const MODEL = /^[A-Za-z0-9][A-Za-z0-9._-]{0,99}$/;
 const SECRET = /^[\x21-\x7e]{8,512}$/;
 const TESTS: Record<string, string> = c.tests;
+const CF_TESTS: Record<string, string> = t.cloudflare.tests;
+const CF_HINTS: Record<string, string> = t.cloudflare.hints;
 const kindOptions = KINDS.map((value) => ({ value, label: c.kinds[value] }));
 
 const schema = z
@@ -72,7 +75,12 @@ export function CredentialsPanel() {
 					) : (
 						<div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
 							{rows.map((row) => (
-								<CredentialCard key={row.id} row={row} onEdit={() => setDialog(row)} />
+								// a new secret remounts the card, so an old test result never sits on it
+								<CredentialCard
+									key={`${row.id}:${row.updated}`}
+									row={row}
+									onEdit={() => setDialog(row)}
+								/>
 							))}
 						</div>
 					)
@@ -104,8 +112,11 @@ function CredentialCard({ row, onEdit }: { row: CredentialOut; onEdit: () => voi
 			onError: (e) => toast.danger(errorMessage(e)),
 		},
 	});
+	const cloud = row.kind === "cloudflare";
 	const result = test.data?.status ?? row.status;
 	const tone = result === "ok" ? "success" : result ? "danger" : "neutral";
+	const word = (cloud ? CF_TESTS[result] : TESTS[result]) ?? c.tests.failed;
+	const hint = cloud ? CF_HINTS[result] : undefined;
 	return (
 		<SectionCard
 			title={row.label}
@@ -120,16 +131,23 @@ function CredentialCard({ row, onEdit }: { row: CredentialOut; onEdit: () => voi
 		>
 			<div className="flex flex-col gap-3">
 				<p className="text-sm text-muted">
-					{c.credentialHint}: <bdi dir="ltr">••••{row.hint}</bdi>
+					{c.credentialHint}: <LtrText mono>{`••••${row.hint}`}</LtrText>
 				</p>
 				<div className="flex flex-wrap items-center gap-2">
-					<StatusChip tone={tone} label={TESTS[result] ?? c.tests.failed} size="sm" />
-					<span className="text-xs text-muted">
-						{row.checked
-							? c.credentialTested + " · " + formatDateTime(row.checked)
-							: c.credentialNever}
-					</span>
+					<StatusChip
+						tone={test.isPending ? "neutral" : tone}
+						label={test.isPending ? t.cloudflare.testing : word}
+						size="sm"
+					/>
+					{row.checked && !test.isPending ? (
+						<span className="text-xs text-muted">
+							{c.credentialTested + " · " + formatDateTime(row.checked)}
+						</span>
+					) : null}
 				</div>
+				{hint && !test.isPending ? (
+					<Notice tone={result === "rejected" ? "danger" : "warning"}>{hint}</Notice>
+				) : null}
 				<div className="flex flex-wrap gap-2">
 					<Button
 						variant="secondary"
@@ -177,15 +195,27 @@ function CredentialDialog({
 }) {
 	const refresh = useRefreshAll();
 	const editing = credential !== null;
-	const done = (message: string) => ({
-		onSuccess: () => {
-			toast.success(message);
-			void refresh();
-			onOpenChange(false);
+	const check = useCredentialsTest({ mutation: { onSettled: () => void refresh() } });
+	const saved = (row: CredentialOut, newSecret: boolean, message: string) => {
+		toast.success(message);
+		onOpenChange(false);
+		// a new Cloudflare token is checked at once, so its card says right away whether it works
+		if (row.kind === "cloudflare" && newSecret) check.mutate({ cid: row.id });
+		void refresh();
+	};
+	const create = useCredentialsCreate({
+		mutation: { onSuccess: (row) => saved(row, true, c.credentialSaved) },
+	});
+	const update = useCredentialsUpdate({
+		mutation: {
+			onSuccess: (row, vars) =>
+				saved(
+					row,
+					Boolean(vars.data.secret),
+					vars.data.secret ? c.credentialRotated : c.credentialSaved,
+				),
 		},
 	});
-	const create = useCredentialsCreate({ mutation: done(c.credentialSaved) });
-	const update = useCredentialsUpdate({ mutation: done(c.credentialRotated) });
 	const form = useForm<Values>({
 		resolver: zodResolver(schema),
 		defaultValues: {
@@ -202,6 +232,8 @@ function CredentialDialog({
 		<Modal
 			isOpen={isOpen}
 			onOpenChange={onOpenChange}
+			isDismissable={false}
+			isBusy={create.isPending || update.isPending}
 			title={editing ? c.credentialRotate : c.credentialAdd}
 		>
 			<FormRoot
@@ -239,9 +271,9 @@ function CredentialDialog({
 					name="secret"
 					type="password"
 					dir="ltr"
-					autoComplete="off"
+					autoComplete="new-password"
 					label={editing ? c.credentialSecretNew : c.credentialSecret}
-					description={c.credentialSecretHint}
+					description={kind === "cloudflare" ? t.cloudflare.secretHint : c.credentialSecretHint}
 					isRequired={!editing}
 				/>
 				{error ? (
@@ -249,7 +281,9 @@ function CredentialDialog({
 						{errorMessage(error)}
 					</Notice>
 				) : null}
-				<SubmitButton isPending={create.isPending || update.isPending}>{c.save}</SubmitButton>
+				<SubmitButton isPending={create.isPending || update.isPending}>
+					{t.common.save}
+				</SubmitButton>
 			</FormRoot>
 		</Modal>
 	);

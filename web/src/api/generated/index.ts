@@ -6,6 +6,7 @@ export * from "./automation/automation";
 export * from "./bgp/bgp";
 export * from "./categories/categories";
 export * from "./checks/checks";
+export * from "./cloudflare/cloudflare";
 export * from "./credentials/credentials";
 export * from "./issues/issues";
 export * from "./keys/keys";
