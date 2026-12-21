@@ -13,17 +13,17 @@ from ...workspaces import member_role
 from ..reports import events as changelog
 from ..servers.router import create_job
 from ..servers.schemas import JobCreate
-from .tools import ACTION_KINDS, AUTO_OK
+from .tools import ACTION_KINDS, AUTO_OK, CONFIG_KINDS
 
 log = logging.getLogger("dl.ai")
 ACTION_TTL_S = 24 * 3600
 INTERVALS = (1800, 3600, 7200, 14400, 21600, 43200, 86400)
-CHECKLIST = ("offline", "issues", "tunnels", "relay_paths", "resources", "agents", "dns", "changes")
+CHECKLIST = ("offline", "issues", "tunnels", "relay_paths", "resources", "agents", "dns", "changes", "quality", "routes")
 DEFAULT_CHECKLIST = ["offline", "issues", "tunnels", "relay_paths"]
 KIND_FA = {
     "service_restart": "ری‌استارت سرویس", "tunnel_restart": "ری‌استارت تانل", "nft_reload": "بارگذاری دوباره قانون‌های DNAT",
     "sysctl_apply": "اعمال دوباره sysctl", "ipset_sync": "همگام‌سازی ipset", "vacuum_logs": "پاک‌سازی لاگ‌های قدیمی",
-    "apt_upgrade_safe": "به‌روزرسانی امن بسته‌ها", "reboot": "ری‌بوت سرور",
+    "apt_upgrade_safe": "به‌روزرسانی امن بسته‌ها", "reboot": "ری‌بوت سرور", "dns_failover_group": "گروه جایگزینی DNS",
 }
 
 
@@ -83,6 +83,9 @@ def server_names(db: sqlite3.Connection, ws: int) -> Dict[int, str]:
 
 def _run(db: sqlite3.Connection, ws: int, action: sqlite3.Row, actor: Actor) -> None:
     """Queue the job built from the stored action only, as `actor`; the usual job rules (level, unit, one at a time) apply."""
+    if action["kind"] in CONFIG_KINDS:
+        _apply_config(db, ws, action, actor)
+        return
     try:
         job = create_job(action["server_id"], JobCreate(kind=action["kind"], args=json.loads(action["args"])), actor, ws, db)
     except DLError as exc:
@@ -97,11 +100,28 @@ def _run(db: sqlite3.Connection, ws: int, action: sqlite3.Row, actor: Actor) -> 
                                                         "by": actor.user_id, "auto": bool(action["auto"])})
 
 
+def _apply_config(db: sqlite3.Connection, ws: int, action: sqlite3.Row, actor: Actor) -> None:
+    """A panel setting the model proposed (a DNS failover group), saved through the same checks as the owner's own form."""
+    from ..failover_groups import service as groups
+    try:
+        group = groups.save_group(db, ws, actor, json.loads(action["args"]))
+    except DLError as exc:
+        db.execute("UPDATE ai_actions SET status='failed', result=? WHERE id=? AND workspace_id=?", (exc.code, action["id"], ws))
+        audit.record(db, ws, "ai_action", "action %d refused: %s" % (action["id"], exc.code), server_id=action["server_id"],
+                     detail={"action_id": action["id"], "kind": action["kind"]})
+        return
+    gid = group.get("id") if isinstance(group, dict) else None
+    db.execute("UPDATE ai_actions SET status='done', result=? WHERE id=? AND workspace_id=?",
+               ("failover group #%s saved" % gid, action["id"], ws))
+    audit.record(db, ws, "ai_action", "dns_failover_group saved (approved)", server_id=action["server_id"],
+                 detail={"action_id": action["id"], "group_id": gid, "args": json.loads(action["args"]), "by": actor.user_id})
+
+
 def propose(db: sqlite3.Connection, ws: int, conversation_id: int, actor: Actor, p: Dict[str, Any]) -> Dict[str, Any]:
     """Store a proposal; run it at once only when auto-apply is on and its kind is in the owner's list."""
     s = settings(db, ws)
     server = p["server"]
-    if p["kind"] not in ACTION_KINDS:
+    if p["kind"] not in ACTION_KINDS and p["kind"] not in CONFIG_KINDS:
         raise DLError("job.kind_unknown")
     if db.execute("SELECT 1 FROM ai_actions WHERE workspace_id=? AND server_id=? AND kind=? AND args=? AND status IN ('pending','queued')",
                   (ws, server["id"], p["kind"], json.dumps(p["args"]))).fetchone():
