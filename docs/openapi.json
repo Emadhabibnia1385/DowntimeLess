@@ -3490,6 +3490,294 @@
         "title": "Gate",
         "type": "object"
       },
+      "GroupIn": {
+        "properties": {
+          "back_after_s": {
+            "default": 300,
+            "title": "Back After S",
+            "type": "integer"
+          },
+          "backup_server_ids": {
+            "items": {
+              "type": "integer"
+            },
+            "maxItems": 3,
+            "minItems": 1,
+            "title": "Backup Server Ids",
+            "type": "array"
+          },
+          "credential_id": {
+            "exclusiveMinimum": 0.0,
+            "title": "Credential Id",
+            "type": "integer"
+          },
+          "down_after_s": {
+            "default": 120,
+            "title": "Down After S",
+            "type": "integer"
+          },
+          "enabled": {
+            "default": true,
+            "title": "Enabled",
+            "type": "boolean"
+          },
+          "main_server_id": {
+            "exclusiveMinimum": 0.0,
+            "title": "Main Server Id",
+            "type": "integer"
+          },
+          "name": {
+            "maxLength": 253,
+            "title": "Name",
+            "type": "string"
+          },
+          "port": {
+            "default": 443,
+            "maximum": 65535.0,
+            "minimum": 1.0,
+            "title": "Port",
+            "type": "integer"
+          },
+          "record_type": {
+            "default": "A",
+            "title": "Record Type",
+            "type": "string"
+          },
+          "switch_back": {
+            "default": true,
+            "title": "Switch Back",
+            "type": "boolean"
+          },
+          "zone_id": {
+            "maxLength": 64,
+            "title": "Zone Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "credential_id",
+          "zone_id",
+          "name",
+          "main_server_id",
+          "backup_server_ids"
+        ],
+        "title": "GroupIn",
+        "type": "object"
+      },
+      "GroupOut": {
+        "properties": {
+          "back_after_s": {
+            "title": "Back After S",
+            "type": "integer"
+          },
+          "backup_server_ids": {
+            "items": {
+              "type": "integer"
+            },
+            "title": "Backup Server Ids",
+            "type": "array"
+          },
+          "created": {
+            "title": "Created",
+            "type": "integer"
+          },
+          "credential_id": {
+            "title": "Credential Id",
+            "type": "integer"
+          },
+          "current_address": {
+            "title": "Current Address",
+            "type": "string"
+          },
+          "current_server_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Current Server Id"
+          },
+          "down_after_s": {
+            "title": "Down After S",
+            "type": "integer"
+          },
+          "enabled": {
+            "title": "Enabled",
+            "type": "boolean"
+          },
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "last_switch": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Switch"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "main_server_id": {
+            "title": "Main Server Id",
+            "type": "integer"
+          },
+          "members": {
+            "items": {
+              "$ref": "#/components/schemas/Member"
+            },
+            "title": "Members",
+            "type": "array"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "port": {
+            "title": "Port",
+            "type": "integer"
+          },
+          "record_type": {
+            "title": "Record Type",
+            "type": "string"
+          },
+          "status": {
+            "title": "Status",
+            "type": "string"
+          },
+          "switch_back": {
+            "title": "Switch Back",
+            "type": "boolean"
+          },
+          "switches": {
+            "title": "Switches",
+            "type": "integer"
+          },
+          "updated": {
+            "title": "Updated",
+            "type": "integer"
+          },
+          "zone_id": {
+            "title": "Zone Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "credential_id",
+          "zone_id",
+          "name",
+          "record_type",
+          "port",
+          "main_server_id",
+          "backup_server_ids",
+          "down_after_s",
+          "back_after_s",
+          "switch_back",
+          "enabled",
+          "status",
+          "current_address",
+          "members",
+          "switches",
+          "created",
+          "updated"
+        ],
+        "title": "GroupOut",
+        "type": "object"
+      },
+      "GroupPreview": {
+        "properties": {
+          "current_server_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Current Server Id"
+          },
+          "members": {
+            "items": {
+              "$ref": "#/components/schemas/Member"
+            },
+            "title": "Members",
+            "type": "array"
+          },
+          "next_address": {
+            "title": "Next Address",
+            "type": "string"
+          },
+          "next_server_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Next Server Id"
+          },
+          "record": {
+            "$ref": "#/components/schemas/app__features__failover_groups__router__PreviewRecord"
+          }
+        },
+        "required": [
+          "record",
+          "members",
+          "next_address"
+        ],
+        "title": "GroupPreview",
+        "type": "object"
+      },
+      "GroupsOut": {
+        "properties": {
+          "back_choices": {
+            "items": {
+              "type": "integer"
+            },
+            "title": "Back Choices",
+            "type": "array"
+          },
+          "down_choices": {
+            "items": {
+              "type": "integer"
+            },
+            "title": "Down Choices",
+            "type": "array"
+          },
+          "groups": {
+            "items": {
+              "$ref": "#/components/schemas/GroupOut"
+            },
+            "title": "Groups",
+            "type": "array"
+          },
+          "max_backups": {
+            "title": "Max Backups",
+            "type": "integer"
+          },
+          "max_groups": {
+            "title": "Max Groups",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "groups",
+          "max_groups",
+          "max_backups",
+          "down_choices",
+          "back_choices"
+        ],
+        "title": "GroupsOut",
+        "type": "object"
+      },
       "GuideFa": {
         "properties": {
           "checks": {
@@ -6163,6 +6451,44 @@
         "title": "LoginRequest",
         "type": "object"
       },
+      "Member": {
+        "properties": {
+          "address": {
+            "title": "Address",
+            "type": "string"
+          },
+          "health": {
+            "title": "Health",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "position": {
+            "title": "Position",
+            "type": "integer"
+          },
+          "role": {
+            "title": "Role",
+            "type": "string"
+          },
+          "server_id": {
+            "title": "Server Id",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "server_id",
+          "name",
+          "position",
+          "role",
+          "address",
+          "health"
+        ],
+        "title": "Member",
+        "type": "object"
+      },
       "MemberCreate": {
         "properties": {
           "name": {
@@ -7384,7 +7710,7 @@
           "records": {
             "additionalProperties": {
               "items": {
-                "$ref": "#/components/schemas/PreviewRecord"
+                "$ref": "#/components/schemas/app__automation__PreviewRecord"
               },
               "type": "array"
             },
@@ -7409,45 +7735,6 @@
           "dependents"
         ],
         "title": "Preview",
-        "type": "object"
-      },
-      "PreviewRecord": {
-        "properties": {
-          "content": {
-            "title": "Content",
-            "type": "string"
-          },
-          "proxied": {
-            "title": "Proxied",
-            "type": "boolean"
-          },
-          "ttl": {
-            "anyOf": [
-              {
-                "type": "integer"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Ttl"
-          },
-          "type": {
-            "title": "Type",
-            "type": "string"
-          },
-          "zone": {
-            "title": "Zone",
-            "type": "string"
-          }
-        },
-        "required": [
-          "type",
-          "content",
-          "proxied",
-          "zone"
-        ],
-        "title": "PreviewRecord",
         "type": "object"
       },
       "ProbeTarget": {
@@ -8116,6 +8403,195 @@
           "pending"
         ],
         "title": "RoleCount",
+        "type": "object"
+      },
+      "RouteDomain": {
+        "properties": {
+          "edges": {
+            "items": {
+              "$ref": "#/components/schemas/RouteEdge"
+            },
+            "title": "Edges",
+            "type": "array"
+          },
+          "exit_ids": {
+            "items": {
+              "type": "integer"
+            },
+            "title": "Exit Ids",
+            "type": "array"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "relay_ids": {
+            "items": {
+              "type": "integer"
+            },
+            "title": "Relay Ids",
+            "type": "array"
+          }
+        },
+        "required": [
+          "name",
+          "relay_ids",
+          "exit_ids",
+          "edges"
+        ],
+        "title": "RouteDomain",
+        "type": "object"
+      },
+      "RouteEdge": {
+        "properties": {
+          "exit_id": {
+            "title": "Exit Id",
+            "type": "integer"
+          },
+          "relay_id": {
+            "title": "Relay Id",
+            "type": "integer"
+          },
+          "state": {
+            "title": "State",
+            "type": "string"
+          }
+        },
+        "required": [
+          "relay_id",
+          "exit_id",
+          "state"
+        ],
+        "title": "RouteEdge",
+        "type": "object"
+      },
+      "RouteGroup": {
+        "properties": {
+          "current_server_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Current Server Id"
+          },
+          "edges": {
+            "items": {
+              "$ref": "#/components/schemas/RouteEdge"
+            },
+            "title": "Edges",
+            "type": "array"
+          },
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "server_ids": {
+            "items": {
+              "type": "integer"
+            },
+            "title": "Server Ids",
+            "type": "array"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "server_ids",
+          "edges"
+        ],
+        "title": "RouteGroup",
+        "type": "object"
+      },
+      "RouteServer": {
+        "properties": {
+          "country": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Country"
+          },
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "role": {
+            "title": "Role",
+            "type": "string"
+          },
+          "status": {
+            "title": "Status",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "role",
+          "status"
+        ],
+        "title": "RouteServer",
+        "type": "object"
+      },
+      "RoutesOut": {
+        "properties": {
+          "domains": {
+            "items": {
+              "$ref": "#/components/schemas/RouteDomain"
+            },
+            "title": "Domains",
+            "type": "array"
+          },
+          "edges": {
+            "items": {
+              "$ref": "#/components/schemas/RouteEdge"
+            },
+            "title": "Edges",
+            "type": "array"
+          },
+          "groups": {
+            "items": {
+              "$ref": "#/components/schemas/RouteGroup"
+            },
+            "title": "Groups",
+            "type": "array"
+          },
+          "servers": {
+            "items": {
+              "$ref": "#/components/schemas/RouteServer"
+            },
+            "title": "Servers",
+            "type": "array"
+          },
+          "synced_at": {
+            "title": "Synced At",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "servers",
+          "groups",
+          "domains",
+          "edges",
+          "synced_at"
+        ],
+        "title": "RoutesOut",
         "type": "object"
       },
       "RuleEvent": {
@@ -9094,6 +9570,44 @@
         "title": "StartResult",
         "type": "object"
       },
+      "Switch": {
+        "properties": {
+          "at": {
+            "title": "At",
+            "type": "integer"
+          },
+          "from_address": {
+            "title": "From Address",
+            "type": "string"
+          },
+          "from_server_id": {
+            "title": "From Server Id",
+            "type": "integer"
+          },
+          "reason": {
+            "title": "Reason",
+            "type": "string"
+          },
+          "to_address": {
+            "title": "To Address",
+            "type": "string"
+          },
+          "to_server_id": {
+            "title": "To Server Id",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "at",
+          "from_server_id",
+          "to_server_id",
+          "from_address",
+          "to_address",
+          "reason"
+        ],
+        "title": "Switch",
+        "type": "object"
+      },
       "SwitchWorkspace": {
         "properties": {
           "workspace_id": {
@@ -9510,6 +10024,89 @@
           "name"
         ],
         "title": "Zone",
+        "type": "object"
+      },
+      "app__automation__PreviewRecord": {
+        "properties": {
+          "content": {
+            "title": "Content",
+            "type": "string"
+          },
+          "proxied": {
+            "title": "Proxied",
+            "type": "boolean"
+          },
+          "ttl": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ttl"
+          },
+          "type": {
+            "title": "Type",
+            "type": "string"
+          },
+          "zone": {
+            "title": "Zone",
+            "type": "string"
+          }
+        },
+        "required": [
+          "type",
+          "content",
+          "proxied",
+          "zone"
+        ],
+        "title": "PreviewRecord",
+        "type": "object"
+      },
+      "app__features__failover_groups__router__PreviewRecord": {
+        "properties": {
+          "content": {
+            "title": "Content",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "proxied": {
+            "title": "Proxied",
+            "type": "boolean"
+          },
+          "ttl": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ttl"
+          },
+          "type": {
+            "title": "Type",
+            "type": "string"
+          },
+          "zone_id": {
+            "title": "Zone Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "name",
+          "type",
+          "content",
+          "proxied",
+          "zone_id"
+        ],
+        "title": "PreviewRecord",
         "type": "object"
       }
     }
@@ -11204,6 +11801,353 @@
           }
         },
         "summary": "Decide Route",
+        "tags": [
+          "automation"
+        ]
+      }
+    },
+    "/api/v1/automation/groups": {
+      "get": {
+        "operationId": "automation_groups_list",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "authorization",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GroupsOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Groups List",
+        "tags": [
+          "automation"
+        ]
+      },
+      "post": {
+        "operationId": "automation_groups_create",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "authorization",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/GroupIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GroupOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Groups Create",
+        "tags": [
+          "automation"
+        ]
+      }
+    },
+    "/api/v1/automation/groups/preview": {
+      "post": {
+        "operationId": "automation_groups_preview",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "gid",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Gid"
+            }
+          },
+          {
+            "in": "header",
+            "name": "authorization",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/GroupIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GroupPreview"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Groups Preview",
+        "tags": [
+          "automation"
+        ]
+      }
+    },
+    "/api/v1/automation/groups/routes": {
+      "get": {
+        "operationId": "automation_groups_routes",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "authorization",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RoutesOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Groups Routes",
+        "tags": [
+          "automation"
+        ]
+      }
+    },
+    "/api/v1/automation/groups/{gid}": {
+      "delete": {
+        "operationId": "automation_groups_delete",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "gid",
+            "required": true,
+            "schema": {
+              "title": "Gid",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "header",
+            "name": "authorization",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Groups Delete",
+        "tags": [
+          "automation"
+        ]
+      },
+      "put": {
+        "operationId": "automation_groups_update",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "gid",
+            "required": true,
+            "schema": {
+              "title": "Gid",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "header",
+            "name": "authorization",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/GroupIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GroupOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Groups Update",
         "tags": [
           "automation"
         ]

@@ -72,9 +72,12 @@ def _pick(items: List[Tuple[str, int]], proven: Set[Tuple[str, int]], cap: int, 
 
 
 def automation_targets(db, ws):
+    from ..failover_groups.service import probe_targets  # late: that module imports the automation routes, which import this one
+
     for row in db.execute("SELECT config,state FROM automation_rules WHERE workspace_id=? AND kind='dns' AND enabled=1", (ws,)):
         for ip in json.loads(row["state"]).get("targets", []):
             yield ip, json.loads(row["config"])["port"]
+    yield from probe_targets(db, ws)
 
 
 def targets_for_relay(db: sqlite3.Connection, ws: int, now: int, relay_id: Optional[int] = None) -> List[Dict[str, Any]]:

@@ -16,6 +16,7 @@ from .db import connect
 from .deps import Actor
 from .errors import DLError
 from .features.credentials import service as credentials
+from .features.failover_groups import service as groups
 from .features.overview.service import issues
 from .features.servers.router import create_job
 from .features.servers.schemas import JobCreate
@@ -341,11 +342,26 @@ def _process(app, stop, sid: int, ws: int, found) -> None:
         db.close()
 
 
+def _groups(app, stop) -> None:
+    if stop.is_set():
+        return
+    db = connect()
+    try:
+        groups.tick(db, app.state.tg)
+    except Exception:
+        log.error("failover groups check failed")
+    finally:
+        db.close()
+
+
 def run(app, stop) -> None:
     with ThreadPoolExecutor(max_workers=4) as pool:
         pending: Dict[int, Any] = {}
+        grouped: Optional[Any] = None
         while not stop.wait(30):
             pending = {sid: task for sid, task in pending.items() if not task.done()}
+            if grouped is None or grouped.done():
+                grouped = pool.submit(_groups, app, stop)
             try:
                 db = connect()
                 try:

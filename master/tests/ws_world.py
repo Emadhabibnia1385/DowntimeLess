@@ -142,6 +142,12 @@ def _fill(client, ws, prefix, ips, chat):
             "credential_id": cred.json()["id"], "zone_id": "c" * 32, "zone": "example.com", "record_id": "d" * 32, "by": 1,
             "before": {"type": "A", "name": "%s-edge.example.com" % tag, "content": ips[exit_], "proxied": False, "ttl": 1},
             "after": {"type": "A", "name": "%s-edge.example.com" % tag, "content": ips[relay], "proxied": False, "ttl": 1}}))).lastrowid
+    group = db.execute(  # a failover group, written directly: enrolling one reads Cloudflare
+        "INSERT INTO failover_groups (workspace_id, owner_id, credential_id, zone_id, name, record_type, record_id, state, created) "
+        "VALUES (?,?,?,?,?,?,?,?,?)", (ws, 1, cred.json()["id"], "c" * 32, "%s-edge.example.com" % tag, "A", "%s-group-rec" % tag,
+                                       json.dumps({"current": ips[exit_]}), now)).lastrowid
+    for pos, sid in enumerate((ids[exit_], ids[relay])):
+        db.execute("INSERT INTO failover_group_servers (workspace_id, group_id, server_id, position) VALUES (?,?,?,?)", (ws, group, sid, pos))
     db.execute("INSERT INTO alert_state (workspace_id, key, level) VALUES (?,?,?)", (ws, "server:%d:disk" % ids[exit_], "warning"))
     db.execute("INSERT INTO flapping (workspace_id, key, since) VALUES (?,?,?)", (ws, prefix + "-flap", now))
     db.execute("INSERT INTO issue_acks (workspace_id, key, mode, severity, note, created_at) VALUES (?,?,'always','warning',?,?)",
@@ -149,7 +155,7 @@ def _fill(client, ws, prefix, ips, chat):
     db.close()
     return {"servers": ids, "agent_keys": keys, "category": cat, "key": key["id"], "key_token": key["token"], "channel": chan,
             "job": job, "invite": inv, "credential": cred.json()["id"], "ip_id": nic.json()["id"], "line": line,
-            "rule": rule.json()["id"], "approval": approval, "conversation": conv, "action": action, "cf_log": cf_log}
+            "rule": rule.json()["id"], "group": group, "approval": approval, "conversation": conv, "action": action, "cf_log": cf_log}
 
 
 def build(owner, tg):
@@ -182,7 +188,7 @@ def dump(ws):
         for table in ("servers", "categories", "settings", "api_keys", "telegram_channels", "rule_routes",
                       "incidents", "events", "alert_state", "flapping", "issue_acks", "workspace_invites", "probe_ports",
                       "credentials", "automation_rules", "approvals", "automation_log", "server_ips", "dns_source", "dns_records",
-                      "ai_settings", "ai_conversations", "ai_messages", "ai_actions"):
+                      "ai_settings", "ai_conversations", "ai_messages", "ai_actions", "failover_groups", "failover_group_servers"):
             out[table] = sorted(tuple(r) for r in db.execute("SELECT * FROM %s WHERE workspace_id=?" % table, (ws,)))
         for table in CHECK_TABLES:
             out[table] = sorted(tuple(r) for r in db.execute("SELECT * FROM %s WHERE workspace_id=?" % table, (ws,)))

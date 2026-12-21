@@ -291,6 +291,8 @@ def enroll_state(db: sqlite3.Connection, ws: int, cfg: DnsCfg, token: str, exclu
         raise DLError("cloud.unavailable") from None
     except ValueError:
         raise DLError("rule.dns_unsafe") from None
+    if db.execute("SELECT 1 FROM failover_groups WHERE workspace_id=? AND record_id=?", (ws, selected["id"])).fetchone():
+        raise DLError("rule.dns_managed")
     used = {(ip, cfg.port) for ip in targets}
     for other in db.execute("SELECT config, state FROM automation_rules WHERE workspace_id=? AND kind='dns' AND id<>?", (ws, exclude)):
         status = json.loads(other["state"])
