@@ -27,8 +27,6 @@ export function RegisterForm({ onDone }: { onDone: (user: UserOut) => void }) {
 				register.mutate({ data: parsed });
 			}}
 		>
-			<h2 className="text-lg font-semibold">{R.title}</h2>
-			<p className="text-sm leading-6 text-muted">{R.lead}</p>
 			<TextField
 				name="username"
 				dir="ltr"
@@ -60,7 +58,9 @@ export function RegisterForm({ onDone }: { onDone: (user: UserOut) => void }) {
 					{errorMessage(register.error)}
 				</Notice>
 			) : null}
-			<SubmitButton>{R.submit}</SubmitButton>
+			<SubmitButton size="lg" fullWidth>
+				{R.submit}
+			</SubmitButton>
 		</FormRoot>
 	);
 }

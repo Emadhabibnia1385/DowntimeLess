@@ -7,6 +7,7 @@ import { BottomBar } from "./BottomBar";
 import { Brand } from "./Brand";
 import { isCurrent, NAV } from "./nav";
 import { SidebarAccount } from "./SidebarAccount";
+import { TelegramNudge } from "./TelegramNudge";
 import { TopClock } from "./TopClock";
 import { WorkspaceSwitcher } from "./WorkspaceSwitcher";
 
@@ -28,7 +29,12 @@ function Shell() {
 				icon: <item.icon className="size-5" />,
 				isCurrent: isCurrent(item, pathname),
 			}))}
-			banner={<OfflineBanner />}
+			banner={
+				<>
+					<OfflineBanner />
+					<TelegramNudge />
+				</>
+			}
 			topbar={
 				<>
 					<TopClock />
