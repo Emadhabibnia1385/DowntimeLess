@@ -14,6 +14,10 @@ export interface ServerCreate {
 	 * @maxLength 64
 	 */
 	name: string;
+	/** @maxLength 200 */
+	note?: string;
+	/** @maxLength 120 */
+	ports?: string;
 	/** @pattern ^(relay|exit|panel|panel_only|other)$ */
 	role?: string;
 }

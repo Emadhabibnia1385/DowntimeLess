@@ -45,7 +45,14 @@ export function AddServerDialog({
 				<InstallCommand serverId={created.server.id} command={created.install_command} />
 			) : (
 				<ServerForm
-					defaults={{ name: "", alias: "", category: NO_CATEGORY, role: "exit" }}
+					defaults={{
+						name: "",
+						alias: "",
+						category: NO_CATEGORY,
+						role: "exit",
+						ports: "",
+						note: "",
+					}}
 					submitLabel={t.servers.create}
 					error={create.error}
 					onSubmit={(values) => create.mutate({ data: toServerPayload(values) })}

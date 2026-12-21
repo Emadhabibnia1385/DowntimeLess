@@ -23,8 +23,13 @@ import type {
 import type {
 	ChannelIn,
 	ChannelOut,
+	FleetPostOut,
+	FleetPreviewOut,
+	FleetTableIn,
+	FleetTableOut,
 	HTTPValidationError,
 	TelegramGetRoutes200,
+	TelegramPreviewFleetTableParams,
 	TelegramPutRoutes200,
 	TelegramPutRoutesBody,
 } from "../model";
@@ -373,6 +378,514 @@ export const useTelegramDeleteChannel = <
 	TContext
 > => {
 	return useMutation(getTelegramDeleteChannelMutationOptions(options), queryClient);
+};
+export const getTelegramGetFleetTableUrl = (channelId: number) => {
+	return `/api/v1/telegram/channels/${channelId}/fleet-table`;
+};
+
+/**
+ * @summary Get Fleet Table
+ */
+export const telegramGetFleetTable = async (
+	channelId: number,
+	options?: Parameters<typeof apiFetch>[1],
+): Promise<FleetTableOut> => {
+	return apiFetch<FleetTableOut>(getTelegramGetFleetTableUrl(channelId), {
+		...options,
+		method: "GET",
+	});
+};
+
+export const getTelegramGetFleetTableQueryKey = (channelId: number) => {
+	return [`/api/v1/telegram/channels/${channelId}/fleet-table`] as const;
+};
+
+export const useTelegramGetFleetTableQueryOptions = <
+	TData = Awaited<ReturnType<typeof telegramGetFleetTable>>,
+	TError = ErrorType<HTTPValidationError>,
+>(
+	channelId: number,
+	options?: {
+		query?: Partial<
+			UseQueryOptions<Awaited<ReturnType<typeof telegramGetFleetTable>>, TError, TData>
+		>;
+		request?: SecondParameter<typeof apiFetch>;
+	},
+) => {
+	const { query: queryOptions, request: requestOptions } = options ?? {};
+
+	const queryKey = queryOptions?.queryKey ?? getTelegramGetFleetTableQueryKey(channelId);
+
+	const queryFn: QueryFunction<Awaited<ReturnType<typeof telegramGetFleetTable>>> = ({ signal }) =>
+		telegramGetFleetTable(channelId, { signal, ...requestOptions });
+
+	const customOptions = queryDefaults({
+		queryKey,
+		queryFn,
+		enabled: channelId !== null && channelId !== undefined,
+		...queryOptions,
+	});
+
+	return customOptions as UseQueryOptions<
+		Awaited<ReturnType<typeof telegramGetFleetTable>>,
+		TError,
+		TData
+	> & { queryKey: DataTag<QueryKey, TData, TError> };
+};
+
+export type TelegramGetFleetTableQueryResult = NonNullable<
+	Awaited<ReturnType<typeof telegramGetFleetTable>>
+>;
+export type TelegramGetFleetTableQueryError = ErrorType<HTTPValidationError>;
+
+export function useTelegramGetFleetTable<
+	TData = Awaited<ReturnType<typeof telegramGetFleetTable>>,
+	TError = ErrorType<HTTPValidationError>,
+>(
+	channelId: number,
+	options: {
+		query: Partial<
+			UseQueryOptions<Awaited<ReturnType<typeof telegramGetFleetTable>>, TError, TData>
+		> &
+			Pick<
+				DefinedInitialDataOptions<
+					Awaited<ReturnType<typeof telegramGetFleetTable>>,
+					TError,
+					Awaited<ReturnType<typeof telegramGetFleetTable>>
+				>,
+				"initialData"
+			>;
+		request?: SecondParameter<typeof apiFetch>;
+	},
+	queryClient?: QueryClient,
+): DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+export function useTelegramGetFleetTable<
+	TData = Awaited<ReturnType<typeof telegramGetFleetTable>>,
+	TError = ErrorType<HTTPValidationError>,
+>(
+	channelId: number,
+	options?: {
+		query?: Partial<
+			UseQueryOptions<Awaited<ReturnType<typeof telegramGetFleetTable>>, TError, TData>
+		> &
+			Pick<
+				UndefinedInitialDataOptions<
+					Awaited<ReturnType<typeof telegramGetFleetTable>>,
+					TError,
+					Awaited<ReturnType<typeof telegramGetFleetTable>>
+				>,
+				"initialData"
+			>;
+		request?: SecondParameter<typeof apiFetch>;
+	},
+	queryClient?: QueryClient,
+): UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+export function useTelegramGetFleetTable<
+	TData = Awaited<ReturnType<typeof telegramGetFleetTable>>,
+	TError = ErrorType<HTTPValidationError>,
+>(
+	channelId: number,
+	options?: {
+		query?: Partial<
+			UseQueryOptions<Awaited<ReturnType<typeof telegramGetFleetTable>>, TError, TData>
+		>;
+		request?: SecondParameter<typeof apiFetch>;
+	},
+	queryClient?: QueryClient,
+): UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+/**
+ * @summary Get Fleet Table
+ */
+
+export function useTelegramGetFleetTable<
+	TData = Awaited<ReturnType<typeof telegramGetFleetTable>>,
+	TError = ErrorType<HTTPValidationError>,
+>(
+	channelId: number,
+	options?: {
+		query?: Partial<
+			UseQueryOptions<Awaited<ReturnType<typeof telegramGetFleetTable>>, TError, TData>
+		>;
+		request?: SecondParameter<typeof apiFetch>;
+	},
+	queryClient?: QueryClient,
+): UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+	const queryOptions = useTelegramGetFleetTableQueryOptions(channelId, options);
+
+	const query = useQuery(queryOptions, queryClient) as UseQueryResult<TData, TError> & {
+		queryKey: DataTag<QueryKey, TData, TError>;
+	};
+
+	return withQueryKey(query, queryOptions.queryKey);
+}
+
+export const getTelegramPutFleetTableUrl = (channelId: number) => {
+	return `/api/v1/telegram/channels/${channelId}/fleet-table`;
+};
+
+/**
+ * Which servers (categories, empty = all) and which allowlisted columns this channel's table shows, and how often.
+ * @summary Put Fleet Table
+ */
+export const telegramPutFleetTable = async (
+	channelId: number,
+	fleetTableIn: FleetTableIn,
+	options?: Parameters<typeof apiFetch>[1],
+): Promise<FleetTableOut> => {
+	const getHeaders = (
+		h?: NonNullable<RequestInit["headers"]>,
+	): Record<string, string | readonly string[]> => {
+		if (!h) return {};
+		if (h instanceof Headers) return Object.fromEntries(h.entries());
+		if (Symbol.iterator in h) {
+			return Object.fromEntries(
+				Array.from(
+					h as Iterable<Iterable<string>>,
+					(entry) => Array.from(entry) as [string, string],
+				),
+			);
+		}
+		const headers: Record<string, string | readonly string[]> = {};
+		for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+			if (value !== undefined) headers[name] = value;
+		}
+		return headers;
+	};
+	return apiFetch<FleetTableOut>(getTelegramPutFleetTableUrl(channelId), {
+		...options,
+		method: "PUT",
+		headers: { "Content-Type": "application/json", ...getHeaders(options?.headers) },
+		body: JSON.stringify(fleetTableIn),
+	});
+};
+
+export const getTelegramPutFleetTableMutationKey = () => ["telegramPutFleetTable"] as const;
+
+export const getTelegramPutFleetTableMutationOptions = <
+	TError = ErrorType<HTTPValidationError>,
+	TContext = unknown,
+>(options?: {
+	mutation?: UseMutationOptions<
+		Awaited<ReturnType<typeof telegramPutFleetTable>>,
+		TError,
+		TelegramPutFleetTableMutationVariables,
+		TContext
+	>;
+	request?: SecondParameter<typeof apiFetch>;
+}): UseMutationOptions<
+	Awaited<ReturnType<typeof telegramPutFleetTable>>,
+	TError,
+	TelegramPutFleetTableMutationVariables,
+	TContext
+> => {
+	const mutationKey = getTelegramPutFleetTableMutationKey();
+	const { mutation: mutationOptions, request: requestOptions } = options
+		? options.mutation && "mutationKey" in options.mutation && options.mutation.mutationKey
+			? options
+			: { ...options, mutation: { ...options.mutation, mutationKey } }
+		: { mutation: { mutationKey }, request: undefined };
+
+	const mutationFn: MutationFunction<
+		Awaited<ReturnType<typeof telegramPutFleetTable>>,
+		TelegramPutFleetTableMutationVariables
+	> = (props) => {
+		const { channelId, data } = props ?? {};
+
+		return telegramPutFleetTable(channelId, data, requestOptions);
+	};
+
+	return { mutationFn, ...mutationOptions };
+};
+
+export type TelegramPutFleetTableMutationResult = NonNullable<
+	Awaited<ReturnType<typeof telegramPutFleetTable>>
+>;
+export type TelegramPutFleetTableMutationBody = FleetTableIn;
+export type TelegramPutFleetTableMutationError = ErrorType<HTTPValidationError>;
+export type TelegramPutFleetTableMutationVariables = { channelId: number; data: FleetTableIn };
+
+/**
+ * @summary Put Fleet Table
+ */
+export const useTelegramPutFleetTable = <
+	TError = ErrorType<HTTPValidationError>,
+	TContext = unknown,
+>(
+	options?: {
+		mutation?: UseMutationOptions<
+			Awaited<ReturnType<typeof telegramPutFleetTable>>,
+			TError,
+			TelegramPutFleetTableMutationVariables,
+			TContext
+		>;
+		request?: SecondParameter<typeof apiFetch>;
+	},
+	queryClient?: QueryClient,
+): UseMutationResult<
+	Awaited<ReturnType<typeof telegramPutFleetTable>>,
+	TError,
+	TelegramPutFleetTableMutationVariables,
+	TContext
+> => {
+	return useMutation(getTelegramPutFleetTableMutationOptions(options), queryClient);
+};
+export const getTelegramPreviewFleetTableUrl = (
+	channelId: number,
+	params?: TelegramPreviewFleetTableParams,
+) => {
+	const normalizedParams = new URLSearchParams();
+
+	Object.entries(params || {}).forEach(([key, value]) => {
+		if (value !== undefined) {
+			normalizedParams.append(key, value === null ? "null" : String(value));
+		}
+	});
+
+	const stringifiedParams = normalizedParams.toString();
+
+	return stringifiedParams.length > 0
+		? `/api/v1/telegram/channels/${channelId}/fleet-table/preview?${stringifiedParams}`
+		: `/api/v1/telegram/channels/${channelId}/fleet-table/preview`;
+};
+
+/**
+ * The table exactly as the channel would get it, for the panel to show before it is posted.
+ * @summary Preview Fleet Table
+ */
+export const telegramPreviewFleetTable = async (
+	channelId: number,
+	params?: TelegramPreviewFleetTableParams,
+	options?: Parameters<typeof apiFetch>[1],
+): Promise<FleetPreviewOut> => {
+	return apiFetch<FleetPreviewOut>(getTelegramPreviewFleetTableUrl(channelId, params), {
+		...options,
+		method: "GET",
+	});
+};
+
+export const getTelegramPreviewFleetTableQueryKey = (
+	channelId: number,
+	params?: TelegramPreviewFleetTableParams,
+) => {
+	return [
+		`/api/v1/telegram/channels/${channelId}/fleet-table/preview`,
+		...(params ? [params] : []),
+	] as const;
+};
+
+export const useTelegramPreviewFleetTableQueryOptions = <
+	TData = Awaited<ReturnType<typeof telegramPreviewFleetTable>>,
+	TError = ErrorType<HTTPValidationError>,
+>(
+	channelId: number,
+	params?: TelegramPreviewFleetTableParams,
+	options?: {
+		query?: Partial<
+			UseQueryOptions<Awaited<ReturnType<typeof telegramPreviewFleetTable>>, TError, TData>
+		>;
+		request?: SecondParameter<typeof apiFetch>;
+	},
+) => {
+	const { query: queryOptions, request: requestOptions } = options ?? {};
+
+	const queryKey =
+		queryOptions?.queryKey ?? getTelegramPreviewFleetTableQueryKey(channelId, params);
+
+	const queryFn: QueryFunction<Awaited<ReturnType<typeof telegramPreviewFleetTable>>> = ({
+		signal,
+	}) => telegramPreviewFleetTable(channelId, params, { signal, ...requestOptions });
+
+	const customOptions = queryDefaults({
+		queryKey,
+		queryFn,
+		enabled: channelId !== null && channelId !== undefined,
+		...queryOptions,
+	});
+
+	return customOptions as UseQueryOptions<
+		Awaited<ReturnType<typeof telegramPreviewFleetTable>>,
+		TError,
+		TData
+	> & { queryKey: DataTag<QueryKey, TData, TError> };
+};
+
+export type TelegramPreviewFleetTableQueryResult = NonNullable<
+	Awaited<ReturnType<typeof telegramPreviewFleetTable>>
+>;
+export type TelegramPreviewFleetTableQueryError = ErrorType<HTTPValidationError>;
+
+export function useTelegramPreviewFleetTable<
+	TData = Awaited<ReturnType<typeof telegramPreviewFleetTable>>,
+	TError = ErrorType<HTTPValidationError>,
+>(
+	channelId: number,
+	params: undefined | TelegramPreviewFleetTableParams,
+	options: {
+		query: Partial<
+			UseQueryOptions<Awaited<ReturnType<typeof telegramPreviewFleetTable>>, TError, TData>
+		> &
+			Pick<
+				DefinedInitialDataOptions<
+					Awaited<ReturnType<typeof telegramPreviewFleetTable>>,
+					TError,
+					Awaited<ReturnType<typeof telegramPreviewFleetTable>>
+				>,
+				"initialData"
+			>;
+		request?: SecondParameter<typeof apiFetch>;
+	},
+	queryClient?: QueryClient,
+): DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+export function useTelegramPreviewFleetTable<
+	TData = Awaited<ReturnType<typeof telegramPreviewFleetTable>>,
+	TError = ErrorType<HTTPValidationError>,
+>(
+	channelId: number,
+	params?: TelegramPreviewFleetTableParams,
+	options?: {
+		query?: Partial<
+			UseQueryOptions<Awaited<ReturnType<typeof telegramPreviewFleetTable>>, TError, TData>
+		> &
+			Pick<
+				UndefinedInitialDataOptions<
+					Awaited<ReturnType<typeof telegramPreviewFleetTable>>,
+					TError,
+					Awaited<ReturnType<typeof telegramPreviewFleetTable>>
+				>,
+				"initialData"
+			>;
+		request?: SecondParameter<typeof apiFetch>;
+	},
+	queryClient?: QueryClient,
+): UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+export function useTelegramPreviewFleetTable<
+	TData = Awaited<ReturnType<typeof telegramPreviewFleetTable>>,
+	TError = ErrorType<HTTPValidationError>,
+>(
+	channelId: number,
+	params?: TelegramPreviewFleetTableParams,
+	options?: {
+		query?: Partial<
+			UseQueryOptions<Awaited<ReturnType<typeof telegramPreviewFleetTable>>, TError, TData>
+		>;
+		request?: SecondParameter<typeof apiFetch>;
+	},
+	queryClient?: QueryClient,
+): UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+/**
+ * @summary Preview Fleet Table
+ */
+
+export function useTelegramPreviewFleetTable<
+	TData = Awaited<ReturnType<typeof telegramPreviewFleetTable>>,
+	TError = ErrorType<HTTPValidationError>,
+>(
+	channelId: number,
+	params?: TelegramPreviewFleetTableParams,
+	options?: {
+		query?: Partial<
+			UseQueryOptions<Awaited<ReturnType<typeof telegramPreviewFleetTable>>, TError, TData>
+		>;
+		request?: SecondParameter<typeof apiFetch>;
+	},
+	queryClient?: QueryClient,
+): UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+	const queryOptions = useTelegramPreviewFleetTableQueryOptions(channelId, params, options);
+
+	const query = useQuery(queryOptions, queryClient) as UseQueryResult<TData, TError> & {
+		queryKey: DataTag<QueryKey, TData, TError>;
+	};
+
+	return withQueryKey(query, queryOptions.queryKey);
+}
+
+export const getTelegramSendFleetTableUrl = (channelId: number) => {
+	return `/api/v1/telegram/channels/${channelId}/fleet-table/send`;
+};
+
+/**
+ * Post the saved table now (switch on or off), as a rich message or the <pre> fallback; the result is in the change log.
+ * @summary Send Fleet Table
+ */
+export const telegramSendFleetTable = async (
+	channelId: number,
+	options?: Parameters<typeof apiFetch>[1],
+): Promise<FleetPostOut> => {
+	return apiFetch<FleetPostOut>(getTelegramSendFleetTableUrl(channelId), {
+		...options,
+		method: "POST",
+	});
+};
+
+export const getTelegramSendFleetTableMutationKey = () => ["telegramSendFleetTable"] as const;
+
+export const getTelegramSendFleetTableMutationOptions = <
+	TError = ErrorType<HTTPValidationError>,
+	TContext = unknown,
+>(options?: {
+	mutation?: UseMutationOptions<
+		Awaited<ReturnType<typeof telegramSendFleetTable>>,
+		TError,
+		TelegramSendFleetTableMutationVariables,
+		TContext
+	>;
+	request?: SecondParameter<typeof apiFetch>;
+}): UseMutationOptions<
+	Awaited<ReturnType<typeof telegramSendFleetTable>>,
+	TError,
+	TelegramSendFleetTableMutationVariables,
+	TContext
+> => {
+	const mutationKey = getTelegramSendFleetTableMutationKey();
+	const { mutation: mutationOptions, request: requestOptions } = options
+		? options.mutation && "mutationKey" in options.mutation && options.mutation.mutationKey
+			? options
+			: { ...options, mutation: { ...options.mutation, mutationKey } }
+		: { mutation: { mutationKey }, request: undefined };
+
+	const mutationFn: MutationFunction<
+		Awaited<ReturnType<typeof telegramSendFleetTable>>,
+		TelegramSendFleetTableMutationVariables
+	> = (props) => {
+		const { channelId } = props ?? {};
+
+		return telegramSendFleetTable(channelId, requestOptions);
+	};
+
+	return { mutationFn, ...mutationOptions };
+};
+
+export type TelegramSendFleetTableMutationResult = NonNullable<
+	Awaited<ReturnType<typeof telegramSendFleetTable>>
+>;
+
+export type TelegramSendFleetTableMutationError = ErrorType<HTTPValidationError>;
+export type TelegramSendFleetTableMutationVariables = { channelId: number };
+
+/**
+ * @summary Send Fleet Table
+ */
+export const useTelegramSendFleetTable = <
+	TError = ErrorType<HTTPValidationError>,
+	TContext = unknown,
+>(
+	options?: {
+		mutation?: UseMutationOptions<
+			Awaited<ReturnType<typeof telegramSendFleetTable>>,
+			TError,
+			TelegramSendFleetTableMutationVariables,
+			TContext
+		>;
+		request?: SecondParameter<typeof apiFetch>;
+	},
+	queryClient?: QueryClient,
+): UseMutationResult<
+	Awaited<ReturnType<typeof telegramSendFleetTable>>,
+	TError,
+	TelegramSendFleetTableMutationVariables,
+	TContext
+> => {
+	return useMutation(getTelegramSendFleetTableMutationOptions(options), queryClient);
 };
 export const getTelegramTestChannelUrl = (channelId: number) => {
 	return `/api/v1/telegram/channels/${channelId}/test`;

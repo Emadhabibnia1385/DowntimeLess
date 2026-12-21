@@ -18,6 +18,8 @@ export const serversListResponseAgentOutdatedDefault = false;
 export const serversListResponseCountUploadDefault = true;
 export const serversListResponseLatestFailedUnitsDefault = [];
 export const serversListResponseLatestRebootRequiredDefault = false;
+export const serversListResponseNoteDefault = ``;
+export const serversListResponsePortsDefault = ``;
 export const serversListResponseSystemDefault = {};
 
 export const ServersListResponseItem = zod.object({
@@ -58,8 +60,10 @@ export const ServersListResponseItem = zod.object({
 		uptime_s: zod.union([zod.int(), zod.null()]).optional(),
 	}),
 	name: zod.string(),
+	note: zod.string().default(serversListResponseNoteDefault),
 	org: zod.union([zod.string(), zod.null()]),
 	permission: zod.string(),
+	ports: zod.string().default(serversListResponsePortsDefault),
 	public_ip: zod.union([zod.string(), zod.null()]),
 	quota_gb: zod.union([zod.number(), zod.null()]).optional(),
 	quota_reset_day: zod.union([zod.int(), zod.null()]).optional(),
@@ -90,6 +94,12 @@ export const serversCreateBodyAliasMax = 64;
 
 export const serversCreateBodyNameMax = 64;
 
+export const serversCreateBodyNoteDefault = ``;
+export const serversCreateBodyNoteMax = 200;
+
+export const serversCreateBodyPortsDefault = ``;
+export const serversCreateBodyPortsMax = 120;
+
 export const serversCreateBodyRoleDefault = `other`;
 export const serversCreateBodyRoleRegExp = new RegExp("^(relay|exit|panel|panel_only|other)$");
 
@@ -97,6 +107,8 @@ export const ServersCreateBody = zod.object({
 	alias: zod.string().max(serversCreateBodyAliasMax).default(serversCreateBodyAliasDefault),
 	category_id: zod.union([zod.int(), zod.null()]).optional(),
 	name: zod.string().min(1).max(serversCreateBodyNameMax),
+	note: zod.string().max(serversCreateBodyNoteMax).default(serversCreateBodyNoteDefault),
+	ports: zod.string().max(serversCreateBodyPortsMax).default(serversCreateBodyPortsDefault),
 	role: zod.string().regex(serversCreateBodyRoleRegExp).default(serversCreateBodyRoleDefault),
 });
 
@@ -105,6 +117,8 @@ export const serversCreateResponseServerAgentOutdatedDefault = false;
 export const serversCreateResponseServerCountUploadDefault = true;
 export const serversCreateResponseServerLatestFailedUnitsDefault = [];
 export const serversCreateResponseServerLatestRebootRequiredDefault = false;
+export const serversCreateResponseServerNoteDefault = ``;
+export const serversCreateResponseServerPortsDefault = ``;
 export const serversCreateResponseServerSystemDefault = {};
 
 export const ServersCreateResponse = zod.object({
@@ -151,8 +165,10 @@ export const ServersCreateResponse = zod.object({
 			uptime_s: zod.union([zod.int(), zod.null()]).optional(),
 		}),
 		name: zod.string(),
+		note: zod.string().default(serversCreateResponseServerNoteDefault),
 		org: zod.union([zod.string(), zod.null()]),
 		permission: zod.string(),
+		ports: zod.string().default(serversCreateResponseServerPortsDefault),
 		public_ip: zod.union([zod.string(), zod.null()]),
 		quota_gb: zod.union([zod.number(), zod.null()]).optional(),
 		quota_reset_day: zod.union([zod.int(), zod.null()]).optional(),
@@ -200,6 +216,8 @@ export const serversGetResponseAgentOutdatedDefault = false;
 export const serversGetResponseCountUploadDefault = true;
 export const serversGetResponseLatestFailedUnitsDefault = [];
 export const serversGetResponseLatestRebootRequiredDefault = false;
+export const serversGetResponseNoteDefault = ``;
+export const serversGetResponsePortsDefault = ``;
 export const serversGetResponseSystemDefault = {};
 
 export const ServersGetResponse = zod.object({
@@ -240,8 +258,10 @@ export const ServersGetResponse = zod.object({
 		uptime_s: zod.union([zod.int(), zod.null()]).optional(),
 	}),
 	name: zod.string(),
+	note: zod.string().default(serversGetResponseNoteDefault),
 	org: zod.union([zod.string(), zod.null()]),
 	permission: zod.string(),
+	ports: zod.string().default(serversGetResponsePortsDefault),
 	public_ip: zod.union([zod.string(), zod.null()]),
 	quota_gb: zod.union([zod.number(), zod.null()]).optional(),
 	quota_reset_day: zod.union([zod.int(), zod.null()]).optional(),
@@ -274,7 +294,11 @@ export const serversUpdateBodyAliasOneMax = 64;
 
 export const serversUpdateBodyNameOneMax = 64;
 
+export const serversUpdateBodyNoteOneMax = 200;
+
 export const serversUpdateBodyPermissionOneRegExp = new RegExp("^(read|safe|full)$");
+export const serversUpdateBodyPortsOneMax = 120;
+
 export const serversUpdateBodyQuotaGbOneExclusiveMin = 0;
 export const serversUpdateBodyQuotaGbOneMax = 1000000;
 
@@ -288,9 +312,11 @@ export const ServersUpdateBody = zod.object({
 	category_id: zod.union([zod.int(), zod.null()]).optional(),
 	count_upload: zod.union([zod.boolean(), zod.null()]).optional(),
 	name: zod.union([zod.string().min(1).max(serversUpdateBodyNameOneMax), zod.null()]).optional(),
+	note: zod.union([zod.string().max(serversUpdateBodyNoteOneMax), zod.null()]).optional(),
 	permission: zod
 		.union([zod.string().regex(serversUpdateBodyPermissionOneRegExp), zod.null()])
 		.optional(),
+	ports: zod.union([zod.string().max(serversUpdateBodyPortsOneMax), zod.null()]).optional(),
 	quota_gb: zod
 		.union([
 			zod.number().gt(serversUpdateBodyQuotaGbOneExclusiveMin).max(serversUpdateBodyQuotaGbOneMax),
@@ -308,6 +334,8 @@ export const serversUpdateResponseAgentOutdatedDefault = false;
 export const serversUpdateResponseCountUploadDefault = true;
 export const serversUpdateResponseLatestFailedUnitsDefault = [];
 export const serversUpdateResponseLatestRebootRequiredDefault = false;
+export const serversUpdateResponseNoteDefault = ``;
+export const serversUpdateResponsePortsDefault = ``;
 export const serversUpdateResponseSystemDefault = {};
 
 export const ServersUpdateResponse = zod.object({
@@ -348,8 +376,10 @@ export const ServersUpdateResponse = zod.object({
 		uptime_s: zod.union([zod.int(), zod.null()]).optional(),
 	}),
 	name: zod.string(),
+	note: zod.string().default(serversUpdateResponseNoteDefault),
 	org: zod.union([zod.string(), zod.null()]),
 	permission: zod.string(),
+	ports: zod.string().default(serversUpdateResponsePortsDefault),
 	public_ip: zod.union([zod.string(), zod.null()]),
 	quota_gb: zod.union([zod.number(), zod.null()]).optional(),
 	quota_reset_day: zod.union([zod.int(), zod.null()]).optional(),
@@ -383,6 +413,8 @@ export const serversNewEnrollTokenResponseServerAgentOutdatedDefault = false;
 export const serversNewEnrollTokenResponseServerCountUploadDefault = true;
 export const serversNewEnrollTokenResponseServerLatestFailedUnitsDefault = [];
 export const serversNewEnrollTokenResponseServerLatestRebootRequiredDefault = false;
+export const serversNewEnrollTokenResponseServerNoteDefault = ``;
+export const serversNewEnrollTokenResponseServerPortsDefault = ``;
 export const serversNewEnrollTokenResponseServerSystemDefault = {};
 
 export const ServersNewEnrollTokenResponse = zod.object({
@@ -429,8 +461,10 @@ export const ServersNewEnrollTokenResponse = zod.object({
 			uptime_s: zod.union([zod.int(), zod.null()]).optional(),
 		}),
 		name: zod.string(),
+		note: zod.string().default(serversNewEnrollTokenResponseServerNoteDefault),
 		org: zod.union([zod.string(), zod.null()]),
 		permission: zod.string(),
+		ports: zod.string().default(serversNewEnrollTokenResponseServerPortsDefault),
 		public_ip: zod.union([zod.string(), zod.null()]),
 		quota_gb: zod.union([zod.number(), zod.null()]).optional(),
 		quota_reset_day: zod.union([zod.int(), zod.null()]).optional(),

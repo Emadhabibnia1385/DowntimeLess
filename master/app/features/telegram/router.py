@@ -1,9 +1,9 @@
 import re
 import sqlite3
 import time
-from typing import Dict, List
+from typing import Dict, List, Optional
 
-from fastapi import APIRouter, Depends, Request
+from fastapi import APIRouter, Depends, Query, Request
 from pydantic import BaseModel
 
 from ...alerts import routes, valid_route
@@ -11,6 +11,7 @@ from ...db import get_db
 from ...deps import Actor, current_workspace, require
 from ...errors import DLError
 from ..settings.router import RULES
+from . import fleet_table
 
 router = APIRouter(prefix="/telegram", tags=["telegram"])
 
@@ -116,6 +117,7 @@ def _verified(tg, chat, managers) -> bool:
 def delete_channel(channel_id: int, _: Actor = Depends(require("admin")), ws: int = Depends(current_workspace),
                    db: sqlite3.Connection = Depends(get_db)):
     _channel(db, ws, channel_id)
+    db.execute("DELETE FROM channel_fleet_tables WHERE channel_id=? AND workspace_id=?", (channel_id, ws))
     # those alerts go back to their default
     db.execute("DELETE FROM rule_routes WHERE workspace_id=? AND route=?", (ws, "channel:%d" % channel_id))
     db.execute("DELETE FROM telegram_channels WHERE id=? AND workspace_id=?", (channel_id, ws))
@@ -158,3 +160,120 @@ def put_routes(body: Dict[str, str], _: Actor = Depends(require("admin")), ws: i
             (ws, rule, route),
         )
     return routes(db, ws)
+
+
+# ---- fleet table -----------------------------------------------------------------------------------
+
+class FleetTableIn(BaseModel):
+    enabled: bool = False
+    categories: List[int] = []
+    columns: List[str] = list(fleet_table.DEFAULT_COLUMNS)
+    every_h: int = 0
+    edit_previous: bool = False
+
+
+class FleetTableOut(BaseModel):
+    channel_id: int
+    enabled: bool
+    categories: List[int]
+    columns: List[str]
+    every_h: int
+    edit_previous: bool
+    posted_at: int
+    next_at: int
+    last_error: str
+    format: str
+    messages: int
+    available_columns: List[str]
+    default_columns: List[str]
+    schedules: List[int]
+
+
+class FleetTotals(BaseModel):
+    online: int
+    offline: int
+    pending: int
+    total: int
+
+
+class FleetPreviewOut(BaseModel):
+    title: str
+    stamp: str
+    summary: str
+    totals: FleetTotals
+    columns: List[str]
+    headers: List[str]
+    rows: List[List[str]]
+    messages: int
+
+
+class FleetPostOut(BaseModel):
+    status: str
+    messages: int
+    format: str
+    edited: bool
+    servers: int
+    settings: FleetTableOut
+
+
+def _fleet_out(conf: Dict[str, object]) -> Dict[str, object]:
+    return {**conf, "available_columns": list(fleet_table.COLUMNS), "default_columns": list(fleet_table.DEFAULT_COLUMNS),
+            "schedules": list(fleet_table.SCHEDULES)}
+
+
+def _ids(raw: Optional[str], kind) -> list:
+    if raw is None or not raw.strip():
+        return []
+    try:
+        return [kind(v.strip()) for v in raw.split(",") if v.strip()]
+    except ValueError:
+        raise DLError("fleet_table.invalid")
+
+
+@router.get("/channels/{channel_id}/fleet-table", response_model=FleetTableOut, operation_id="telegram_get_fleet_table")
+def get_fleet_table(channel_id: int, _: Actor = Depends(require("admin")), ws: int = Depends(current_workspace),
+                    db: sqlite3.Connection = Depends(get_db)):
+    _channel(db, ws, channel_id)
+    return _fleet_out(fleet_table.settings_of(db, ws, channel_id))
+
+
+@router.put("/channels/{channel_id}/fleet-table", response_model=FleetTableOut, operation_id="telegram_put_fleet_table")
+def put_fleet_table(channel_id: int, body: FleetTableIn, _: Actor = Depends(require("admin")), ws: int = Depends(current_workspace),
+                    db: sqlite3.Connection = Depends(get_db)):
+    """Which servers (categories, empty = all) and which allowlisted columns this channel's table shows, and how often."""
+    _channel(db, ws, channel_id)
+    return _fleet_out(fleet_table.save(db, ws, channel_id, body.model_dump()))
+
+
+@router.get("/channels/{channel_id}/fleet-table/preview", response_model=FleetPreviewOut, operation_id="telegram_preview_fleet_table")
+def preview_fleet_table(channel_id: int, columns: Optional[str] = Query(None, description="comma-separated column ids"),
+                        categories: Optional[str] = Query(None, description="comma-separated category ids, 0 = no category"),
+                        _: Actor = Depends(require("admin")), ws: int = Depends(current_workspace),
+                        db: sqlite3.Connection = Depends(get_db)):
+    """The table exactly as the channel would get it, for the panel to show before it is posted."""
+    _channel(db, ws, channel_id)
+    cols = fleet_table.clean_columns(_ids(columns, str) or list(fleet_table.DEFAULT_COLUMNS))
+    cats = fleet_table.clean_categories(db, ws, _ids(categories, int))
+    table = fleet_table.build(db, ws, cols, cats)
+    return {**{k: table[k] for k in ("title", "stamp", "summary", "totals", "columns", "headers", "rows")},
+            "messages": len(fleet_table.rich_messages(table))}
+
+
+@router.post("/channels/{channel_id}/fleet-table/send", response_model=FleetPostOut, operation_id="telegram_send_fleet_table")
+def send_fleet_table(channel_id: int, request: Request, _: Actor = Depends(require("admin")), ws: int = Depends(current_workspace),
+                     db: sqlite3.Connection = Depends(get_db)):
+    """Post the saved table now (switch on or off), as a rich message or the <pre> fallback; the result is in the change log."""
+    row = _channel(db, ws, channel_id)
+    if not row["verified_at"]:
+        raise DLError("channel.not_verified")
+    tg = getattr(request.app.state, "tg", None)
+    if tg is None:
+        raise DLError("bot.not_configured")
+    last = db.execute("SELECT last_try_at FROM channel_fleet_tables WHERE channel_id=? AND workspace_id=?", (channel_id, ws)).fetchone()
+    if last and time.time() - last["last_try_at"] < fleet_table.MANUAL_GAP_S:
+        raise DLError("rate.limited")
+    result = fleet_table.post(db, tg, ws, row, "manual")
+    if result["status"] == "error":
+        raise DLError("telegram.send_failed")
+    return {**{k: result[k] for k in ("status", "messages", "format", "edited", "servers")},
+            "settings": _fleet_out(fleet_table.settings_of(db, ws, channel_id))}

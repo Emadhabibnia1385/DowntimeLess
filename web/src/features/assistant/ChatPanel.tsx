@@ -36,7 +36,8 @@ const plain = (text: string) => text.replace(/\*\*(.+?)\*\*/g, "$1").replace(/^#
 function toBubble(m: MessageOut): ConversationMessage | null {
 	const at = m.ts * 1000;
 	if (m.role === "user") return { id: m.id, author: "me", text: m.content, at };
-	if (m.role === "assistant") return { id: m.id, author: "them", name: c.bot, text: plain(m.content), at };
+	if (m.role === "assistant")
+		return { id: m.id, author: "them", name: c.bot, text: plain(m.content), at };
 	if (m.role === "progress" || m.role === "error")
 		return { id: m.id, author: "system", text: m.content, at };
 	return null;

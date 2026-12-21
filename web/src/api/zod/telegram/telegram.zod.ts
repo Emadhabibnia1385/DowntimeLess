@@ -58,6 +58,156 @@ export const TelegramDeleteChannelHeader = zod.object({
 export const TelegramDeleteChannelResponse = zod.void();
 
 /**
+ * @summary Get Fleet Table
+ */
+export const TelegramGetFleetTableParams = zod.object({
+	channel_id: zod.int(),
+});
+
+export const TelegramGetFleetTableHeader = zod.object({
+	authorization: zod.union([zod.string(), zod.null()]).optional(),
+});
+
+export const TelegramGetFleetTableResponse = zod.object({
+	available_columns: zod.array(zod.string()),
+	categories: zod.array(zod.int()),
+	channel_id: zod.int(),
+	columns: zod.array(zod.string()),
+	default_columns: zod.array(zod.string()),
+	edit_previous: zod.boolean(),
+	enabled: zod.boolean(),
+	every_h: zod.int(),
+	format: zod.string(),
+	last_error: zod.string(),
+	messages: zod.int(),
+	next_at: zod.int(),
+	posted_at: zod.int(),
+	schedules: zod.array(zod.int()),
+});
+
+/**
+ * Which servers (categories, empty = all) and which allowlisted columns this channel's table shows, and how often.
+ * @summary Put Fleet Table
+ */
+export const TelegramPutFleetTableParams = zod.object({
+	channel_id: zod.int(),
+});
+
+export const TelegramPutFleetTableHeader = zod.object({
+	authorization: zod.union([zod.string(), zod.null()]).optional(),
+});
+
+export const telegramPutFleetTableBodyCategoriesDefault = [];
+export const telegramPutFleetTableBodyColumnsDefault = [
+	`name`,
+	`ipv4`,
+	`ports`,
+	`role`,
+	`location`,
+	`status`,
+];
+export const telegramPutFleetTableBodyEditPreviousDefault = false;
+export const telegramPutFleetTableBodyEnabledDefault = false;
+export const telegramPutFleetTableBodyEveryHDefault = 0;
+
+export const TelegramPutFleetTableBody = zod.object({
+	categories: zod.array(zod.int()).default(telegramPutFleetTableBodyCategoriesDefault),
+	columns: zod.array(zod.string()).default(telegramPutFleetTableBodyColumnsDefault),
+	edit_previous: zod.boolean().default(telegramPutFleetTableBodyEditPreviousDefault),
+	enabled: zod.boolean().default(telegramPutFleetTableBodyEnabledDefault),
+	every_h: zod.int().default(telegramPutFleetTableBodyEveryHDefault),
+});
+
+export const TelegramPutFleetTableResponse = zod.object({
+	available_columns: zod.array(zod.string()),
+	categories: zod.array(zod.int()),
+	channel_id: zod.int(),
+	columns: zod.array(zod.string()),
+	default_columns: zod.array(zod.string()),
+	edit_previous: zod.boolean(),
+	enabled: zod.boolean(),
+	every_h: zod.int(),
+	format: zod.string(),
+	last_error: zod.string(),
+	messages: zod.int(),
+	next_at: zod.int(),
+	posted_at: zod.int(),
+	schedules: zod.array(zod.int()),
+});
+
+/**
+ * The table exactly as the channel would get it, for the panel to show before it is posted.
+ * @summary Preview Fleet Table
+ */
+export const TelegramPreviewFleetTableParams = zod.object({
+	channel_id: zod.int(),
+});
+
+export const TelegramPreviewFleetTableQueryParams = zod.object({
+	columns: zod.union([zod.string(), zod.null()]).optional().describe("comma-separated column ids"),
+	categories: zod
+		.union([zod.string(), zod.null()])
+		.optional()
+		.describe("comma-separated category ids, 0 = no category"),
+});
+
+export const TelegramPreviewFleetTableHeader = zod.object({
+	authorization: zod.union([zod.string(), zod.null()]).optional(),
+});
+
+export const TelegramPreviewFleetTableResponse = zod.object({
+	columns: zod.array(zod.string()),
+	headers: zod.array(zod.string()),
+	messages: zod.int(),
+	rows: zod.array(zod.array(zod.string())),
+	stamp: zod.string(),
+	summary: zod.string(),
+	title: zod.string(),
+	totals: zod.object({
+		offline: zod.int(),
+		online: zod.int(),
+		pending: zod.int(),
+		total: zod.int(),
+	}),
+});
+
+/**
+ * Post the saved table now (switch on or off), as a rich message or the <pre> fallback; the result is in the change log.
+ * @summary Send Fleet Table
+ */
+export const TelegramSendFleetTableParams = zod.object({
+	channel_id: zod.int(),
+});
+
+export const TelegramSendFleetTableHeader = zod.object({
+	authorization: zod.union([zod.string(), zod.null()]).optional(),
+});
+
+export const TelegramSendFleetTableResponse = zod.object({
+	edited: zod.boolean(),
+	format: zod.string(),
+	messages: zod.int(),
+	servers: zod.int(),
+	settings: zod.object({
+		available_columns: zod.array(zod.string()),
+		categories: zod.array(zod.int()),
+		channel_id: zod.int(),
+		columns: zod.array(zod.string()),
+		default_columns: zod.array(zod.string()),
+		edit_previous: zod.boolean(),
+		enabled: zod.boolean(),
+		every_h: zod.int(),
+		format: zod.string(),
+		last_error: zod.string(),
+		messages: zod.int(),
+		next_at: zod.int(),
+		posted_at: zod.int(),
+		schedules: zod.array(zod.int()),
+	}),
+	status: zod.string(),
+});
+
+/**
  * Send one message through the bot; the bot token never leaves the server.
  * @summary Test Channel
  */

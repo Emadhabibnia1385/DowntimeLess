@@ -11,7 +11,9 @@ export interface ServerPatch {
 	category_id?: number | null;
 	count_upload?: boolean | null;
 	name?: string | null;
+	note?: string | null;
 	permission?: string | null;
+	ports?: string | null;
 	quota_gb?: number | null;
 	quota_reset_day?: number | null;
 	role?: string | null;

@@ -33,12 +33,14 @@ def create_server(body: ServerCreate, _: Actor = Depends(require("admin")), ws: 
                   db: sqlite3.Connection = Depends(get_db)):
     if db.execute("SELECT COUNT(*) FROM servers WHERE workspace_id=?", (ws,)).fetchone()[0] >= server_cap(db, ws):
         raise DLError("server.limit")
+    ports, note = svc.clean_ports(body.ports), svc.clean_note(body.note)
     token = new_token(24)
     cols = svc.role_columns(body.role)
     cur = db.execute(
-        "INSERT INTO servers (workspace_id, name, alias, role, panel_only, category_id, enroll_hash, created_at, permission) "
-        "VALUES (?,?,?,?,?,?,?,?,'full')",
-        (ws, body.name, body.alias, cols["role"], cols["panel_only"], _category(db, ws, body.category_id), digest(token), int(time.time())),
+        "INSERT INTO servers (workspace_id, name, alias, role, panel_only, category_id, enroll_hash, created_at, permission, ports, note) "
+        "VALUES (?,?,?,?,?,?,?,?,'full',?,?)",
+        (ws, body.name, body.alias, cols["role"], cols["panel_only"], _category(db, ws, body.category_id), digest(token), int(time.time()),
+         ports, note),
     )
     changelog.record(db, ws, "server_added", "%s (%s)" % (body.name, body.role), cur.lastrowid, {"role": body.role})
     return {"server": svc.server_out(server_row(db, ws, cur.lastrowid)), "install_command": svc.install_command(token)}
@@ -74,6 +76,10 @@ def patch_server(server_id: int, body: ServerPatch, _: Actor = Depends(require("
         changes["category_id"] = _category(db, ws, body.category_id)
     if "role" in changes:
         changes.update(svc.role_columns(changes["role"]))
+    if "ports" in changes:
+        changes["ports"] = svc.clean_ports(changes["ports"])
+    if "note" in changes:
+        changes["note"] = svc.clean_note(changes["note"])
     changelog.server_patched(db, before, changes)
     for field, value in changes.items():
         # field names come from the model

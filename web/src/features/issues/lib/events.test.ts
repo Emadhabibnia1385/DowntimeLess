@@ -62,7 +62,7 @@ describe("describeEvent", () => {
 	});
 
 	it("labels every kind the master can write", () => {
-		expect(EVENT_KINDS).toHaveLength(16);
+		expect(EVENT_KINDS).toHaveLength(18);
 		for (const kind of EVENT_KINDS) expect(kindLabel(kind)).not.toBe(kind);
 		expect(kindLabel("mystery")).toBe("mystery");
 	});
@@ -81,5 +81,17 @@ describe("operator notes", () => {
 		};
 		expect(describeEvent(note)).toBe("full text");
 		expect(kindLabel("note")).toBe("یادداشت");
+	});
+
+	it("describes a channel table post and a ports or note edit", () => {
+		expect(describeEvent(event("telegram_post", { channel: "کانال", status: "ok" }))).toBe(
+			"جدول ناوگان در کانال منتشر شد",
+		);
+		expect(describeEvent(event("telegram_post", { channel: "کانال", status: "error" }))).toBe(
+			"انتشار جدول ناوگان در کانال ناموفق بود",
+		);
+		expect(describeEvent(event("server_edited", { field: "ports", new: "19647" }))).toBe(
+			"پورت تانل: 19647",
+		);
 	});
 });

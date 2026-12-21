@@ -2759,6 +2759,102 @@
         "title": "FleetPoint",
         "type": "object"
       },
+      "FleetPostOut": {
+        "properties": {
+          "edited": {
+            "title": "Edited",
+            "type": "boolean"
+          },
+          "format": {
+            "title": "Format",
+            "type": "string"
+          },
+          "messages": {
+            "title": "Messages",
+            "type": "integer"
+          },
+          "servers": {
+            "title": "Servers",
+            "type": "integer"
+          },
+          "settings": {
+            "$ref": "#/components/schemas/FleetTableOut"
+          },
+          "status": {
+            "title": "Status",
+            "type": "string"
+          }
+        },
+        "required": [
+          "status",
+          "messages",
+          "format",
+          "edited",
+          "servers",
+          "settings"
+        ],
+        "title": "FleetPostOut",
+        "type": "object"
+      },
+      "FleetPreviewOut": {
+        "properties": {
+          "columns": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Columns",
+            "type": "array"
+          },
+          "headers": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Headers",
+            "type": "array"
+          },
+          "messages": {
+            "title": "Messages",
+            "type": "integer"
+          },
+          "rows": {
+            "items": {
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            },
+            "title": "Rows",
+            "type": "array"
+          },
+          "stamp": {
+            "title": "Stamp",
+            "type": "string"
+          },
+          "summary": {
+            "title": "Summary",
+            "type": "string"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          },
+          "totals": {
+            "$ref": "#/components/schemas/FleetTotals"
+          }
+        },
+        "required": [
+          "title",
+          "stamp",
+          "summary",
+          "totals",
+          "columns",
+          "headers",
+          "rows",
+          "messages"
+        ],
+        "title": "FleetPreviewOut",
+        "type": "object"
+      },
       "FleetRow": {
         "properties": {
           "availability_pct": {
@@ -2806,6 +2902,171 @@
           "bars"
         ],
         "title": "FleetRow",
+        "type": "object"
+      },
+      "FleetTableIn": {
+        "properties": {
+          "categories": {
+            "default": [],
+            "items": {
+              "type": "integer"
+            },
+            "title": "Categories",
+            "type": "array"
+          },
+          "columns": {
+            "default": [
+              "name",
+              "ipv4",
+              "ports",
+              "role",
+              "location",
+              "status"
+            ],
+            "items": {
+              "type": "string"
+            },
+            "title": "Columns",
+            "type": "array"
+          },
+          "edit_previous": {
+            "default": false,
+            "title": "Edit Previous",
+            "type": "boolean"
+          },
+          "enabled": {
+            "default": false,
+            "title": "Enabled",
+            "type": "boolean"
+          },
+          "every_h": {
+            "default": 0,
+            "title": "Every H",
+            "type": "integer"
+          }
+        },
+        "title": "FleetTableIn",
+        "type": "object"
+      },
+      "FleetTableOut": {
+        "properties": {
+          "available_columns": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Available Columns",
+            "type": "array"
+          },
+          "categories": {
+            "items": {
+              "type": "integer"
+            },
+            "title": "Categories",
+            "type": "array"
+          },
+          "channel_id": {
+            "title": "Channel Id",
+            "type": "integer"
+          },
+          "columns": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Columns",
+            "type": "array"
+          },
+          "default_columns": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Default Columns",
+            "type": "array"
+          },
+          "edit_previous": {
+            "title": "Edit Previous",
+            "type": "boolean"
+          },
+          "enabled": {
+            "title": "Enabled",
+            "type": "boolean"
+          },
+          "every_h": {
+            "title": "Every H",
+            "type": "integer"
+          },
+          "format": {
+            "title": "Format",
+            "type": "string"
+          },
+          "last_error": {
+            "title": "Last Error",
+            "type": "string"
+          },
+          "messages": {
+            "title": "Messages",
+            "type": "integer"
+          },
+          "next_at": {
+            "title": "Next At",
+            "type": "integer"
+          },
+          "posted_at": {
+            "title": "Posted At",
+            "type": "integer"
+          },
+          "schedules": {
+            "items": {
+              "type": "integer"
+            },
+            "title": "Schedules",
+            "type": "array"
+          }
+        },
+        "required": [
+          "channel_id",
+          "enabled",
+          "categories",
+          "columns",
+          "every_h",
+          "edit_previous",
+          "posted_at",
+          "next_at",
+          "last_error",
+          "format",
+          "messages",
+          "available_columns",
+          "default_columns",
+          "schedules"
+        ],
+        "title": "FleetTableOut",
+        "type": "object"
+      },
+      "FleetTotals": {
+        "properties": {
+          "offline": {
+            "title": "Offline",
+            "type": "integer"
+          },
+          "online": {
+            "title": "Online",
+            "type": "integer"
+          },
+          "pending": {
+            "title": "Pending",
+            "type": "integer"
+          },
+          "total": {
+            "title": "Total",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "online",
+          "offline",
+          "pending",
+          "total"
+        ],
+        "title": "FleetTotals",
         "type": "object"
       },
       "Gate": {
@@ -7698,6 +7959,18 @@
             "title": "Name",
             "type": "string"
           },
+          "note": {
+            "default": "",
+            "maxLength": 200,
+            "title": "Note",
+            "type": "string"
+          },
+          "ports": {
+            "default": "",
+            "maxLength": 120,
+            "title": "Ports",
+            "type": "string"
+          },
           "role": {
             "default": "other",
             "pattern": "^(relay|exit|panel|panel_only|other)$",
@@ -7934,6 +8207,11 @@
             "title": "Name",
             "type": "string"
           },
+          "note": {
+            "default": "",
+            "title": "Note",
+            "type": "string"
+          },
           "org": {
             "anyOf": [
               {
@@ -7947,6 +8225,11 @@
           },
           "permission": {
             "title": "Permission",
+            "type": "string"
+          },
+          "ports": {
+            "default": "",
+            "title": "Ports",
             "type": "string"
           },
           "public_ip": {
@@ -8074,6 +8357,18 @@
             ],
             "title": "Name"
           },
+          "note": {
+            "anyOf": [
+              {
+                "maxLength": 200,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Note"
+          },
           "permission": {
             "anyOf": [
               {
@@ -8085,6 +8380,18 @@
               }
             ],
             "title": "Permission"
+          },
+          "ports": {
+            "anyOf": [
+              {
+                "maxLength": 120,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ports"
           },
           "quota_gb": {
             "anyOf": [
@@ -15161,6 +15468,285 @@
           }
         },
         "summary": "Delete Channel",
+        "tags": [
+          "telegram"
+        ]
+      }
+    },
+    "/api/v1/telegram/channels/{channel_id}/fleet-table": {
+      "get": {
+        "operationId": "telegram_get_fleet_table",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "channel_id",
+            "required": true,
+            "schema": {
+              "title": "Channel Id",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "header",
+            "name": "authorization",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FleetTableOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Get Fleet Table",
+        "tags": [
+          "telegram"
+        ]
+      },
+      "put": {
+        "description": "Which servers (categories, empty = all) and which allowlisted columns this channel's table shows, and how often.",
+        "operationId": "telegram_put_fleet_table",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "channel_id",
+            "required": true,
+            "schema": {
+              "title": "Channel Id",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "header",
+            "name": "authorization",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/FleetTableIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FleetTableOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Put Fleet Table",
+        "tags": [
+          "telegram"
+        ]
+      }
+    },
+    "/api/v1/telegram/channels/{channel_id}/fleet-table/preview": {
+      "get": {
+        "description": "The table exactly as the channel would get it, for the panel to show before it is posted.",
+        "operationId": "telegram_preview_fleet_table",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "channel_id",
+            "required": true,
+            "schema": {
+              "title": "Channel Id",
+              "type": "integer"
+            }
+          },
+          {
+            "description": "comma-separated column ids",
+            "in": "query",
+            "name": "columns",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "comma-separated column ids",
+              "title": "Columns"
+            }
+          },
+          {
+            "description": "comma-separated category ids, 0 = no category",
+            "in": "query",
+            "name": "categories",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "comma-separated category ids, 0 = no category",
+              "title": "Categories"
+            }
+          },
+          {
+            "in": "header",
+            "name": "authorization",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FleetPreviewOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Preview Fleet Table",
+        "tags": [
+          "telegram"
+        ]
+      }
+    },
+    "/api/v1/telegram/channels/{channel_id}/fleet-table/send": {
+      "post": {
+        "description": "Post the saved table now (switch on or off), as a rich message or the <pre> fallback; the result is in the change log.",
+        "operationId": "telegram_send_fleet_table",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "channel_id",
+            "required": true,
+            "schema": {
+              "title": "Channel Id",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "header",
+            "name": "authorization",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FleetPostOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Send Fleet Table",
         "tags": [
           "telegram"
         ]

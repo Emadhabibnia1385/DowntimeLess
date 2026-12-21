@@ -61,6 +61,8 @@ class ServerOut(BaseModel):
     quota_reset_day: Optional[int] = None
     count_upload: bool = True
     agent_managed: bool = True  # false: the AI agent never checks or changes this server
+    ports: str = ""  # tunnel/location ports the owner wrote, "19444,19447"
+    note: str = ""
     latest: Latest
     system: SystemInfo = SystemInfo()
 
@@ -70,6 +72,8 @@ class ServerCreate(BaseModel):
     alias: str = Field(default="", max_length=64)
     role: str = Field(default="other", pattern=ROLES)
     category_id: Optional[int] = None
+    ports: str = Field(default="", max_length=120)
+    note: str = Field(default="", max_length=200)
 
 
 class ServerPatch(BaseModel):
@@ -82,6 +86,8 @@ class ServerPatch(BaseModel):
     quota_reset_day: Optional[int] = Field(default=None, ge=1, le=31)  # null clears it
     count_upload: Optional[bool] = None  # false = upload is free, only download counts toward the quota
     agent_managed: Optional[bool] = None
+    ports: Optional[str] = Field(default=None, max_length=120)  # "" clears them
+    note: Optional[str] = Field(default=None, max_length=200)  # "" clears it
 
 
 class ServerCreated(BaseModel):

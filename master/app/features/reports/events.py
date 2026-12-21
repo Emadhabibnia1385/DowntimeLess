@@ -7,7 +7,7 @@ KINDS = (
     "job_created", "job_done", "agent_updated", "server_added", "server_removed", "server_renamed",
     "issue_opened", "issue_closed", "rebooted", "ip_changed", "resized", "settings_changed",
     "member_added", "member_role_changed", "member_removed", "issue_acked", "issue_unacked", "check_ack",
-    "note",
+    "note", "telegram_post", "server_edited",
 )
 NOTE_MAX = 500
 KEEP_S = 180 * 86400
@@ -62,6 +62,9 @@ def server_patched(db: sqlite3.Connection, before: sqlite3.Row, changes: Dict[st
     for field in ("name", "alias"):
         if field in changes and changes[field] != before[field]:
             record(db, ws, "server_renamed", "%s: %s -> %s" % (field, before[field], changes[field]), before["id"], {"field": field, "old": before[field], "new": changes[field]})
+    for field in ("ports", "note"):  # what the channel table shows about the server
+        if field in changes and changes[field] != before[field]:
+            record(db, ws, "server_edited", "%s: %s" % (label(before), field), before["id"], {"field": field, "old": before[field], "new": changes[field]})
 
 
 def settings_changed(db: sqlite3.Connection, ws: int, before: Dict[str, float], after: Dict[str, float]) -> None:

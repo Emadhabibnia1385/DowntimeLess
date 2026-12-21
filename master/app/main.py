@@ -29,6 +29,7 @@ from .features.overview.router import router as overview_router
 from .features.reports.router import changes_router, router as reports_router
 from .features.servers.router import router as servers_router
 from .features.settings.router import router as settings_router
+from .features.telegram import fleet_table
 from .features.telegram.router import router as telegram_router
 from .features.uptime.router import router as uptime_router
 from .security import digest, new_token
@@ -81,6 +82,7 @@ async def lifespan(app: FastAPI):
     threading.Thread(target=engine.run, args=(app, stop), daemon=True).start()
     threading.Thread(target=bgp_dns.run, args=(app, stop), daemon=True).start()
     threading.Thread(target=ai_runner.run_forever, args=(app, stop), daemon=True).start()
+    threading.Thread(target=fleet_table.run, args=(app, stop), daemon=True).start()
     yield
     stop.set()
 

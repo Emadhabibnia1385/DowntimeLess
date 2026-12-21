@@ -4,6 +4,7 @@ import sqlite3
 import time
 from typing import Any, Dict, Optional
 
+from ...errors import DLError
 from ...settings import get_settings
 
 RANGES = {"1h": (3600, 30), "6h": (21600, 60), "24h": (86400, 300), "7d": (7 * 86400, 1800), "30d": (30 * 86400, 7200)}
@@ -111,6 +112,7 @@ def server_out(row: sqlite3.Row) -> Dict[str, Any]:
         "quota_gb": row["quota_gb"], "quota_reset_day": row["quota_reset_day"],
         "count_upload": bool(row["count_upload"]),
         "agent_managed": bool(row["agent_managed"]) if "agent_managed" in row.keys() else True,
+        "ports": row["ports"], "note": row["note"],
         "latest": latest_of(row),
         "system": system_of(row),
     }
@@ -162,3 +164,38 @@ def job_args_valid(kind: str, args: Dict[str, Any]) -> bool:
         url = args.get("url")
         return isinstance(url, str) and re.match(r"^https?://[^\s]{1,2000}$", url) is not None
     return True
+
+
+MAX_PORTS = 10
+NOTE_MAX = 200
+# a note is shown in Telegram channels: anything that looks like a credential or a subscription link is refused
+_SECRET_NOTE = re.compile(
+    r"(vless|vmess|trojan|ss|ssr|hy2|hysteria2?|tuic|wireguard|wg)://|password|passwd|token|secret|key\s*=|sub/|"
+    r"[A-Za-z0-9+/_=-]{32,}", re.I)
+
+
+def clean_ports(raw: str) -> str:
+    """«19444, 19447» -> «19444,19447»: at most ten ports, each 1-65535, no repeats; empty clears them."""
+    parts = [p.strip() for p in re.split(r"[,\s،]+", raw or "") if p.strip()]
+    out: list = []
+    for p in parts:
+        if not re.fullmatch(r"\d{1,5}", p) or not 1 <= int(p) <= 65535:
+            raise DLError("server.ports_invalid")
+        if int(p) not in out:
+            out.append(int(p))
+    if len(out) > MAX_PORTS:
+        raise DLError("server.ports_invalid")
+    return ",".join(str(p) for p in out)
+
+
+def note_is_secret(text: str) -> bool:
+    return bool(_SECRET_NOTE.search(text or ""))
+
+
+def clean_note(raw: str) -> str:
+    text = " ".join((raw or "").split())
+    if len(text) > NOTE_MAX:
+        raise DLError("server.note_invalid")
+    if note_is_secret(text):
+        raise DLError("server.note_secret")
+    return text
