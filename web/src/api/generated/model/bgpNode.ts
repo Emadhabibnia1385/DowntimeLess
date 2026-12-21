@@ -16,4 +16,7 @@ export interface BgpNode {
 	public_ip: string | null;
 	role: string;
 	status: string;
+	traffic_conns_per_min?: number | null;
+	traffic_mbps?: number | null;
+	traffic_share_pct?: number | null;
 }

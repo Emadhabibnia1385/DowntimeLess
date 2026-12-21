@@ -5,10 +5,12 @@
  * OpenAPI spec version: 0.1.0
  */
 import type { BgpEdgeState } from "./bgpEdgeState";
+import type { BgpEdgeTrafficBasis } from "./bgpEdgeTrafficBasis";
 import type { BgpEdgeViaItem } from "./bgpEdgeViaItem";
 
 export interface BgpEdge {
 	exit_id: number;
+	fleet_share_pct?: number | null;
 	ips: string[];
 	loss_pct: number | null;
 	ports: number[];
@@ -16,6 +18,10 @@ export interface BgpEdge {
 	rtt_ms: number | null;
 	state: BgpEdgeState;
 	tcp_fail_pct: number | null;
+	traffic_basis?: BgpEdgeTrafficBasis;
+	traffic_conns_per_min?: number | null;
+	traffic_mbps?: number | null;
+	traffic_share_pct?: number | null;
 	tunnel_active: boolean | null;
 	verdict: string | null;
 	via: BgpEdgeViaItem[];

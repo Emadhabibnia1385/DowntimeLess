@@ -56,6 +56,7 @@ export const BgpMapResponse = zod.object({
 	edges: zod.array(
 		zod.object({
 			exit_id: zod.int(),
+			fleet_share_pct: zod.union([zod.number(), zod.null()]).optional(),
 			ips: zod.array(zod.string()),
 			loss_pct: zod.union([zod.number(), zod.null()]),
 			ports: zod.array(zod.int()),
@@ -63,6 +64,10 @@ export const BgpMapResponse = zod.object({
 			rtt_ms: zod.union([zod.number(), zod.null()]),
 			state: zod.enum(["ok", "degraded", "broken", "down", "unknown"]),
 			tcp_fail_pct: zod.union([zod.number(), zod.null()]),
+			traffic_basis: zod.union([zod.enum(["bytes", "conns"]), zod.null()]).optional(),
+			traffic_conns_per_min: zod.union([zod.number(), zod.null()]).optional(),
+			traffic_mbps: zod.union([zod.number(), zod.null()]).optional(),
+			traffic_share_pct: zod.union([zod.number(), zod.null()]).optional(),
 			tunnel_active: zod.union([zod.boolean(), zod.null()]),
 			verdict: zod.union([zod.string(), zod.null()]),
 			via: zod.array(zod.enum(["dnat", "tunnel"])),
@@ -87,6 +92,9 @@ export const BgpMapResponse = zod.object({
 			public_ip: zod.union([zod.string(), zod.null()]),
 			role: zod.string(),
 			status: zod.string(),
+			traffic_conns_per_min: zod.union([zod.number(), zod.null()]).optional(),
+			traffic_mbps: zod.union([zod.number(), zod.null()]).optional(),
+			traffic_share_pct: zod.union([zod.number(), zod.null()]).optional(),
 		}),
 	),
 	generated_at: zod.int(),
@@ -110,6 +118,9 @@ export const BgpMapResponse = zod.object({
 			public_ip: zod.union([zod.string(), zod.null()]),
 			role: zod.string(),
 			status: zod.string(),
+			traffic_conns_per_min: zod.union([zod.number(), zod.null()]).optional(),
+			traffic_mbps: zod.union([zod.number(), zod.null()]).optional(),
+			traffic_share_pct: zod.union([zod.number(), zod.null()]).optional(),
 		}),
 	),
 	summary: zod.object({
@@ -118,6 +129,13 @@ export const BgpMapResponse = zod.object({
 		exits: zod.int(),
 		relays: zod.int(),
 		unassigned: zod.int(),
+	}),
+	traffic: zod.object({
+		basis: zod.union([zod.enum(["bytes", "conns"]), zod.null()]),
+		edges: zod.int(),
+		edges_with_data: zod.int(),
+		total_conns_per_min: zod.union([zod.number(), zod.null()]),
+		total_mbps: zod.union([zod.number(), zod.null()]),
 	}),
 	unassigned: zod.array(
 		zod.object({

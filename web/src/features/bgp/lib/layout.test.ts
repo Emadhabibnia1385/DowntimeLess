@@ -51,6 +51,13 @@ const map = (over: Partial<BgpMap>): BgpMap => ({
 	edges: [],
 	chains: [],
 	domains: [],
+	traffic: {
+		basis: null,
+		total_mbps: null,
+		total_conns_per_min: null,
+		edges_with_data: 0,
+		edges: 0,
+	},
 	dns: {
 		credential_id: null,
 		label: "",

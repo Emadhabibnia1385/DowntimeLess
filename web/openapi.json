@@ -790,6 +790,17 @@
             "title": "Exit Id",
             "type": "integer"
           },
+          "fleet_share_pct": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Fleet Share Pct"
+          },
           "ips": {
             "items": {
               "type": "string"
@@ -851,6 +862,54 @@
               }
             ],
             "title": "Tcp Fail Pct"
+          },
+          "traffic_basis": {
+            "anyOf": [
+              {
+                "enum": [
+                  "bytes",
+                  "conns"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Traffic Basis"
+          },
+          "traffic_conns_per_min": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Traffic Conns Per Min"
+          },
+          "traffic_mbps": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Traffic Mbps"
+          },
+          "traffic_share_pct": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Traffic Share Pct"
           },
           "tunnel_active": {
             "anyOf": [
@@ -1062,6 +1121,9 @@
           "summary": {
             "$ref": "#/components/schemas/BgpSummary"
           },
+          "traffic": {
+            "$ref": "#/components/schemas/BgpTraffic"
+          },
           "unassigned": {
             "items": {
               "$ref": "#/components/schemas/BgpUnassigned"
@@ -1080,6 +1142,7 @@
           "domains",
           "dns",
           "summary",
+          "traffic",
           "note"
         ],
         "title": "BgpMap",
@@ -1149,6 +1212,39 @@
           "status": {
             "title": "Status",
             "type": "string"
+          },
+          "traffic_conns_per_min": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Traffic Conns Per Min"
+          },
+          "traffic_mbps": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Traffic Mbps"
+          },
+          "traffic_share_pct": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Traffic Share Pct"
           }
         },
         "required": [
@@ -1196,6 +1292,64 @@
           "unassigned"
         ],
         "title": "BgpSummary",
+        "type": "object"
+      },
+      "BgpTraffic": {
+        "properties": {
+          "basis": {
+            "anyOf": [
+              {
+                "enum": [
+                  "bytes",
+                  "conns"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Basis"
+          },
+          "edges": {
+            "title": "Edges",
+            "type": "integer"
+          },
+          "edges_with_data": {
+            "title": "Edges With Data",
+            "type": "integer"
+          },
+          "total_conns_per_min": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Total Conns Per Min"
+          },
+          "total_mbps": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Total Mbps"
+          }
+        },
+        "required": [
+          "basis",
+          "total_mbps",
+          "total_conns_per_min",
+          "edges_with_data",
+          "edges"
+        ],
+        "title": "BgpTraffic",
         "type": "object"
       },
       "BgpUnassigned": {

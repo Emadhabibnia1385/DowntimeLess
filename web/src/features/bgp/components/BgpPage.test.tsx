@@ -85,6 +85,71 @@ const MAP: BgpMap = {
 	domains: [],
 	dns: NO_DNS,
 	summary: { relays: 1, exits: 1, edges: 1, broken: 1, unassigned: 1 },
+	traffic: {
+		basis: null,
+		total_mbps: null,
+		total_conns_per_min: null,
+		edges_with_data: 0,
+		edges: 1,
+	},
+};
+
+// iran-sepehr splits 30 and 10 new connections a minute; iran-mobin has no counter yet.
+const TRAFFIC_MAP: BgpMap = {
+	...MAP,
+	relays: [
+		{ ...(MAP.relays[0] as BgpNode), traffic_conns_per_min: 40, traffic_share_pct: 100 },
+		node(2, "iran-mobin", {
+			role: "relay",
+			country: "IR",
+			public_ip: "203.0.113.2",
+			peer_ids: [4],
+		}),
+	],
+	exits: [
+		{ ...MAP.exits[0], traffic_share_pct: 75, traffic_conns_per_min: 30 },
+		node(4, "de-1", {
+			country: "DE",
+			public_ip: "198.51.100.3",
+			peer_ids: [1, 2],
+			traffic_share_pct: 25,
+		}),
+	],
+	edges: [
+		{
+			...MAP.edges[0],
+			state: "ok",
+			traffic_basis: "conns",
+			traffic_conns_per_min: 30,
+			traffic_share_pct: 75,
+		},
+		{
+			...MAP.edges[0],
+			exit_id: 4,
+			ips: ["198.51.100.3"],
+			ports: [22001],
+			state: "ok",
+			traffic_basis: "conns",
+			traffic_conns_per_min: 10,
+			traffic_share_pct: 25,
+		},
+		{
+			...MAP.edges[0],
+			relay_id: 2,
+			exit_id: 4,
+			ips: ["198.51.100.3"],
+			ports: [23001],
+			state: "unknown",
+		},
+	],
+	summary: { relays: 2, exits: 2, edges: 3, broken: 0, unassigned: 1 },
+	traffic: {
+		basis: "conns",
+		total_mbps: null,
+		total_conns_per_min: 40,
+		edges_with_data: 2,
+		edges: 3,
+	},
 };
 
 const CLOUD: CredentialOut = {
@@ -200,10 +265,40 @@ describe("the BGP page", () => {
 		expect(within(figure).getByText("nl-1")).toBeTruthy();
 		expect(within(figure).getByText("198.51.100.77")).toBeTruthy();
 		expect(within(figure).getByText("کارت دوم")).toBeTruthy();
+		await userEvent.click(screen.getByRole("tab", { name: "اتصال‌ها" }));
 		const table = await screen.findByRole("table", { name: /اتصال رله‌های ایران/ });
 		expect(within(table).getByText("خراب")).toBeTruthy();
 		expect(within(table).getByText("DNAT")).toBeTruthy();
 		expect(within(table).getByText([21001, 21002].map(formatNumber).join("، "))).toBeTruthy();
+	});
+
+	it("lists each relay with its exits, their share of its traffic, and says when there is no data yet", async () => {
+		boot("viewer", TRAFFIC_MAP);
+		const relays = await screen.findByRole("list", { name: /رله‌های ایران و سرورهای خارجی/ });
+		const cards = within(relays).getAllByTestId("route-card");
+		expect(cards).toHaveLength(2);
+		const sepehr = cards[0] as HTMLElement;
+		const rows = within(sepehr).getAllByTestId("route-row");
+		expect(within(rows[0] as HTMLElement).getByText("nl-1")).toBeTruthy();
+		expect(
+			within(rows[0] as HTMLElement)
+				.getByRole("meter")
+				.getAttribute("aria-valuenow"),
+		).toBe("75");
+		expect(within(rows[1] as HTMLElement).getByText("de-1")).toBeTruthy();
+		expect(within(sepehr).getByText(/۴۰ اتصال تازه در دقیقه/)).toBeTruthy();
+		const mobin = cards[1] as HTMLElement;
+		expect(within(mobin).getByText("هنوز داده‌ای نیست")).toBeTruthy();
+		expect(screen.getByText(/۲ از ۳ اتصال داده دارد/)).toBeTruthy();
+
+		await userEvent.click(screen.getByRole("radio", { name: "از دید سرورهای خارج" }));
+		const exits = await screen.findByRole("list", { name: /سرورهای خارج و رله‌هایی/ });
+		const de = within(exits)
+			.getAllByTestId("route-card")
+			.find((card) => within(card).queryByText("de-1")) as HTMLElement;
+		expect(within(de).getAllByTestId("route-row")).toHaveLength(2);
+		expect(within(de).getByText("iran-sepehr")).toBeTruthy();
+		expect(within(de).getByText("هنوز داده‌ای نیست")).toBeTruthy();
 	});
 
 	it("keeps only the lines of the picked server lit", async () => {

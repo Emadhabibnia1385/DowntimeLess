@@ -10,6 +10,7 @@ import type { BgpDomain } from "./bgpDomain";
 import type { BgpEdge } from "./bgpEdge";
 import type { BgpNode } from "./bgpNode";
 import type { BgpSummary } from "./bgpSummary";
+import type { BgpTraffic } from "./bgpTraffic";
 import type { BgpUnassigned } from "./bgpUnassigned";
 
 export interface BgpMap {
@@ -22,5 +23,6 @@ export interface BgpMap {
 	note: string;
 	relays: BgpNode[];
 	summary: BgpSummary;
+	traffic: BgpTraffic;
 	unassigned: BgpUnassigned[];
 }
