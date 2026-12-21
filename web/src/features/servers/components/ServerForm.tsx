@@ -1,22 +1,25 @@
 import { zodResolver } from "@hookform/resolvers/zod";
 import {
+	Button,
 	FormRoot,
 	Notice,
 	NumberField,
 	SelectField,
 	SubmitButton,
 	SwitchField,
+	TextAreaField,
 	TextField,
 } from "@nyxon/nasim";
-import { useForm } from "react-hook-form";
+import { type UseFormReturn, useForm } from "react-hook-form";
 import { z } from "zod";
+import { useBgpMap } from "@/api/generated/bgp/bgp";
 import { errorMessage } from "@/api/transport";
 import { useCategories } from "@/features/categories";
 import { NO_CATEGORY } from "../lib/category";
+import { parsePorts, SECRET_NOTE } from "../lib/ports";
 import { t } from "@/strings";
 
 const ROLES = ["exit", "relay", "panel", "panel_only", "other"] as const;
-
 const schema = z.object({
 	name: z
 		.string()
@@ -38,6 +41,15 @@ const schema = z.object({
 		.max(31, { error: t.servers.quotaDayRange })
 		.optional(),
 	count_upload: z.boolean().optional(),
+	ports: z
+		.string()
+		.trim()
+		.refine((value) => parsePorts(value) !== null, { error: t.servers.portsInvalid }),
+	note: z
+		.string()
+		.trim()
+		.max(200, { error: t.servers.noteTooLong })
+		.refine((value) => !SECRET_NOTE.test(value), { error: t.servers.noteSecret }),
 });
 export type ServerFormValues = z.output<typeof schema>;
 
@@ -50,12 +62,15 @@ export function ServerForm({
 	error,
 	onSubmit,
 	withQuota = false,
+	serverId,
 }: {
 	defaults: ServerFormValues;
 	submitLabel: string;
 	error: unknown;
 	onSubmit: (values: ServerFormValues) => void;
 	withQuota?: boolean;
+	/** When editing: the ports the agents reported are offered under the ports field. */
+	serverId?: number;
 }) {
 	const categories = useCategories();
 	const categoryOptions = [
@@ -72,6 +87,22 @@ export function ServerForm({
 			<TextField name="alias" label={t.servers.alias} maxLength={64} />
 			<SelectField name="category" label={t.categories.field} options={categoryOptions} />
 			<SelectField name="role" label={t.servers.role} options={roleOptions} />
+			<TextField
+				name="ports"
+				label={t.servers.ports}
+				description={t.servers.portsHint}
+				dir="ltr"
+				maxLength={120}
+				autoComplete="off"
+				spellCheck={false}
+			/>
+			{serverId === undefined ? null : <SeenPorts serverId={serverId} form={form} />}
+			<TextAreaField
+				name="note"
+				label={t.servers.note}
+				description={t.servers.noteHint}
+				maxLength={200}
+			/>
 			{withQuota ? (
 				<>
 					<NumberField
@@ -106,5 +137,43 @@ export function ServerForm({
 			) : null}
 			<SubmitButton>{submitLabel}</SubmitButton>
 		</FormRoot>
+	);
+}
+
+type ServerFormInput = z.input<typeof schema>;
+
+// Ports the agents reported between this server and its peers: a press adds one, nothing is saved.
+function SeenPorts({ serverId, form }: { serverId: number; form: UseFormReturn<ServerFormInput> }) {
+	const map = useBgpMap();
+	const seen = new Set<number>();
+	for (const link of [...(map.data?.edges ?? []), ...(map.data?.chains ?? [])]) {
+		const ends = "relay_id" in link ? [link.relay_id, link.exit_id] : [link.from_id, link.to_id];
+		if (ends.includes(serverId)) for (const port of link.ports) seen.add(port);
+	}
+	const current = parsePorts(form.watch("ports") ?? "") ?? [];
+	const offered = [...seen].filter((port) => !current.includes(port)).sort((a, b) => a - b);
+	if (!offered.length) return null;
+	const add = (port: number) =>
+		form.setValue("ports", [...current, port].join(", "), {
+			shouldDirty: true,
+			shouldValidate: true,
+		});
+	return (
+		<div className="-mt-2 flex flex-wrap items-center gap-2">
+			<span className="text-xs text-muted">{t.servers.portsSeen}</span>
+			{offered.slice(0, 12).map((port) => (
+				<Button
+					key={port}
+					size="sm"
+					variant="tertiary"
+					aria-label={t.servers.portAdd(String(port))}
+					onPress={() => add(port)}
+				>
+					<span dir="ltr" className="font-mono">
+						{port}
+					</span>
+				</Button>
+			))}
+		</div>
 	);
 }

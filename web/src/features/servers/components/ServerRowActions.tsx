@@ -58,6 +58,8 @@ export function ServerRowActions({ server }: { server: ServerOut }) {
 		quota_gb: server.quota_gb ?? undefined,
 		quota_reset_day: server.quota_reset_day ?? undefined,
 		count_upload: server.count_upload !== false,
+		ports: (server.ports ?? "").split(",").filter(Boolean).join(", "),
+		note: server.note ?? "",
 		role: (ROLES.includes(server.role) ? server.role : "other") as ServerFormValues["role"],
 	};
 	const canUpdate = server.status === "online";
@@ -110,6 +112,7 @@ export function ServerRowActions({ server }: { server: ServerOut }) {
 					defaults={defaults}
 					submitLabel={t.common.save}
 					withQuota
+					serverId={server.id}
 					error={update.error}
 					onSubmit={(values) => update.mutate({ serverId: server.id, data: toServerPatch(values) })}
 				/>

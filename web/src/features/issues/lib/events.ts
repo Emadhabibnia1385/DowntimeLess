@@ -24,6 +24,7 @@ export function kindTone(kind: string): "danger" | "warning" | "success" | "info
 	if (kind === "rebooted" || kind === "ip_changed" || kind === "resized" || kind === "issue_opened")
 		return "warning";
 	if (kind === "server_removed") return "danger";
+	if (kind === "telegram_post" || kind === "server_edited") return "info";
 	if (kind === "issue_closed" || kind === "server_added") return "success";
 	if (kind === "job_created" || kind === "job_done" || kind === "agent_updated" || kind === "note")
 		return "info";
@@ -77,6 +78,13 @@ export function describeEvent(event: EventOut): string {
 			);
 		case "note":
 			return text(d.text) || event.title;
+		case "telegram_post":
+			return W.telegram_post(text(d.channel), d.status !== "error");
+		case "server_edited":
+			return W.server_edited(
+				d.field === "ports" ? W.portsField : W.noteField,
+				text(d.new) || t.common.none,
+			);
 		case "check_ack":
 			return W.check_ack(
 				(W.checkWhat as Record<string, string>)[text(d.what)] ?? text(d.what),

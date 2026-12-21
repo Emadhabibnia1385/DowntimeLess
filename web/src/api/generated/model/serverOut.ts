@@ -20,8 +20,10 @@ export interface ServerOut {
 	last_seen: number | null;
 	latest: Latest;
 	name: string;
+	note?: string;
 	org: string | null;
 	permission: string;
+	ports?: string;
 	public_ip: string | null;
 	quota_gb?: number | null;
 	quota_reset_day?: number | null;
