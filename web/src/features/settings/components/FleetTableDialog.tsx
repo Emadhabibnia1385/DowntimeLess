@@ -146,7 +146,12 @@ function FleetTableForm({ channelId, conf }: { channelId: number; conf: FleetTab
 					description={T.categoriesHint}
 					options={categoryOptions}
 				/>
-				<CheckboxGroupField name="columns" label={T.columns} options={columnOptions} />
+				<CheckboxGroupField
+					name="columns"
+					label={T.columns}
+					options={columnOptions}
+					className="grid grid-cols-2 gap-x-4 sm:grid-cols-3 [&>:not([data-slot=checkbox])]:col-span-full"
+				/>
 				<SwitchField name="edit_previous" label={T.editPrevious} description={T.editPreviousHint} />
 				<Status conf={conf} />
 				{failure ? (
@@ -226,7 +231,11 @@ function Preview({
 								}))}
 								rows={data.rows.map((row, index) => ({
 									id: String(index),
-									cells: row,
+									cells: row.map((value, cell) => (
+										<span key={data.columns[cell]} className="whitespace-nowrap">
+											{value}
+										</span>
+									)),
 								}))}
 							/>
 						) : (
