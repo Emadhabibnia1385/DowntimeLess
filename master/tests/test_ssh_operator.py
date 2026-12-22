@@ -136,6 +136,21 @@ def test_an_old_agent_updates_itself_first(owner):
     assert [j["kind"] for j in report(owner, key, agent_version="0.3.6").json()["jobs"]] == ["self_update"]
 
 
+def test_an_update_is_asked_once_and_a_restarting_agent_is_asked_again(owner):
+    sid, key = make_server(owner, "de-1")
+    report(owner, key, agent_version="0.3.6")
+    owner.post("/api/v1/ssh/install", json={"server_ids": [sid]})
+    ssh_service.tick()
+    [job] = report(owner, key, agent_version="0.3.6").json()["jobs"]
+    report(owner, key, agent_version="0.3.6", jobs_done=[{"id": job["id"], "status": "ok", "result": {}, "error": None}])
+    ssh_service.tick()
+    assert report(owner, key, agent_version="0.3.7").json()["jobs"] == []
+    ssh_service.tick()
+    [job] = report(owner, key, agent_version="0.3.7").json()["jobs"]
+    report(owner, key, agent_version="0.3.7", jobs_done=[{"id": job["id"], "status": "rejected", "result": {}, "error": "agent restarting"}])
+    assert connect().execute("SELECT ssh_state FROM servers WHERE id=?", (sid,)).fetchone()[0] == "wanted"
+
+
 def test_a_closed_relay_is_reached_through_its_neighbour(owner, monkeypatch):
     near, far = ready(owner, "ir-1"), ready(owner, "ir-2", "198.51.100.8")
     connect().execute("UPDATE servers SET ssh_state='testing' WHERE id=?", (far,))

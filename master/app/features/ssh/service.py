@@ -15,6 +15,7 @@ from . import client
 log = logging.getLogger("dl.ssh")
 MIN_AGENT = (0, 3, 7)
 STALE_S = 900  # a key job with no answer after this long counts as failed
+UPDATE_WAIT_S = 300  # a finished update needs a restart and a report before its new version shows
 RETEST_S = 6 * 3600
 MAX_JUMPS = 4
 JOB_KINDS = ("ssh_key_install", "ssh_key_remove")
@@ -94,6 +95,12 @@ def _job(db: sqlite3.Connection, sid: int, kind: str, args: Dict[str, Any], user
 def job_done(db: sqlite3.Connection, server: sqlite3.Row, kind: str, status: str, result: Any, error: Optional[str]) -> None:
     """The agent's answer to a key job."""
     ws, sid = server["workspace_id"], server["id"]
+    if error == "agent restarting":  # it was updating itself and never looked at the job
+        if kind == "ssh_key_install":
+            _set(db, ws, sid, "wanted")
+        else:
+            _set(db, ws, sid, "failed", "agent_silent")
+        return
     if kind == "ssh_key_remove":
         if status == "ok":
             db.execute("UPDATE servers SET ssh_host_keys='[]', ssh_via=NULL, ssh_port=NULL WHERE id=? AND workspace_id=?", (sid, ws))
@@ -155,7 +162,8 @@ def tick(now: Optional[int] = None) -> None:
             if not row["last_seen"] or not row["agent_managed"] or row["permission"] != "full":
                 continue  # not enrolled yet, or the owner closed it meanwhile
             if _version(row) < MIN_AGENT:
-                if servers.agent_outdated(row["agent_version"]):
+                recent = db.execute("SELECT 1 FROM jobs WHERE server_id=? AND kind='self_update' AND done_at>?", (row["id"], now - UPDATE_WAIT_S)).fetchone()  # ws: server_row - the server just read
+                if servers.agent_outdated(row["agent_version"]) and not recent:
                     _job(db, row["id"], "self_update", {}, None)
                 continue
             _job(db, row["id"], "ssh_key_install", {"public_key": client.public_key(db, row["workspace_id"], now)}, None)
