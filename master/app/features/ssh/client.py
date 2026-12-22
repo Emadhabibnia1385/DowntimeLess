@@ -84,8 +84,10 @@ def run(db: sqlite3.Connection, ws: int, row: sqlite3.Row, script: str, timeout:
         config = _files(db, ws, row, jump, folder)
         # the remote side stops by itself too, so a lost connection never leaves a command running forever
         argv = ["ssh", "-F", config, "-T", "dl-%d" % row["id"], "timeout -k 10 %d bash -s 2>&1" % timeout]
+        # ssh starts its jump through $SHELL, and the service user's is nologin
+        env = {"PATH": os.environ.get("PATH", "/usr/bin:/bin"), "SHELL": "/bin/sh", "HOME": folder, "LC_ALL": "C.UTF-8"}
         try:
-            p = subprocess.run(argv, input=script.encode(), capture_output=True, timeout=timeout + 45)
+            p = subprocess.run(argv, input=script.encode(), capture_output=True, timeout=timeout + 45, env=env)
         except subprocess.TimeoutExpired:
             raise SshError("timeout") from None
         out = p.stdout.decode("utf-8", "replace")
@@ -95,7 +97,7 @@ def run(db: sqlite3.Connection, ws: int, row: sqlite3.Row, script: str, timeout:
                 raise SshError("denied")
             if "host key" in err:
                 raise SshError("host_key")
-            if err.strip():
+            if err.strip() or not out.strip():
                 raise SshError("unreachable")
         if len(out) > OUTPUT_MAX:
             out = out[:OUTPUT_MAX // 2] + "\n... [cut] ...\n" + out[-OUTPUT_MAX // 2:]

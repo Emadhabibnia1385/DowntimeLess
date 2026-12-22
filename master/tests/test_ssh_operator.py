@@ -171,6 +171,32 @@ def test_a_closed_relay_is_reached_through_its_neighbour(owner, monkeypatch):
     assert connect().execute("SELECT ssh_state FROM servers WHERE id=?", (far,)).fetchone()[0] == "ok"
 
 
+def test_the_ssh_call_itself(owner, monkeypatch):
+    near, far = ready(owner, "ir-1"), ready(owner, "ir-2", "198.51.100.8")
+    db, calls = connect(), []
+    ssh.public_key(db, 1, 1)
+    rows = {i: db.execute("SELECT * FROM servers WHERE id=?", (i,)).fetchone() for i in (near, far)}
+
+    class Done:
+        returncode, stdout, stderr = 0, b"0\n", b""
+
+    def run(argv, **kw):
+        with open(argv[2]) as f:
+            calls.append((argv, kw, f.read()))
+        return Done
+    monkeypatch.setattr(ssh.shutil, "which", lambda _c: "/usr/bin/ssh")
+    monkeypatch.setattr(ssh.subprocess, "run", run)
+    assert ssh.run(db, 1, rows[far], "id -u", 20, rows[near]) == (0, "0\n")
+    argv, kw, config = calls[0]
+    assert kw["env"]["SHELL"] == "/bin/sh" and kw["input"] == b"id -u" and "id -u" not in " ".join(argv)
+    assert "ProxyJump dl-%d" % near in config and "StrictHostKeyChecking yes" in config
+    Done.returncode, Done.stdout = 255, b""
+    for err, word in ((b"", "unreachable"), (b"Permission denied (publickey)", "denied"), (b"Host key verification failed", "host_key")):
+        Done.stderr = err
+        with pytest.raises(ssh.SshError, match=word):
+            ssh.run(db, 1, rows[far], "id -u")
+
+
 def test_ssh_access_on_a_new_server_and_who_may_ask(owner, tg):
     r = owner.post("/api/v1/servers", json={"name": "n", "role": "exit", "ssh_access": True})
     assert connect().execute("SELECT ssh_state FROM servers WHERE id=?", (r.json()["server"]["id"],)).fetchone()[0] == "wanted"
