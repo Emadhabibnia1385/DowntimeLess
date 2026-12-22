@@ -4,6 +4,7 @@ import time
 
 import pytest
 
+from app import failover
 from app.db import connect
 from app.features.failover_groups import service
 from cf_fake import GOOD, Z1, install, rid
@@ -230,3 +231,25 @@ def test_only_the_owner_with_a_session(client, owner):
         service.save_group(db, 1, Actor(1, "admin", "session", 1), {})
     db.close()
     assert client.get(API, headers={"Authorization": "Bearer nope"}).status_code in (401, 403)
+
+
+def test_a_relay_never_votes_on_its_own_address(owner, tg, cf):
+    """A relay's DNAT skips its own traffic: it sees its port refused while every other relay gets through."""
+    w = World(owner, tg, cf)
+    now = int(time.time())
+    me, one, two = [*w.relays, make_server(owner, "relay-x", "relay")[0]]
+    w.db.execute("UPDATE servers SET public_ip=? WHERE id=?", ("4.4.4.4", me))
+    w.db.execute("INSERT INTO server_ips(workspace_id,server_id,ip,created) VALUES(1,?,?,?)", (me, "4.4.8.8", now))
+
+    def judged(port, votes, target="4.4.4.4"):
+        w.db.execute("INSERT INTO probe_ports VALUES(1,?,?,?)", (target, port, now - 600))
+        for sid, ok in votes.items():
+            w.db.execute("UPDATE servers SET last_seen=? WHERE id=?", (now, sid))
+            for age in (60, 30, 0):
+                w.db.execute("INSERT INTO probes(server_id,ts,target,port,ok) VALUES(?,?,?,?,?)", (sid, now - age, target, port, ok))
+        return failover.verdict(w.db, 1, target, port, now)
+
+    assert judged(1001, {me: 0, one: 1, two: 1}) == "up"
+    assert judged(1002, {me: 1, one: 0, two: 0}) == "down"  # reachable only from itself: down for everyone else
+    assert judged(1003, {me: 1, one: 1}) == "unknown"  # its own vote is not the second relay
+    assert judged(1004, {me: 0, one: 1, two: 1}, "4.4.8.8") == "up"  # an added address is its own too

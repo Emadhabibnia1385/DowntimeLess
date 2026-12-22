@@ -24,10 +24,14 @@ TARGET_TYPES = ("MX", "SRV", "NS")  # records that name a host: shown as depende
 
 
 def verdict(db, ws, address, port, now, spacing=40):
-    """'up' or 'down' only when at least two online relays of this workspace agree over three probes `spacing` s apart or more."""
+    """'up' or 'down' only when at least two online relays of this workspace agree over three probes `spacing` s apart or more.
+
+    A relay never votes on its own address: its DNAT does not apply to traffic it starts itself, so it sees "refused"."""
     rows = db.execute(
         "SELECT p.server_id, p.ts, p.ok, p.tls FROM probes p JOIN servers s ON s.id=p.server_id "
         "WHERE s.workspace_id=? AND s.role='relay' AND s.last_seen>=? AND p.target=? AND p.port=? AND p.ts BETWEEN ? AND ? "
+        "AND s.public_ip IS NOT p.target AND NOT EXISTS "
+        "(SELECT 1 FROM server_ips i WHERE i.workspace_id=s.workspace_id AND i.server_id=s.id AND i.ip=p.target) "
         "ORDER BY p.ts DESC", (ws, now - 90, address, port, now - 180, now))
     samples = {}
     for r in rows:
