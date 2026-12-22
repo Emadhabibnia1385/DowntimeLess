@@ -7,6 +7,7 @@ import pytest
 from app import failover
 from app.db import connect
 from app.features.failover_groups import service
+from app.features.overview import probes as probe_plan
 from cf_fake import GOOD, Z1, install, rid
 from conftest import make_server, report
 
@@ -253,3 +254,37 @@ def test_a_relay_never_votes_on_its_own_address(owner, tg, cf):
     assert judged(1002, {me: 1, one: 0, two: 0}) == "down"  # reachable only from itself: down for everyone else
     assert judged(1003, {me: 1, one: 1}) == "unknown"  # its own vote is not the second relay
     assert judged(1004, {me: 0, one: 1, two: 1}, "4.4.8.8") == "up"  # an added address is its own too
+
+
+def test_many_groups_share_the_probes_and_leave_room_for_the_exits(owner, monkeypatch):
+    """Seven groups of four servers once pushed the last group and every exit port out of the plan, without a word."""
+    db, now = connect(), int(time.time())
+    relays = {}
+    for i in range(5):
+        sid, _ = make_server(owner, "r%d" % i, "relay")
+        db.execute("UPDATE servers SET public_ip=?, last_seen=? WHERE id=?", ("4.4.4.%d" % i, now, sid))
+        relays[sid] = "4.4.4.%d" % i
+    listeners = {"checks": {"listeners": [{"proto": "tcp", "port": p, "proc": "xray", "addr": "0.0.0.0"} for p in (443, 8443)]}}
+    for i in range(12):
+        sid, _ = make_server(owner, "exit%d" % i)
+        db.execute("UPDATE servers SET public_ip=?, last_report=? WHERE id=?", ("5.5.5.%d" % i, json.dumps(listeners), sid))
+    wanted = [(ip, port) for port in range(19001, 19008) for ip in ("4.4.4.0", "4.4.4.1", "4.4.4.2", "9.9.9.9")]
+    monkeypatch.setattr(probe_plan, "automation_targets", lambda db, ws: iter(wanted))
+
+    def plans():
+        return {sid: [(t["target"], t["port"]) for t in probe_plan.targets_for_relay(db, 1, now, sid)] for sid in relays}
+
+    got = plans()
+    for key in wanted:
+        assert sum(key in plan for plan in got.values()) == probe_plan.VOTERS, key
+    for sid, plan in got.items():
+        assert len(plan) == len(set(plan)) <= probe_plan.TOTAL_MAX
+        assert not any(ip == relays[sid] for ip, _ in plan)
+        assert {ip for ip, _ in plan if ip.startswith("5.5.5.")} == {"5.5.5.%d" % i for i in range(12)}
+    away = next(iter(relays))
+    db.execute("UPDATE servers SET last_seen=? WHERE id=?", (now - 600, away))  # one relay went silent: the others take over its share
+    got = {sid: plan for sid, plan in plans().items() if sid != away}
+    assert all(sum(key in plan for plan in got.values()) >= 2 for key in wanted)
+    monkeypatch.setattr(probe_plan, "automation_targets", lambda db, ws: iter(()))
+    assert len(probe_plan.targets_for_relay(db, 1, now, away)) == 24  # without groups both ports of every exit, as before
+    db.close()

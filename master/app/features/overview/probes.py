@@ -11,6 +11,7 @@ workspace (`forwards.py` judges those); these results never enter the relay-to-e
 import json
 import re
 import sqlite3
+import zlib
 from typing import Any, Dict, List, Optional, Set, Tuple
 
 from ..checks import memory as m
@@ -22,6 +23,9 @@ PER_SERVER = 2  # ports probed per foreign server and cycle
 MAX_TARGETS = 24  # exit ports one relay probes per cycle
 OWN_DNAT_MAX = 8  # the relay's own DNAT destinations per cycle
 PEER_FORWARD_MAX = 16  # location ports of the other relays per cycle (24 + 8 + 16 = the 48 an agent 0.3.3 takes; 0.3.2 only 32)
+TOTAL_MAX = 48  # an agent drops what comes after this many
+VOTERS = 3  # relays that probe one failover address: two must agree, one may be away
+EXITS_MIN = 12  # exit ports kept when failover addresses need the room
 ROTATE_S = 300  # unproven candidates take turns, one set per five minutes
 # processes that carry user traffic; sshd and panels' admin ports are often restricted to a few addresses
 DATA_PROC = re.compile(r"xray|sing-box|haproxy|nginx|caddy|hysteria|x-ui|pasarguard|marzban|backhaul|backpack|gost|realm|"
@@ -80,6 +84,24 @@ def automation_targets(db, ws):
     yield from probe_targets(db, ws)
 
 
+def _failover_share(db: sqlite3.Connection, ws: int, now: int, relay_id: int) -> Tuple[List[Tuple[str, int]], Set[Tuple[str, int]]]:
+    """This relay's share of the failover addresses, and all of them. Each address gets the same few online relays every cycle, never itself."""
+    wanted = list(dict.fromkeys(automation_targets(db, ws)))
+    if not wanted:
+        return [], set()
+    own: Dict[int, Set[str]] = {r["id"]: {r["public_ip"]} for r in db.execute(
+        "SELECT id, public_ip FROM servers WHERE workspace_id=? AND role='relay' AND (last_seen>=? OR id=?)", (ws, now - 90, relay_id))}
+    for r in db.execute("SELECT server_id, ip FROM server_ips WHERE workspace_id=?", (ws,)):
+        if r["server_id"] in own:
+            own[r["server_id"]].add(r["ip"])
+
+    def mine(ip: str, port: int) -> bool:
+        able = [sid for sid, ips in own.items() if ip not in ips]
+        return relay_id in sorted(able, key=lambda sid: zlib.crc32(("%d %s %d" % (sid, ip, port)).encode()))[:VOTERS]
+
+    return [k for k in wanted if mine(*k)][:TOTAL_MAX], set(wanted)
+
+
 def targets_for_relay(db: sqlite3.Connection, ws: int, now: int, relay_id: Optional[int] = None) -> List[Dict[str, Any]]:
     """The ports a relay of this workspace probes this cycle: proven ports first, then unproven ones in turn.
 
@@ -107,10 +129,18 @@ def targets_for_relay(db: sqlite3.Connection, ws: int, now: int, relay_id: Optio
     out = out[:MAX_TARGETS]
     if relay_id is None:
         return out
-    priority = dict.fromkeys(automation_targets(db, ws))
-    existing = {(t["target"], t["port"]): t for t in out}
-    first = [existing.get((ip, port), {"target": ip, "port": port, "tls": False}) for ip, port in priority]
-    out = (first + [t for key, t in existing.items() if key not in priority])[:MAX_TARGETS]
+    share, judged = _failover_share(db, ws, now, relay_id)
+    known_exits = {(t["target"], t["port"]): t for t in out}
+    first = [known_exits.get(k, {"target": k[0], "port": k[1], "tls": False}) for k in share]
+    exits = [t for t in out if (t["target"], t["port"]) not in judged]
+    if first:  # the likeliest port of every exit server before anyone's second one
+        ranks: Dict[str, int] = {}
+        order = []
+        for t in exits:
+            ranks[t["target"]] = ranks.get(t["target"], 0) + 1
+            order.append((ranks[t["target"]], t))
+        exits = [t for _, t in sorted(order, key=lambda x: x[0])][:max(EXITS_MIN, MAX_TARGETS - len(first))]
+    out = (first + exits)[:TOTAL_MAX]
     seen = {(t["target"], t["port"]) for t in out}
     own: List[Tuple[str, int]] = []
     peers: List[Tuple[str, int]] = []
@@ -130,8 +160,9 @@ def targets_for_relay(db: sqlite3.Connection, ws: int, now: int, relay_id: Optio
         items = [k for k in dict.fromkeys(items) if k not in seen]  # a peer's port gets a TLS handshake: a wedged tunnel server still accepts the connect
         for target, port in _pick(items, known, cap, turn):
             seen.add((target, port))
-            out.append({"target": target, "port": port, "tls": tls})
-    return out
+            # failover judges the connect alone: a location port may refuse a bare TLS handshake and still work
+            out.append({"target": target, "port": port, "tls": tls and (target, port) not in judged})
+    return out[:TOTAL_MAX]
 
 
 def _clean(p: Any) -> Optional[Tuple[str, int, int, Optional[float], Optional[str], Optional[int]]]:
