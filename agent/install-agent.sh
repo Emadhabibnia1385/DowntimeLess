@@ -86,7 +86,7 @@ if [ "${enrolled_master}" = "${MASTER}" ]; then
 else
   [ -n "${TOKEN}" ] || die "--token is required for the first install"
   info "Enrolling with ${MASTER}"
-  DL_AGENT_CONFIG="${CONF_FILE}" "${PYTHON}" "${AGENT_BIN}" enroll --master "${MASTER}" --token "${TOKEN}" \
+  DL_AGENT_CONFIG="${CONF_FILE}" "${PYTHON}" "${AGENT_BIN}" enroll --master "${MASTER}" --token="${TOKEN}" \
     || die "enroll failed (the token is single-use; create a new one in the panel)"
   ok "Enrolled"
 fi
