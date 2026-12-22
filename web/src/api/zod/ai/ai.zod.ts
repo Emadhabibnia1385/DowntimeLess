@@ -287,6 +287,28 @@ export const AiSendMessageResponse = zod.object({
 });
 
 /**
+ * Ends the turn before its next step; a change that is already running on a server finishes or rolls back first.
+ * @summary Stop
+ */
+export const AiStopConversationParams = zod.object({
+	cid: zod.int(),
+});
+
+export const AiStopConversationHeader = zod.object({
+	authorization: zod.union([zod.string(), zod.null()]).optional(),
+});
+
+export const AiStopConversationResponse = zod.object({
+	created: zod.int(),
+	id: zod.int(),
+	report: zod.string(),
+	source: zod.enum(["web", "telegram", "schedule"]),
+	status: zod.enum(["idle", "running", "failed"]),
+	title: zod.string(),
+	updated: zod.int(),
+});
+
+/**
  * One scheduled check right now, with the saved checklist, reported like a scheduled one.
  * @summary Run Now
  */
@@ -319,6 +341,7 @@ export const aiGetSettingsResponseChecklistMax = 20;
 export const aiGetSettingsResponseCredentialIdOneExclusiveMin = 0;
 
 export const aiGetSettingsResponseIntervalSDefault = 3600;
+export const aiGetSettingsResponseModeDefault = `order`;
 export const aiGetSettingsResponseScheduleOnDefault = false;
 export const aiGetSettingsResponseTelegramReportDefault = true;
 
@@ -333,6 +356,7 @@ export const AiGetSettingsResponse = zod.object({
 		.optional(),
 	interval_s: zod.int().default(aiGetSettingsResponseIntervalSDefault),
 	intervals: zod.array(zod.int()),
+	mode: zod.enum(["ask", "order", "auto"]).default(aiGetSettingsResponseModeDefault),
 	next_run: zod.int(),
 	schedule_on: zod.boolean().default(aiGetSettingsResponseScheduleOnDefault),
 	telegram_report: zod.boolean().default(aiGetSettingsResponseTelegramReportDefault),
@@ -355,6 +379,7 @@ export const aiPutSettingsBodyChecklistMax = 20;
 export const aiPutSettingsBodyCredentialIdOneExclusiveMin = 0;
 
 export const aiPutSettingsBodyIntervalSDefault = 3600;
+export const aiPutSettingsBodyModeDefault = `order`;
 export const aiPutSettingsBodyScheduleOnDefault = false;
 export const aiPutSettingsBodyTelegramReportDefault = true;
 
@@ -366,6 +391,7 @@ export const AiPutSettingsBody = zod.object({
 		.union([zod.int().gt(aiPutSettingsBodyCredentialIdOneExclusiveMin), zod.null()])
 		.optional(),
 	interval_s: zod.int().default(aiPutSettingsBodyIntervalSDefault),
+	mode: zod.enum(["ask", "order", "auto"]).default(aiPutSettingsBodyModeDefault),
 	schedule_on: zod.boolean().default(aiPutSettingsBodyScheduleOnDefault),
 	telegram_report: zod.boolean().default(aiPutSettingsBodyTelegramReportDefault),
 });
@@ -378,6 +404,7 @@ export const aiPutSettingsResponseChecklistMax = 20;
 export const aiPutSettingsResponseCredentialIdOneExclusiveMin = 0;
 
 export const aiPutSettingsResponseIntervalSDefault = 3600;
+export const aiPutSettingsResponseModeDefault = `order`;
 export const aiPutSettingsResponseScheduleOnDefault = false;
 export const aiPutSettingsResponseTelegramReportDefault = true;
 
@@ -392,6 +419,7 @@ export const AiPutSettingsResponse = zod.object({
 		.optional(),
 	interval_s: zod.int().default(aiPutSettingsResponseIntervalSDefault),
 	intervals: zod.array(zod.int()),
+	mode: zod.enum(["ask", "order", "auto"]).default(aiPutSettingsResponseModeDefault),
 	next_run: zod.int(),
 	schedule_on: zod.boolean().default(aiPutSettingsResponseScheduleOnDefault),
 	telegram_report: zod.boolean().default(aiPutSettingsResponseTelegramReportDefault),

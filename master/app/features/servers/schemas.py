@@ -74,6 +74,7 @@ class ServerCreate(BaseModel):
     category_id: Optional[int] = None
     ports: str = Field(default="", max_length=120)
     note: str = Field(default="", max_length=200)
+    ssh_access: bool = False  # put the panel's SSH key there as soon as the agent answers; the owner's own session only
 
 
 class ServerPatch(BaseModel):

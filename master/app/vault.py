@@ -1,4 +1,6 @@
 """Third-party secrets (model keys, Cloudflare tokens): encrypted at rest, bound to their own row, never sent back."""
+import hashlib
+import hmac
 import json
 import os
 
@@ -55,3 +57,9 @@ def unseal(blob: bytes, workspace: int, credential: int) -> str:
     if (ws, cid) != (workspace, credential) or not isinstance(secret, str):
         raise VaultError("secret bound to another row")
     return secret
+
+
+def derive(workspace: int, name: str) -> str:
+    """A stable random-looking secret for a name (a tunnel's token), so two servers get the same value and nobody has to store it."""
+    _fernet(create=True)
+    return hmac.new(_path().read_bytes().strip(), ("derive:%d:%s" % (workspace, name)).encode(), hashlib.sha256).hexdigest()[:40]

@@ -44,7 +44,7 @@ def step(provider: str, model: str, key: str, system: str, msgs: List[Dict[str, 
     if provider == "anthropic":
         data = _post("https://api.anthropic.com/v1/messages",
                      {"x-api-key": key, "anthropic-version": "2023-06-01"},
-                     {"model": model, "max_tokens": 16000, "system": system, "messages": msgs,
+                     {"model": model, "max_tokens": 16000, "system": system, "messages": msgs, "cache_control": {"type": "ephemeral"},
                       "tools": [{"name": t["name"], "description": t["description"], "input_schema": t["schema"]} for t in tools]})
         content = data.get("content") or []
         msgs.append({"role": "assistant", "content": content})  # unchanged, thinking blocks included

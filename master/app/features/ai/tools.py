@@ -1,4 +1,4 @@
-"""What the model may do: read the fleet, run read-only checks, read the skill, and propose changes. It never runs a change itself."""
+"""What the model may do: read the fleet, run read-only checks, read the skill, and make changes through `propose`, which decides from the owner's mode whether one runs now or waits for a click."""
 import json
 import sqlite3
 import time
@@ -12,7 +12,8 @@ from ..reports import guides_fa, playbooks, render
 from ..servers import service as svc
 from ..servers.router import create_job
 from ..servers.schemas import JobCreate
-from . import kb
+from ..ssh import client as ssh
+from . import commands, github, kb, operate
 
 CHECK_KINDS = sorted(svc.SAFE_KINDS | svc.DIAG_KINDS)
 # a change the model may propose; nothing outside this list can even be asked for
@@ -275,6 +276,108 @@ def propose_failover_group(ctx: Ctx, credential_id: int, zone_id: str, name: str
                         "rollback": "delete the group on the automation page; the record stays where it points"})
 
 
+def _need_ssh(row: sqlite3.Row) -> None:
+    if row["ssh_state"] != "ok":
+        raise ToolError("the panel has no working SSH access to this server (state: %s %s). The owner turns it on in the panel: assistant page, "
+                        "settings, SSH access. Until then use run_check and propose_action." % (row["ssh_state"] or "off", row["ssh_error"]))
+
+
+def ssh_read(ctx: Ctx, server_id: int, command: str) -> str:
+    """A command that only reads, as root over SSH."""
+    row = _server(ctx, server_id)
+    command = str(command).strip()[:4000]
+    if commands.touches_secrets(command):
+        raise ToolError("this reads a credential file; it is never allowed")
+    if not commands.reads_only(command):
+        raise ToolError("not a plain read-only command (no redirects, substitutions, scripts or unknown programs here). Simplify it, or use "
+                        "change_server if it changes something")
+    _need_ssh(row)
+    ctx.progress("نگاه کردن به «%s»" % (row["alias"] or row["name"]))
+    try:
+        return operate.read(ctx.db, ctx.ws, row["id"], command)[:TEXT_CAP]
+    except ssh.SshError as exc:
+        raise ToolError(operate.SSH_WORDS.get(str(exc), str(exc))) from None
+
+
+def change_server(ctx: Ctx, server_id: int, title: str, command: str, verify: str, reason: str, rollback: str = "", timeout_s: int = 120) -> str:
+    """One change on one server over SSH, checked afterwards and undone when the check fails."""
+    row = _server(ctx, server_id)
+    command, verify, rollback = str(command).strip(), str(verify).strip(), str(rollback).strip()
+    if not command or not verify or not str(reason).strip() or not str(title).strip():
+        raise ToolError("give title, command, verify and reason")
+    if max(len(command), len(verify), len(rollback)) > 20000:
+        raise ToolError("too long; split it into smaller changes")
+    if verify in ("true", "exit 0", ":") or verify.startswith("echo "):
+        raise ToolError("verify must really test the result, for example a TCP or transfer test through the new path")
+    for text in (command, verify, rollback):
+        if commands.NEVER.search(text):
+            raise ToolError("refused: it touches disks, SSH access, system accounts, the monitoring agent, a hypervisor or power. "
+                            "For a reboot use propose_action.")
+    if row["permission"] != "full":
+        raise ToolError("the owner set this server to a level that allows no changes; tell the owner to raise it if they want this")
+    _need_ssh(row)
+    ctx.progress("%s روی «%s»" % (str(title).strip()[:120], row["alias"] or row["name"]))
+    return ctx.propose({"server": row, "kind": "server_change", "reason": str(reason).strip()[:600], "rollback": rollback,
+                        "args": {"title": str(title).strip()[:160], "command": command, "verify": verify, "timeout_s": int(timeout_s)},
+                        "click": not rollback or commands.ASK.search(command) is not None})
+
+
+def _zone(ctx: Ctx, name: str):
+    from ..cloudflare import service as cf
+    name = str(name).strip().lower().rstrip(".")
+    for c in ctx.db.execute("SELECT id FROM credentials WHERE workspace_id=? AND kind='cloudflare' ORDER BY id", (ctx.ws,)).fetchall():
+        try:
+            zones = cf.zone_list(ctx.db, ctx.ws, c["id"])
+        except DLError:
+            continue
+        for z in zones:
+            if name == z["name"] or name.endswith("." + z["name"]):
+                return c["id"], z["id"]
+    raise ToolError("no stored Cloudflare token sees a zone for %s" % name)
+
+
+def dns_records(ctx: Ctx, name: str) -> str:
+    """The Cloudflare records whose name contains this one."""
+    from ..cloudflare import service as cf
+    cid, zone = _zone(ctx, name)
+    try:
+        page = cf.records(ctx.db, ctx.ws, cid, zone, 1, 100, str(name), None)
+    except DLError as exc:
+        raise ToolError("Cloudflare: %s" % exc.code) from None
+    return _json({"credential_id": cid, "zone_id": zone, "zone": page["zone"], "records": page["records"], "total": page["total"]})
+
+
+def change_dns(ctx: Ctx, op: str, name: str, reason: str, type: str = "A", content: str = "", proxied: bool = False, ttl: int = 1,
+               record_id: str = "") -> str:
+    """Create, update or delete one record, through the same guards as the Cloudflare page."""
+    from ..cloudflare import service as cf
+    if op not in ("create", "update", "delete") or type not in ("A", "AAAA", "CNAME", "TXT") or not str(reason).strip():
+        raise ToolError("op is create, update or delete; type is A, AAAA, CNAME or TXT; give a reason")
+    cid, zone = _zone(ctx, name)
+    args: Dict[str, Any] = {"op": op, "credential_id": cid, "zone_id": zone, "title": "%s %s %s" % (op, type, name)}
+    if op != "delete":
+        args["record"] = {"type": type, "name": name, "content": content, "ttl": int(ttl), "proxied": bool(proxied)}
+    if op != "create":
+        try:
+            found = cf.records(ctx.db, ctx.ws, cid, zone, 1, 100, str(name), None)["records"]
+        except DLError as exc:
+            raise ToolError("Cloudflare: %s" % exc.code) from None
+        row = next((r for r in found if r["id"] == record_id), None)
+        if not row:
+            raise ToolError("no record with this id under that name; read dns_records first")
+        args["record_id"], args["expected"] = record_id, {k: row[k] for k in cf.snap(row)}
+    return ctx.propose({"server": None, "kind": "dns_change", "args": args, "reason": str(reason).strip()[:600],
+                        "rollback": "the log on the Cloudflare page puts the previous record back", "click": op == "delete"})
+
+
+def github_read(ctx: Ctx, repo: str, what: str = "readme", path: str = "", ref: str = "") -> str:
+    ctx.progress("خواندن %s از گیت‌هاب" % str(repo)[:80])
+    try:
+        return github.read(str(repo), str(what), str(path), str(ref))[:TEXT_CAP * 2]
+    except github.GithubError as exc:
+        raise ToolError(str(exc)) from None
+
+
 def knowledge_search(ctx: Ctx, query: str) -> str:
     kb.refresh()
     return _json(kb.search(str(query)[:200]))
@@ -343,7 +446,35 @@ TOOLS: List[Dict[str, Any]] = [
                      "back_after_s": {"type": "integer", "minimum": 60, "maximum": 3600}, "switch_back": {"type": "boolean"},
                      "reason": {"type": "string"}},
                     ["credential_id", "zone_id", "name", "main_server_id", "backup_server_ids", "reason"])},
-    {"name": "knowledge_search", "fn": knowledge_search, "description": "Search the vpnopsnyx operations skill (guides and references for "
+    {"name": "ssh_read", "fn": ssh_read, "description": "Run a READ-ONLY command as root on one server over SSH: cat, grep, ss, ip, nft list, "
+     "systemctl status, journalctl, docker ps/logs, curl GET, ping and similar, joined with | && ;. Credentials in the output are hidden.",
+     "schema": _obj({"server_id": {"type": "integer"}, "command": {"type": "string"}}, ["server_id", "command"])},
+    {"name": "change_server", "fn": change_server, "description": "Make ONE change on one server as root over SSH (bash): build or edit a tunnel, "
+     "change a traffic split, install a panel or node, get a certificate, manage panel users, fix a service. `command` is the change, "
+     "`verify` proves the RESULT (exit 0 = good; run on a new connection, tried three times), `rollback` puts everything back exactly as "
+     "it was, so `command` must save a copy first. The rollback is armed on the server before the change and runs by itself when the check "
+     "fails or the server stops answering. Without a rollback, or for deletions, stopping services and piped installers, the owner must "
+     "click first. Write {{secret:some-name}} where a shared token or password belongs: the panel puts the same random value there on "
+     "every server, and you never see it.",
+     "schema": _obj({"server_id": {"type": "integer"}, "title": {"type": "string", "description": "short Persian title"},
+                     "command": {"type": "string"}, "verify": {"type": "string"}, "rollback": {"type": "string"},
+                     "reason": {"type": "string", "description": "one plain Persian sentence"},
+                     "timeout_s": {"type": "integer", "minimum": 10, "maximum": 900}},
+                    ["server_id", "title", "command", "verify", "rollback", "reason"])},
+    {"name": "dns_records", "fn": dns_records, "description": "Cloudflare records for a name or a whole zone (ids, content, proxied, ttl).",
+     "schema": _obj({"name": {"type": "string"}}, ["name"])},
+    {"name": "change_dns", "fn": change_dns, "description": "Create, update or delete one Cloudflare record (read dns_records first; update and "
+     "delete need record_id). Records managed by a failover rule, and the last record of a name, are refused. ttl 1 = automatic.",
+     "schema": _obj({"op": {"type": "string", "enum": ["create", "update", "delete"]}, "name": {"type": "string"},
+                     "type": {"type": "string", "enum": ["A", "AAAA", "CNAME", "TXT"]}, "content": {"type": "string"},
+                     "proxied": {"type": "boolean"}, "ttl": {"type": "integer"}, "record_id": {"type": "string"}, "reason": {"type": "string"}},
+                    ["op", "name", "type", "reason"])},
+    {"name": "github_read", "fn": github_read, "description": "Read a public GitHub repository to learn how a tool is installed and configured: "
+     "readme, tree (file list), file (needs path), releases (latest assets), search (repo = search words).",
+     "schema": _obj({"repo": {"type": "string", "description": "owner/name, or the words for search"},
+                     "what": {"type": "string", "enum": ["readme", "tree", "file", "releases", "search"]},
+                     "path": {"type": "string"}, "ref": {"type": "string"}}, ["repo", "what"])},
+    {"name": "knowledge_search", "fn": knowledge_search, "description": "Search the vpnopsnyx operations skill (guides, references and ready scripts for "
      "tunnels, relays, panels, DNS, Iran filtering, servers). Returns files with matching lines.",
      "schema": _obj({"query": {"type": "string"}}, ["query"])},
     {"name": "knowledge_read", "fn": knowledge_read, "description": "Read a file of the vpnopsnyx skill found with knowledge_search.",

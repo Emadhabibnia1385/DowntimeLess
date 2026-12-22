@@ -4,6 +4,7 @@
  * DowntimeLess
  * OpenAPI spec version: 0.1.0
  */
+import type { SettingsInMode } from "./settingsInMode";
 
 export interface SettingsIn {
 	auto_apply?: boolean;
@@ -13,6 +14,7 @@ export interface SettingsIn {
 	checklist?: string[];
 	credential_id?: number | null;
 	interval_s?: number;
+	mode?: SettingsInMode;
 	schedule_on?: boolean;
 	telegram_report?: boolean;
 }

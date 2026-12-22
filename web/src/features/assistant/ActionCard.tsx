@@ -43,11 +43,25 @@ export function ActionCard({ action, canDecide }: { action: ActionOut; canDecide
 			: typeof action.args.name === "string"
 				? action.args.name
 				: "";
+	const text = (key: string) => {
+		const value = action.args[key];
+		return typeof value === "string" ? value : "";
+	};
+	const record = action.args.record ?? action.args.expected;
+	const code =
+		action.kind === "server_change"
+			? text("command")
+			: action.kind === "dns_change"
+				? JSON.stringify(record, null, 2)
+				: "";
+	const heading = text("title") || (KINDS[action.kind] ?? action.kind);
 	const pending = action.status === "pending";
 	return (
 		<li className="flex flex-col gap-3 rounded-2xl border border-border bg-surface p-4">
 			<div className="flex flex-wrap items-center gap-2">
-				<span className="font-medium">{KINDS[action.kind] ?? action.kind}</span>
+				<span className="font-medium" dir="auto">
+					{heading}
+				</span>
 				<span className="text-sm text-muted">
 					<bdi>{action.server_name}</bdi>
 					{unit ? (
@@ -64,6 +78,14 @@ export function ActionCard({ action, canDecide }: { action: ActionOut; canDecide
 				/>
 				{action.auto ? <StatusChip size="sm" tone="neutral" label={c.auto} /> : null}
 			</div>
+			{code ? (
+				<Code
+					label={action.kind === "dns_change" ? c.dnsRecord : c.command}
+					text={code}
+					open={pending}
+				/>
+			) : null}
+			{text("verify") ? <Code label={c.verify} text={text("verify")} /> : null}
 			<dl className="grid gap-1 text-sm leading-7">
 				<div>
 					<dt className="inline text-muted">{c.reason}: </dt>
@@ -74,7 +96,7 @@ export function ActionCard({ action, canDecide }: { action: ActionOut; canDecide
 				<div>
 					<dt className="inline text-muted">{c.rollback}: </dt>
 					<dd className="inline" dir="auto">
-						{action.rollback}
+						{action.rollback || c.noRollback}
 					</dd>
 				</div>
 				{action.result ? (
@@ -106,11 +128,26 @@ export function ActionCard({ action, canDecide }: { action: ActionOut; canDecide
 				onOpenChange={setAsking}
 				title={c.approveTitle}
 				description={c.approveBody}
-				impact={(KINDS[action.kind] ?? action.kind) + " · " + action.server_name}
+				impact={[heading, action.server_name].filter(Boolean).join(" · ")}
 				confirmLabel={c.approve}
 				isPending={decide.isPending}
 				onConfirm={() => decide.mutateAsync({ aid: action.id, data: { approve: true } })}
 			/>
 		</li>
+	);
+}
+
+// The person approves exactly this text, so it is shown whole and as it will run.
+function Code({ label, text, open = false }: { label: string; text: string; open?: boolean }) {
+	return (
+		<details open={open} className="text-sm">
+			<summary className="cursor-pointer text-muted">{label}</summary>
+			<pre
+				dir="ltr"
+				className="mt-2 max-h-72 overflow-auto rounded-xl border border-border p-3 text-start font-mono text-xs leading-6 whitespace-pre-wrap [overflow-wrap:anywhere]"
+			>
+				{text}
+			</pre>
+		</details>
 	);
 }

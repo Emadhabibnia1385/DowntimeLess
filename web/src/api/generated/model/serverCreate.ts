@@ -20,4 +20,5 @@ export interface ServerCreate {
 	ports?: string;
 	/** @pattern ^(relay|exit|panel|panel_only|other)$ */
 	role?: string;
+	ssh_access?: boolean;
 }

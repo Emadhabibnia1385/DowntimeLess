@@ -9130,6 +9130,11 @@
             "pattern": "^(relay|exit|panel|panel_only|other)$",
             "title": "Role",
             "type": "string"
+          },
+          "ssh_access": {
+            "default": false,
+            "title": "Ssh Access",
+            "type": "boolean"
           }
         },
         "required": [
@@ -9693,6 +9698,16 @@
             "title": "Interval S",
             "type": "integer"
           },
+          "mode": {
+            "default": "order",
+            "enum": [
+              "ask",
+              "order",
+              "auto"
+            ],
+            "title": "Mode",
+            "type": "string"
+          },
           "schedule_on": {
             "default": false,
             "title": "Schedule On",
@@ -9768,6 +9783,16 @@
             "title": "Intervals",
             "type": "array"
           },
+          "mode": {
+            "default": "order",
+            "enum": [
+              "ask",
+              "order",
+              "auto"
+            ],
+            "title": "Mode",
+            "type": "string"
+          },
           "next_run": {
             "title": "Next Run",
             "type": "integer"
@@ -9815,6 +9840,117 @@
           "credential_id"
         ],
         "title": "SourceIn",
+        "type": "object"
+      },
+      "SshInstall": {
+        "properties": {
+          "server_ids": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "integer"
+                },
+                "maxItems": 500,
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Server Ids"
+          }
+        },
+        "title": "SshInstall",
+        "type": "object"
+      },
+      "SshOverview": {
+        "properties": {
+          "public_key": {
+            "title": "Public Key",
+            "type": "string"
+          },
+          "servers": {
+            "items": {
+              "$ref": "#/components/schemas/SshServer"
+            },
+            "title": "Servers",
+            "type": "array"
+          }
+        },
+        "required": [
+          "public_key",
+          "servers"
+        ],
+        "title": "SshOverview",
+        "type": "object"
+      },
+      "SshServer": {
+        "properties": {
+          "blocked": {
+            "enum": [
+              "",
+              "excluded",
+              "level"
+            ],
+            "title": "Blocked",
+            "type": "string"
+          },
+          "checked": {
+            "title": "Checked",
+            "type": "integer"
+          },
+          "error": {
+            "title": "Error",
+            "type": "string"
+          },
+          "port": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Port"
+          },
+          "server_id": {
+            "title": "Server Id",
+            "type": "integer"
+          },
+          "server_name": {
+            "title": "Server Name",
+            "type": "string"
+          },
+          "state": {
+            "enum": [
+              "",
+              "wanted",
+              "installing",
+              "testing",
+              "ok",
+              "failed",
+              "removing"
+            ],
+            "title": "State",
+            "type": "string"
+          },
+          "via": {
+            "title": "Via",
+            "type": "string"
+          }
+        },
+        "required": [
+          "server_id",
+          "server_name",
+          "state",
+          "blocked",
+          "error",
+          "via",
+          "port",
+          "checked"
+        ],
+        "title": "SshServer",
         "type": "object"
       },
       "StartResult": {
@@ -10838,6 +10974,65 @@
           }
         },
         "summary": "Send",
+        "tags": [
+          "ai"
+        ]
+      }
+    },
+    "/api/v1/ai/conversations/{cid}/stop": {
+      "post": {
+        "description": "Ends the turn before its next step; a change that is already running on a server finishes or rolls back first.",
+        "operationId": "ai_stop_conversation",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "cid",
+            "required": true,
+            "schema": {
+              "title": "Cid",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "header",
+            "name": "authorization",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ConversationOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Stop",
         "tags": [
           "ai"
         ]
@@ -17377,6 +17572,230 @@
         "summary": "Snapshot",
         "tags": [
           "overview"
+        ]
+      }
+    },
+    "/api/v1/ssh": {
+      "get": {
+        "operationId": "ssh_overview",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "authorization",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SshOverview"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Overview",
+        "tags": [
+          "ssh"
+        ]
+      }
+    },
+    "/api/v1/ssh/install": {
+      "post": {
+        "operationId": "ssh_install",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "authorization",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SshInstall"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SshOverview"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Install",
+        "tags": [
+          "ssh"
+        ]
+      }
+    },
+    "/api/v1/ssh/servers/{server_id}": {
+      "delete": {
+        "operationId": "ssh_remove",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "server_id",
+            "required": true,
+            "schema": {
+              "title": "Server Id",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "header",
+            "name": "authorization",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SshOverview"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Remove",
+        "tags": [
+          "ssh"
+        ]
+      }
+    },
+    "/api/v1/ssh/servers/{server_id}/test": {
+      "post": {
+        "operationId": "ssh_test",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "server_id",
+            "required": true,
+            "schema": {
+              "title": "Server Id",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "header",
+            "name": "authorization",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SshOverview"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Test",
+        "tags": [
+          "ssh"
         ]
       }
     },

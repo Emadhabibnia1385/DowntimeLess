@@ -885,6 +885,91 @@ export const useAiSendMessage = <TError = ErrorType<HTTPValidationError>, TConte
 > => {
 	return useMutation(getAiSendMessageMutationOptions(options), queryClient);
 };
+export const getAiStopConversationUrl = (cid: number) => {
+	return `/api/v1/ai/conversations/${cid}/stop`;
+};
+
+/**
+ * Ends the turn before its next step; a change that is already running on a server finishes or rolls back first.
+ * @summary Stop
+ */
+export const aiStopConversation = async (
+	cid: number,
+	options?: Parameters<typeof apiFetch>[1],
+): Promise<ConversationOut> => {
+	return apiFetch<ConversationOut>(getAiStopConversationUrl(cid), {
+		...options,
+		method: "POST",
+	});
+};
+
+export const getAiStopConversationMutationKey = () => ["aiStopConversation"] as const;
+
+export const getAiStopConversationMutationOptions = <
+	TError = ErrorType<HTTPValidationError>,
+	TContext = unknown,
+>(options?: {
+	mutation?: UseMutationOptions<
+		Awaited<ReturnType<typeof aiStopConversation>>,
+		TError,
+		AiStopConversationMutationVariables,
+		TContext
+	>;
+	request?: SecondParameter<typeof apiFetch>;
+}): UseMutationOptions<
+	Awaited<ReturnType<typeof aiStopConversation>>,
+	TError,
+	AiStopConversationMutationVariables,
+	TContext
+> => {
+	const mutationKey = getAiStopConversationMutationKey();
+	const { mutation: mutationOptions, request: requestOptions } = options
+		? options.mutation && "mutationKey" in options.mutation && options.mutation.mutationKey
+			? options
+			: { ...options, mutation: { ...options.mutation, mutationKey } }
+		: { mutation: { mutationKey }, request: undefined };
+
+	const mutationFn: MutationFunction<
+		Awaited<ReturnType<typeof aiStopConversation>>,
+		AiStopConversationMutationVariables
+	> = (props) => {
+		const { cid } = props ?? {};
+
+		return aiStopConversation(cid, requestOptions);
+	};
+
+	return { mutationFn, ...mutationOptions };
+};
+
+export type AiStopConversationMutationResult = NonNullable<
+	Awaited<ReturnType<typeof aiStopConversation>>
+>;
+
+export type AiStopConversationMutationError = ErrorType<HTTPValidationError>;
+export type AiStopConversationMutationVariables = { cid: number };
+
+/**
+ * @summary Stop
+ */
+export const useAiStopConversation = <TError = ErrorType<HTTPValidationError>, TContext = unknown>(
+	options?: {
+		mutation?: UseMutationOptions<
+			Awaited<ReturnType<typeof aiStopConversation>>,
+			TError,
+			AiStopConversationMutationVariables,
+			TContext
+		>;
+		request?: SecondParameter<typeof apiFetch>;
+	},
+	queryClient?: QueryClient,
+): UseMutationResult<
+	Awaited<ReturnType<typeof aiStopConversation>>,
+	TError,
+	AiStopConversationMutationVariables,
+	TContext
+> => {
+	return useMutation(getAiStopConversationMutationOptions(options), queryClient);
+};
 export const getAiRunNowUrl = () => {
 	return `/api/v1/ai/run-now`;
 };

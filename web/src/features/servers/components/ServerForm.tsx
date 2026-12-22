@@ -42,6 +42,7 @@ const schema = z.object({
 		.optional(),
 	count_upload: z.boolean().optional(),
 	agent_managed: z.boolean().optional(),
+	ssh_access: z.boolean().optional(),
 	ports: z
 		.string()
 		.trim()
@@ -63,6 +64,7 @@ export function ServerForm({
 	error,
 	onSubmit,
 	withQuota = false,
+	withSsh = false,
 	serverId,
 }: {
 	defaults: ServerFormValues;
@@ -70,6 +72,8 @@ export function ServerForm({
 	error: unknown;
 	onSubmit: (values: ServerFormValues) => void;
 	withQuota?: boolean;
+	/** Only for a new server, and only the owner may turn it on. */
+	withSsh?: boolean;
 	/** When editing: the ports the agents reported are offered under the ports field. */
 	serverId?: number;
 }) {
@@ -135,6 +139,13 @@ export function ServerForm({
 						description={t.servers.agentManagedHint}
 					/>
 				</>
+			) : null}
+			{withSsh ? (
+				<SwitchField
+					name="ssh_access"
+					label={t.servers.sshAccess}
+					description={t.servers.sshAccessHint}
+				/>
 			) : null}
 			{error ? (
 				<Notice tone="danger" role="alert">

@@ -16,5 +16,6 @@ export * from "./overview/overview";
 export * from "./reports/reports";
 export * from "./servers/servers";
 export * from "./settings/settings";
+export * from "./ssh/ssh";
 export * from "./telegram/telegram";
 export * from "./uptime/uptime";

@@ -31,6 +31,8 @@ from .features.overview.router import router as overview_router
 from .features.reports.router import changes_router, router as reports_router
 from .features.servers.router import router as servers_router
 from .features.settings.router import router as settings_router
+from .features.ssh import service as ssh_service
+from .features.ssh.router import router as ssh_router
 from .features.telegram import fleet_table
 from .features.telegram.router import router as telegram_router
 from .features.uptime.router import router as uptime_router
@@ -84,6 +86,7 @@ async def lifespan(app: FastAPI):
     threading.Thread(target=engine.run, args=(app, stop), daemon=True).start()
     threading.Thread(target=bgp_dns.run, args=(app, stop), daemon=True).start()
     threading.Thread(target=ai_runner.run_forever, args=(app, stop), daemon=True).start()
+    threading.Thread(target=ssh_service.run_forever, args=(app, stop), daemon=True).start()
     threading.Thread(target=fleet_table.run, args=(app, stop), daemon=True).start()
     yield
     stop.set()
@@ -98,7 +101,7 @@ def create_app() -> FastAPI:
     app.include_router(automation.router, prefix="/api/v1")
     app.include_router(credentials_router, prefix="/api/v1")
     app.include_router(ai_router, prefix="/api/v1")
-    for r in (auth_router, servers_router, categories_router, overview_router, issues_router, settings_router, keys_router, telegram_router, reports_router, changes_router, members_router, checks_router, uptime_router, bgp_router, cloudflare_router):
+    for r in (auth_router, servers_router, categories_router, overview_router, issues_router, settings_router, keys_router, telegram_router, reports_router, changes_router, members_router, checks_router, uptime_router, bgp_router, cloudflare_router, ssh_router):
         app.include_router(r, prefix="/api/v1")
     app.include_router(agent_router, prefix="/api")
 

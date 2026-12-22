@@ -26,7 +26,7 @@ import urllib.error
 import urllib.parse
 import urllib.request
 
-VERSION = "0.3.6"
+VERSION = "0.3.7"
 UA = "DowntimeLess-Agent/" + VERSION
 SELF_PATH = os.path.realpath(__file__)
 # With no address they describe the caller's outbound address; with one, that address itself.
@@ -38,7 +38,9 @@ GEO_TTL_S = 6 * 3600
 GEO_RETRY_S = 900
 # self_update only swaps this file for the master's copy, so it needs no permission level (the master agrees)
 MUTATING = ("apt_upgrade_safe", "reboot", "service_restart", "vacuum_logs",
-            "nft_reload", "sysctl_apply", "ipset_sync", "tunnel_restart")
+            "nft_reload", "sysctl_apply", "ipset_sync", "tunnel_restart", "ssh_key_install", "ssh_key_remove")
+# root access for the panel needs the highest level, not just "safe"
+FULL_ONLY = ("ssh_key_install", "ssh_key_remove")
 HOLD_PKGS = ("docker-ce", "docker-ce-cli", "containerd.io", "docker-compose-plugin", "docker-buildx-plugin")
 # Hold only what is not held already, and release only our own holds afterwards.
 APT_SCRIPT = """
@@ -2105,7 +2107,76 @@ def job_tunnel_restart(args, state):
             "rollback": "nothing to restore; if it does not come back: journalctl -u %s -n 50 --no-pager" % unit}
 
 
+SSH_MARK = "downtimeless-panel"
+SSH_KEY_RE = re.compile(r"ssh-ed25519 [A-Za-z0-9+/]{68}={0,2}")
+
+
+def ssh_paths():
+    base = os.environ.get("DL_SSH_DIR", "/root/.ssh")
+    return base, os.path.join(base, "authorized_keys")
+
+
+def write_authorized_keys(new_line):
+    """Rewrites authorized_keys with our one marked line replaced (or dropped, for None); every other line stays as it is."""
+    base, path = ssh_paths()
+    try:
+        os.mkdir(base, 0o700)
+    except FileExistsError:
+        pass
+    if os.path.islink(base) or os.path.islink(path):
+        raise RuntimeError("%s is a symlink: not changed" % path)
+    old = read(path)
+    if not old and os.path.exists(path) and os.path.getsize(path):
+        raise RuntimeError("%s could not be read: not changed" % path)
+    lines = [ln for ln in old.splitlines() if not ln.rstrip().endswith(" " + SSH_MARK)]
+    if new_line:
+        lines.append(new_line)
+    fd, tmp = tempfile.mkstemp(dir=base, prefix=".ak-")
+    try:
+        with os.fdopen(fd, "w") as f:
+            f.write("\n".join(lines) + ("\n" if lines else ""))
+        os.chmod(tmp, 0o600)
+        os.replace(tmp, path)
+    except BaseException:
+        if os.path.exists(tmp):
+            os.unlink(tmp)
+        raise
+
+
+def job_ssh_key_install(args, state):
+    """Lets the panel's key in as root and returns what the panel needs to connect: the ports and this server's host keys."""
+    key = args.get("public_key") if isinstance(args, dict) else None
+    if set(args) != {"public_key"} or not isinstance(key, str) or not SSH_KEY_RE.fullmatch(key):
+        raise ValueError("args.public_key must be one ed25519 public key")
+    text, code = run_cmd(["sshd", "-T"])
+    conf = {}
+    for line in text.splitlines():
+        k, _, v = line.partition(" ")
+        conf.setdefault(k.lower(), []).append(v.strip())
+    if code != 0 or not conf.get("port"):
+        raise RuntimeError("sshd -T failed: the SSH server is missing or its configuration is broken")
+    if conf.get("permitrootlogin", ["yes"])[0] == "no":
+        raise RuntimeError("sshd refuses root login (PermitRootLogin no)")
+    if conf.get("pubkeyauthentication", ["yes"])[0] == "no":
+        raise RuntimeError("sshd refuses key login (PubkeyAuthentication no)")
+    write_authorized_keys("no-agent-forwarding,no-X11-forwarding %s %s" % (key, SSH_MARK))
+    hosts = []
+    for path in sorted(glob.glob(os.environ.get("DL_SSH_HOST_GLOB", "/etc/ssh/ssh_host_*_key.pub"))):
+        f = read(path).split()
+        if len(f) >= 2 and re.fullmatch(r"[a-z0-9@.-]{1,60}", f[0]) and re.fullmatch(r"[A-Za-z0-9+/=]{40,2000}", f[1]):
+            hosts.append(f[0] + " " + f[1])
+    return {"ports": [int(p) for p in conf["port"] if p.isdigit()][:5], "host_keys": hosts[:6]}
+
+
+def job_ssh_key_remove(args, state):
+    no_args(args)
+    write_authorized_keys(None)
+    return {"output": "the panel's SSH key was removed"}
+
+
 JOBS = {
+    "ssh_key_install": job_ssh_key_install,
+    "ssh_key_remove": job_ssh_key_remove,
     "ping": job_ping,
     "tcp_check": job_tcp_check,
     "speedtest_down": job_speedtest_down,
@@ -2135,6 +2206,8 @@ def run_job(job, state):
     if kind not in JOBS:
         res.update(status="rejected", error="unknown job kind")
     elif kind in MUTATING and state["permission"] not in ("safe", "full"):
+        res.update(status="rejected", error="permission level does not allow this job")
+    elif kind in FULL_ONLY and state["permission"] != "full":
         res.update(status="rejected", error="permission level does not allow this job")
     else:
         try:

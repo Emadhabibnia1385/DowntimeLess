@@ -4,6 +4,7 @@
  * DowntimeLess
  * OpenAPI spec version: 0.1.0
  */
+import type { SettingsOutMode } from "./settingsOutMode";
 
 export interface SettingsOut {
 	auto_apply?: boolean;
@@ -16,6 +17,7 @@ export interface SettingsOut {
 	credential_id?: number | null;
 	interval_s?: number;
 	intervals: number[];
+	mode?: SettingsOutMode;
 	next_run: number;
 	schedule_on?: boolean;
 	telegram_report?: boolean;

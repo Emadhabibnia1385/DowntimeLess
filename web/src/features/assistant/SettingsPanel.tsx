@@ -16,9 +16,11 @@ import { errorMessage } from "@/api/transport";
 import { Loadable } from "@/shared/Loadable";
 import { useRefreshAll } from "@/shared/useRefreshAll";
 import { formatDateTime, formatDuration, t } from "@/strings";
+import { SshCard } from "./SshCard";
 
 const c = t.assistant;
 const MODEL_KINDS = ["anthropic", "openai"];
+const MODES = ["ask", "order", "auto"] as const;
 const CHECKS: Record<string, string> = c.checks;
 const KINDS: Record<string, string> = c.kinds;
 
@@ -38,6 +40,7 @@ function Form({ data, isOwner }: { data: SettingsOut; isOwner: boolean }) {
 		auto_apply: !!data.auto_apply,
 		auto_kinds: data.auto_kinds ?? [],
 		telegram_report: data.telegram_report ?? true,
+		mode: data.mode ?? "order",
 	});
 	const set = <K extends keyof SettingsIn>(key: K, value: Required<SettingsIn>[K]) =>
 		setForm((f) => ({ ...f, [key]: value }));
@@ -82,6 +85,21 @@ function Form({ data, isOwner }: { data: SettingsOut; isOwner: boolean }) {
 					<p className="text-sm text-muted">{c.telegramHint}</p>
 				</div>
 			</SectionCard>
+			<SectionCard title={c.mode} description={c.modeHint}>
+				<div className="flex flex-col gap-4">
+					<SelectField
+						label={c.mode}
+						value={form.mode}
+						isDisabled={locked}
+						onChange={(v) => {
+							if (v === "ask" || v === "order" || v === "auto") set("mode", v);
+						}}
+						options={MODES.map((id) => ({ value: id, label: c.modes[id] }))}
+					/>
+					{form.mode === "auto" ? <Notice tone="warning">{c.modeAutoWarning}</Notice> : null}
+				</div>
+			</SectionCard>
+			<SshCard isOwner={isOwner} />
 			<SectionCard title={c.scheduleOn} description={c.scheduleHint}>
 				<div className="flex flex-col gap-5">
 					<SwitchField

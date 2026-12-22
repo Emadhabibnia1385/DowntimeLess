@@ -232,7 +232,7 @@ def _callback(tg: Telegram, db, cb: Dict[str, Any]) -> None:
         return
     if len(parts) == 3 and parts[0] == "aa" and parts[1] in ("ok", "no") and parts[2].isdigit():
         from .features.ai import service as ai_service
-        label = ai_service.by_telegram(db, cb["from"]["id"], int(parts[2]), parts[1] == "ok")
+        label = ai_service.by_telegram(db, cb["from"]["id"], int(parts[2]), parts[1] == "ok", tg)
         tg.answer(cb["id"], label[:180])
         if "message" in cb:
             tg.edit(cb["message"]["chat"]["id"], cb["message"]["message_id"], escape(label))

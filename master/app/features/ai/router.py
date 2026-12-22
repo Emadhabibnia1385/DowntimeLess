@@ -35,6 +35,7 @@ class SettingsIn(BaseModel):
     auto_apply: bool = False
     auto_kinds: List[str] = Field(default_factory=list, max_length=10)
     telegram_report: bool = True
+    mode: Literal["ask", "order", "auto"] = "order"
 
 
 class SettingsOut(SettingsIn):
@@ -167,6 +168,14 @@ def send(cid: int, body: MessageIn, actor: Actor = Depends(staff), ws: int = Dep
     return _detail(db, ws, cid)
 
 
+@router.post("/conversations/{cid}/stop", response_model=ConversationOut, operation_id="ai_stop_conversation")
+def stop(cid: int, _: Actor = Depends(staff), ws: int = Depends(current_workspace), db: sqlite3.Connection = Depends(get_db)):
+    """Ends the turn before its next step; a change that is already running on a server finishes or rolls back first."""
+    _conv(db, ws, cid)
+    db.execute("UPDATE ai_conversations SET stop=1 WHERE id=? AND workspace_id=? AND status='running'", (cid, ws))
+    return _conv_out(_conv(db, ws, cid))
+
+
 @router.delete("/conversations/{cid}", status_code=204, operation_id="ai_delete_conversation")
 def delete(cid: int, _: Actor = Depends(staff), ws: int = Depends(current_workspace), db: sqlite3.Connection = Depends(get_db)):
     if _conv(db, ws, cid)["status"] == "running":
@@ -197,7 +206,7 @@ def actions(status: Optional[str] = None, limit: int = Query(default=100, ge=1, 
 
 
 @router.post("/actions/{aid}/decide", response_model=ActionOut, operation_id="ai_decide_action")
-def decide(aid: int, body: ActionDecision, actor: Actor = Depends(staff), ws: int = Depends(current_workspace),
+def decide(aid: int, body: ActionDecision, request: Request, actor: Actor = Depends(staff), ws: int = Depends(current_workspace),
            db: sqlite3.Connection = Depends(get_db)):
-    row = service.decide(db, ws, aid, actor.user_id, body.approve)
+    row = service.decide(db, ws, aid, actor.user_id, body.approve, getattr(request.app.state, "tg", None))
     return service.action_out(row, service.server_names(db, ws))

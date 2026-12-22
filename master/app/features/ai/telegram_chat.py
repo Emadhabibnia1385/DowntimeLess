@@ -38,10 +38,11 @@ def start(tg, db, chat: int, ws: int, user_id: int) -> None:
                "ON CONFLICT(tg_id) DO UPDATE SET workspace_id=excluded.workspace_id, user_id=excluded.user_id, "
                "conversation_id=excluded.conversation_id, until=excluded.until", (chat, ws, user_id, conv, int(time.time()) + IDLE_S))  # ws: caller_row - ws is the person's own, checked above
     tg.send(chat, "🤖 <b>دستیار آماده است.</b>\nسؤال یا کارتان را بنویسید، مثلاً «سرورها رو چک کن».\n"
-                  "هر تغییری روی سرورها فقط با تأیید شما اجرا می‌شود. برای پایان: /stop")
+                  "می‌توانید کار هم بسپارید، مثلاً «بین این دو سرور تانل بزن». برای توقف و پایان: /stop")
 
 
 def stop(tg, db, chat: int) -> None:
+    db.execute("UPDATE ai_conversations SET stop=1 WHERE status='running' AND id=(SELECT conversation_id FROM ai_telegram_chats WHERE tg_id=?)", (chat,))  # ws: caller_row - the person's own chat
     db.execute("DELETE FROM ai_telegram_chats WHERE tg_id=?", (chat,))  # ws: caller_row - the person's own chat
     tg.send(chat, "گفت‌وگو با دستیار بسته شد. برای شروع دوباره: /agent")
 

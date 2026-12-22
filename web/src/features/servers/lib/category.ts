@@ -14,6 +14,7 @@ export function toServerPayload(values: ServerFormValues) {
 		quota_reset_day: _day,
 		count_upload: _up,
 		agent_managed: _am,
+		ssh_access: _ssh,
 		...rest
 	} = values;
 	return { ...rest, category_id: category === NO_CATEGORY ? null : Number(category) };

@@ -51,7 +51,7 @@ def test_whitelist_is_closed():
                                "apt_upgrade_safe", "reboot", "self_update",
                                "processes", "ports", "disk_usage", "journal", "traceroute", "http_check",
                                "dns_check", "service_restart", "vacuum_logs", "nft_reload", "sysctl_apply", "ipset_sync",
-                               "tunnel_restart"}
+                               "tunnel_restart", "ssh_key_install", "ssh_key_remove"}
 
 
 @pytest.mark.parametrize("kind", ["rm_rf", "shell", "", None, "PING", "ping ", "../reboot"])

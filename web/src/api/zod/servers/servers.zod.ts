@@ -102,6 +102,7 @@ export const serversCreateBodyPortsMax = 120;
 
 export const serversCreateBodyRoleDefault = `other`;
 export const serversCreateBodyRoleRegExp = new RegExp("^(relay|exit|panel|panel_only|other)$");
+export const serversCreateBodySshAccessDefault = false;
 
 export const ServersCreateBody = zod.object({
 	alias: zod.string().max(serversCreateBodyAliasMax).default(serversCreateBodyAliasDefault),
@@ -110,6 +111,7 @@ export const ServersCreateBody = zod.object({
 	note: zod.string().max(serversCreateBodyNoteMax).default(serversCreateBodyNoteDefault),
 	ports: zod.string().max(serversCreateBodyPortsMax).default(serversCreateBodyPortsDefault),
 	role: zod.string().regex(serversCreateBodyRoleRegExp).default(serversCreateBodyRoleDefault),
+	ssh_access: zod.boolean().default(serversCreateBodySshAccessDefault),
 });
 
 export const serversCreateResponseServerAgentManagedDefault = true;

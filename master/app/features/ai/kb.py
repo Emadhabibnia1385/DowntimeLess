@@ -1,4 +1,4 @@
-"""The vpnopsnyx knowledge base: the public skill's Markdown, fetched once a day into the data directory, searched locally."""
+"""The vpnopsnyx knowledge base: the public skill's guides and scripts, fetched once a day into the data directory, searched locally."""
 import io
 import logging
 import re
@@ -16,7 +16,7 @@ log = logging.getLogger("dl.ai.kb")
 SOURCE = "https://codeload.github.com/nyxon-tech/vpnopsnyx/tar.gz/refs/heads/main"
 REFRESH_S = 86400
 MAX_BYTES = 40 * 1024 * 1024
-KEEP = re.compile(r"^(SKILL\.md|guides/.+\.md|references/.+\.md)$")
+KEEP = re.compile(r"^(SKILL\.md|guides/.+\.md|references/.+\.md|scripts/.+\.(sh|md))$")
 _lock = threading.Lock()
 
 
@@ -78,7 +78,7 @@ def _wipe(path: Path) -> None:
 
 def _files() -> List[Path]:
     base = root()
-    return sorted(p for p in base.rglob("*.md") if p.is_file()) if base.exists() else []
+    return sorted(p for p in base.rglob("*") if p.is_file() and p.suffix in (".md", ".sh")) if base.exists() else []
 
 
 def skill_core(limit: int = 9000) -> str:
@@ -121,7 +121,7 @@ def search(query: str, limit: int = 8) -> List[Dict[str, object]]:
 def read(rel: str, offset: int = 0, size: int = 12000) -> str:
     base = root().resolve()
     path = (base / rel).resolve()
-    if base not in path.parents or not path.is_file() or path.suffix != ".md":
+    if base not in path.parents or not path.is_file() or path.suffix not in (".md", ".sh"):
         return ""
     text = path.read_text(encoding="utf-8")
     part = text[max(offset, 0):max(offset, 0) + size]

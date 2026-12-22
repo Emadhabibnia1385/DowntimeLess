@@ -56,9 +56,34 @@ const DETAIL = {
 	actions: [ACTION],
 };
 
+const SERVER = { server_id: 1, server_name: "edge-1", state: "ok", blocked: "", error: "" };
+const SSH = {
+	public_key: "ssh-ed25519 example",
+	servers: [
+		{ ...SERVER, via: "edge-2", port: 22, checked: 1700000000 },
+		{ ...SERVER, server_id: 2, server_name: "edge-2", state: "", via: "", port: null, checked: 0 },
+		{
+			...SERVER,
+			server_id: 3,
+			server_name: "host-1",
+			state: "",
+			blocked: "excluded",
+			via: "",
+			port: null,
+			checked: 0,
+		},
+	],
+};
+
 function open(
 	path: string,
-	opts: { credentials?: unknown[]; role?: string; noModel?: boolean } = {},
+	opts: {
+		credentials?: unknown[];
+		role?: string;
+		noModel?: boolean;
+		detail?: unknown;
+		actions?: unknown[];
+	} = {},
 ) {
 	const requests: { url: string; init: RequestInit }[] = [];
 	vi.stubGlobal("fetch", async (input: RequestInfo | URL, init: RequestInit = {}) => {
@@ -86,9 +111,12 @@ function open(
 				next_run: 0,
 				updated: 0,
 			},
-			"/ai/conversations": init.method === "POST" ? DETAIL : [],
-			"/ai/conversations/5": DETAIL,
-			"/ai/actions": [ACTION],
+			"/ai/conversations": init.method === "POST" ? (opts.detail ?? DETAIL) : [],
+			"/ai/conversations/5": opts.detail ?? DETAIL,
+			"/ai/conversations/5/stop": DETAIL.conversation,
+			"/ssh": SSH,
+			"/ssh/install": SSH,
+			"/ai/actions": opts.actions ?? [ACTION],
 			"/ai/actions/3/decide": { ...ACTION, status: "queued", job_id: 9 },
 		};
 		if (init.method && init.method !== "GET") requests.push({ url, init });
@@ -179,4 +207,52 @@ it("needs a DNS preview before a DNS rule can be saved and sends nothing without
 	const save = await screen.findByRole("button", { name: t.automation.save });
 	expect((save as HTMLButtonElement).disabled).toBe(true);
 	expect(requests.filter((r) => r.url.includes("/dns"))).toHaveLength(0);
+});
+
+it("shows the exact command of a change before it is approved", async () => {
+	const change = {
+		...ACTION,
+		kind: "server_change",
+		rollback: "",
+		args: {
+			title: "Tunnel",
+			command: "systemctl enable --now bp-x",
+			verify: "nc -z 127.0.0.1 9500",
+		},
+	};
+	open("/assistant?tab=reports", { actions: [change] });
+	expect(await screen.findByText("systemctl enable --now bp-x")).toBeTruthy();
+	expect(screen.getByText("nc -z 127.0.0.1 9500")).toBeTruthy();
+	expect(screen.getByText(t.assistant.noRollback)).toBeTruthy();
+});
+
+it("stops a running turn", async () => {
+	const user = userEvent.setup();
+	const running = { ...DETAIL, conversation: { ...DETAIL.conversation, status: "running" } };
+	const requests = open("/assistant", { detail: running });
+	await user.type(await screen.findByLabelText(t.assistant.ask), "status");
+	await user.click(screen.getByRole("button", { name: t.assistant.send }));
+	await user.click(await screen.findByRole("button", { name: t.assistant.stop }));
+	await waitFor(() =>
+		expect(requests.some((r) => r.url === "/ai/conversations/5/stop")).toBe(true),
+	);
+});
+
+it("puts the panel's key on servers only after the owner confirms", async () => {
+	const user = userEvent.setup();
+	const requests = open("/assistant?tab=settings");
+	await user.click(await screen.findByText(t.assistant.ssh.installAll, {}, { timeout: 4000 }));
+	expect(requests).toHaveLength(0);
+	const dialog = await screen.findByRole("alertdialog", {}, { timeout: 4000 });
+	await user.click(within(dialog).getByRole("button", { name: t.assistant.ssh.install }));
+	await waitFor(() => expect(requests.some((r) => r.url === "/ssh/install")).toBe(true));
+	expect(screen.getByText(t.assistant.ssh.via("edge-2"))).toBeTruthy();
+	expect(screen.getByText(t.assistant.ssh.blocked.excluded)).toBeTruthy();
+});
+
+it("shows an admin the SSH state but no way to change it", async () => {
+	open("/assistant?tab=settings", { role: "admin" });
+	expect(await screen.findByText(t.assistant.ssh.title)).toBeTruthy();
+	expect(await screen.findByText("host-1")).toBeTruthy();
+	expect(screen.queryByRole("button", { name: t.assistant.ssh.installAll })).toBeNull();
 });

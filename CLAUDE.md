@@ -67,7 +67,9 @@ The PWA manifest, the pre-paint colours in `web/index.html` and `web/public/offl
   then `bun run api:sync && bun run api:generate` in `web/`.
 - Tokens and keys are stored only as SHA-256 hashes. Secrets never go in logs, commits, chat or `.env` files in the repo.
 - Anything that changes a server (reboot, upgrade, DNS) is a whitelisted job behind a per-server permission level and a signed-in
-  human. API keys never get that power. Failover rules: two probes must agree, never remove the last DNS record.
+  human. API keys never get that power. The one exception is the assistant's SSH operator (`features/ssh`, `ai/operate.py`): the
+  owner's own order in chat, or their click, runs a root command on a server they allowed (`agent_managed`, level `full`), always
+  with a check after it and a rollback armed on the server first; `ai/commands.py` holds what is never run. Failover rules: two probes must agree, never remove the last DNS record.
 
 ## Workflow
 

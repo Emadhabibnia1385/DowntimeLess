@@ -181,6 +181,17 @@ Owner-only (session, never an API key). User-facing description in Persian: `doc
   runs a checklist and posts one Telegram report; `ai_messages` keeps the chat, tool results stay on the master, the key is
   redacted before storage. The bot's `/agent` (or its button) opens a chat; plain private text goes to the agent until `/stop`.
 
+- **SSH operator** (`master/app/features/ssh/`, `ai/operate.py`, `ai/commands.py`): one ed25519 key per workspace, the private half
+  sealed by `vault.py` and never returned. The agent (0.3.7) puts the public half in root's `authorized_keys` and reports the sshd
+  port and host keys, which are pinned (`StrictHostKeyChecking yes`); the master then connects directly, or through a server that
+  already answers (`ssh_via`). Only `agent_managed = 1` and level `full`; only the owner's session installs or removes it.
+  `ssh_read` runs commands `commands.reads_only` recognises; output is redacted. `change_server` stores the command, a check and a
+  rollback in `ai_actions`, arms the rollback on the server with `systemd-run`, runs the change, then checks over a new connection:
+  passed → timer stopped, failed → rolled back, unreachable → the timer undoes it. `change_dns` goes through the Cloudflare page's
+  service. `ai_settings.mode`: `ask` (every change waits), `order` (default: what the owner orders in a chat runs), `auto` (scheduled
+  checks may fix too). Deletions, stopped services, piped installers and changes with no rollback always wait for the owner's click;
+  an admin's always wait and only the owner approves them. `{{secret:name}}` is filled in on the master, so the model never sees the value.
+
 ## Reports and the AI briefing (`master/app/features/reports/`)
 
 Everything is computed on the master from data it already holds, so an assistant reads one document instead of gathering

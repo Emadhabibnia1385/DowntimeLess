@@ -16,5 +16,6 @@ export * from "./overview/overview.zod";
 export * from "./reports/reports.zod";
 export * from "./servers/servers.zod";
 export * from "./settings/settings.zod";
+export * from "./ssh/ssh.zod";
 export * from "./telegram/telegram.zod";
 export * from "./uptime/uptime.zod";

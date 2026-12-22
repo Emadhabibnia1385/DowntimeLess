@@ -2,6 +2,7 @@ import { Button, Modal } from "@nyxon/nasim";
 import { useState } from "react";
 import type { ServerCreated } from "@/api/generated/model";
 import { useServersCreate } from "@/api/generated/servers/servers";
+import { useRole } from "@/features/auth";
 import { useRefreshAll } from "@/shared/useRefreshAll";
 import { t } from "@/strings";
 import { NO_CATEGORY, toServerPayload } from "../lib/category";
@@ -18,6 +19,7 @@ export function AddServerDialog({
 }) {
 	const [created, setCreated] = useState<ServerCreated | null>(null);
 	const refresh = useRefreshAll();
+	const isOwner = useRole() === "owner";
 	const create = useServersCreate({
 		mutation: {
 			onSuccess: (result) => {
@@ -52,10 +54,16 @@ export function AddServerDialog({
 						role: "exit",
 						ports: "",
 						note: "",
+						ssh_access: isOwner,
 					}}
+					withSsh={isOwner}
 					submitLabel={t.servers.create}
 					error={create.error}
-					onSubmit={(values) => create.mutate({ data: toServerPayload(values) })}
+					onSubmit={(values) =>
+						create.mutate({
+							data: { ...toServerPayload(values), ssh_access: isOwner && !!values.ssh_access },
+						})
+					}
 				/>
 			)}
 		</Modal>

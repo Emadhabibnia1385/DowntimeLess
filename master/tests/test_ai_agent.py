@@ -19,7 +19,7 @@ def credential(owner, kind="anthropic", label="claude"):
 
 
 def settings(owner, **over):
-    body = {"credential_id": None, "schedule_on": False, "interval_s": 3600, "checklist": ["issues"], "auto_apply": False,
+    body = {"mode": "ask", "credential_id": None, "schedule_on": False, "interval_s": 3600, "checklist": ["issues"], "auto_apply": False,
             "auto_kinds": [], "telegram_report": True, **over}
     return owner.put("/api/v1/ai/settings", json=body)
 

@@ -14,6 +14,7 @@ from ..servers import events
 from ..servers.service import swap_pct
 from ..overview import probes as probes_svc
 from ..reports import events as changelog
+from ..ssh import service as ssh_service
 from .peers import workspace_peers
 from .schemas import EnrollRequest, EnrollResult, Report, ReportResult
 
@@ -84,6 +85,9 @@ def report(body: Report, x_agent_key: str = Header(default=""), db: sqlite3.Conn
         log.exception("probes of server %d failed", sid)
     for j in body.jobs_done:
         changelog.job_done(db, server, j.id, j.status)
+        kind = db.execute("SELECT kind FROM jobs WHERE id=? AND server_id=? AND status='sent'", (j.id, sid)).fetchone()  # ws: agent_server - only its own jobs
+        if kind and kind["kind"] in ssh_service.JOB_KINDS:
+            ssh_service.job_done(db, server, kind["kind"], j.status, j.result, j.error)
         db.execute(  # ws: agent_server - only its own jobs
             "UPDATE jobs SET status=?, result=?, error=?, done_at=? WHERE id=? AND server_id=?",
             (j.status if j.status in ("ok", "error", "rejected") else "error", json.dumps(j.result) if j.result is not None else None, j.error, now, j.id, sid),

@@ -29,8 +29,10 @@ def list_servers(_: Actor = Depends(require("viewer")), ws: int = Depends(curren
 
 
 @router.post("", response_model=ServerCreated, status_code=201, operation_id="servers_create")
-def create_server(body: ServerCreate, _: Actor = Depends(require("admin")), ws: int = Depends(current_workspace),
+def create_server(body: ServerCreate, actor: Actor = Depends(require("admin")), ws: int = Depends(current_workspace),
                   db: sqlite3.Connection = Depends(get_db)):
+    if body.ssh_access and (actor.role != "owner" or actor.via != "session"):
+        raise DLError("ssh.owner_only")
     if db.execute("SELECT COUNT(*) FROM servers WHERE workspace_id=?", (ws,)).fetchone()[0] >= server_cap(db, ws):
         raise DLError("server.limit")
     ports, note = svc.clean_ports(body.ports), svc.clean_note(body.note)
@@ -42,6 +44,8 @@ def create_server(body: ServerCreate, _: Actor = Depends(require("admin")), ws: 
         (ws, body.name, body.alias, cols["role"], cols["panel_only"], _category(db, ws, body.category_id), digest(token), int(time.time()),
          ports, note),
     )
+    if body.ssh_access:
+        db.execute("UPDATE servers SET ssh_state='wanted' WHERE id=? AND workspace_id=?", (cur.lastrowid, ws))
     changelog.record(db, ws, "server_added", "%s (%s)" % (body.name, body.role), cur.lastrowid, {"role": body.role})
     return {"server": svc.server_out(server_row(db, ws, cur.lastrowid)), "install_command": svc.install_command(token)}
 

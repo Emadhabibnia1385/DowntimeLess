@@ -17,6 +17,7 @@ import {
 	useAiListConversations,
 	useAiSendMessage,
 	useAiStartConversation,
+	useAiStopConversation,
 } from "@/api/generated/ai/ai";
 import type { MessageOut } from "@/api/generated/model";
 import { errorMessage } from "@/api/transport";
@@ -149,6 +150,15 @@ function Thread({
 			onError,
 		},
 	});
+	const stop = useAiStopConversation({
+		mutation: {
+			onSuccess: () => {
+				toast.info(c.stopping);
+				void detail.refetch();
+			},
+			onError,
+		},
+	});
 	const data = detail.data;
 	const running = data?.conversation.status === "running";
 	const busy = start.isPending || send.isPending || running;
@@ -173,7 +183,16 @@ function Thread({
 						running ? <StatusChip size="sm" tone="info" label={STATUSES.running} /> : undefined
 					}
 					actions={
-						cid !== null ? (
+						cid !== null && running ? (
+							<Button
+								size="sm"
+								variant="secondary"
+								isPending={stop.isPending}
+								onPress={() => stop.mutate({ cid })}
+							>
+								{c.stop}
+							</Button>
+						) : cid !== null ? (
 							<Button size="sm" variant="ghost" onPress={() => setDeleting(true)}>
 								{c.deleteChat}
 							</Button>
