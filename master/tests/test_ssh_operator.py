@@ -2,6 +2,7 @@
 import base64
 import json
 import threading
+import time
 
 import pytest
 
@@ -163,6 +164,11 @@ def test_a_closed_relay_is_reached_through_its_neighbour(owner, monkeypatch):
     ssh_service.tick()
     row = connect().execute("SELECT * FROM servers WHERE id=?", (far,)).fetchone()
     assert row["ssh_state"] == "ok" and row["ssh_via"] == near
+    connect().execute("UPDATE servers SET ssh_state='failed', ssh_error='unreachable', ssh_via=NULL WHERE id=?", (far,))
+    ssh_service.tick()
+    assert connect().execute("SELECT ssh_state FROM servers WHERE id=?", (far,)).fetchone()[0] == "failed"
+    ssh_service.tick(int(time.time()) + ssh_service.RETRY_S + 5)
+    assert connect().execute("SELECT ssh_state FROM servers WHERE id=?", (far,)).fetchone()[0] == "ok"
 
 
 def test_ssh_access_on_a_new_server_and_who_may_ask(owner, tg):

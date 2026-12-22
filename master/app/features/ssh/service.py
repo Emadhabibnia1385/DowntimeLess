@@ -15,6 +15,7 @@ from . import client
 log = logging.getLogger("dl.ssh")
 MIN_AGENT = (0, 3, 7)
 STALE_S = 900  # a key job with no answer after this long counts as failed
+RETRY_S = 900  # a server that did not answer is tried again by itself
 UPDATE_WAIT_S = 300  # a finished update needs a restart and a report before its new version shows
 RETEST_S = 6 * 3600
 MAX_JUMPS = 4
@@ -172,8 +173,9 @@ def tick(now: Optional[int] = None) -> None:
             db.execute("UPDATE jobs SET status='error', error='no result from the agent', done_at=? WHERE server_id=? AND kind IN (?,?) "  # ws: caller_row - the server just read
                        "AND status IN ('queued','sent')", (now, row["id"], *JOB_KINDS))
             _set(db, row["workspace_id"], row["id"], "failed", "agent_silent")
-        due = db.execute("SELECT * FROM servers WHERE ssh_state='testing' OR (ssh_state='ok' AND ssh_checked<?) ORDER BY ssh_state DESC, id",  # ws: retention - every workspace's queue
-                         (now - RETEST_S,)).fetchall()
+        due = db.execute("SELECT * FROM servers WHERE ssh_state='testing' OR (ssh_state='ok' AND ssh_checked<?) "  # ws: retention - every workspace's queue
+                         "OR (ssh_state='failed' AND ssh_error IN ('unreachable','timeout') AND ssh_checked<?) ORDER BY ssh_state DESC, id",  # ws: retention - every workspace's queue
+                         (now - RETEST_S, now - RETRY_S)).fetchall()
         direct_failed = []
         for row in due:
             if not test(db, row["workspace_id"], row):
