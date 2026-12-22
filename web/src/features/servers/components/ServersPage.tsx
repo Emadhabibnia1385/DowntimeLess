@@ -11,9 +11,9 @@ import { type ReactNode, useMemo, useState } from "react";
 import type { ServerOut } from "@/api/generated/model";
 import { useCanManage } from "@/features/auth";
 import { CategoryManager, useCategories } from "@/features/categories";
-import { AddIcon, ArrowDownIcon, ArrowUpIcon } from "@/shared/icons";
+import { AddIcon } from "@/shared/icons";
 import { useDocumentTitle } from "@/shared/useDocumentTitle";
-import { formatNumber, formatPercent, t } from "@/strings";
+import { formatNumber, t } from "@/strings";
 import { useServers } from "../api";
 
 import {
@@ -23,42 +23,19 @@ import {
 	type SortState,
 	sortServers,
 } from "../lib/sort";
+import { percent } from "../lib/figures";
 import { displayName, roleLabel, statusLabel } from "../lib/status";
 import { cpuUsage, diskUsage, ramUsage, type Usage } from "../lib/usage";
 import { AddServerDialog } from "./AddServerDialog";
 import { useUptimeFleet } from "@/api/generated/uptime/uptime";
 import { FleetBars } from "@/features/uptime";
+import { ServerCard } from "./ServerCard";
 import { ServerNameCell } from "./ServerNameCell";
 import { ServerRowActions } from "./ServerRowActions";
 import { ServerStatusChip } from "./ServerStatusChip";
+import { TrafficCell } from "./ServerTraffic";
 import { PlainHeader, SortHeader } from "./SortHeader";
 import { UpdateAllAgentsButton } from "./UpdateAllAgentsButton";
-
-const percent = (value: number | null | undefined) =>
-	value == null ? t.common.none : formatPercent(value);
-const rate = (value: number | null | undefined) =>
-	value == null ? t.common.none : formatNumber(Math.round(value / 1_000_000));
-
-// Download and upload side by side, then "=" and their sum.
-function TrafficCell({ rx, tx }: { rx: number | null | undefined; tx: number | null | undefined }) {
-	if (rx == null && tx == null) return t.common.none;
-	return (
-		<div className="flex items-center justify-center gap-2 whitespace-nowrap">
-			<span title={t.servers.download} className="inline-flex items-center gap-0.5">
-				<ArrowDownIcon aria-hidden className="size-3.5 text-muted" />
-				{rate(rx)}
-			</span>
-			<span title={t.servers.upload} className="inline-flex items-center gap-0.5">
-				<ArrowUpIcon aria-hidden className="size-3.5 text-muted" />
-				{rate(tx)}
-			</span>
-			<span className="inline-flex items-center gap-1 font-semibold">
-				<span aria-hidden>=</span>
-				{rate((rx ?? 0) + (tx ?? 0))}
-			</span>
-		</div>
-	);
-}
 
 // A level as its percent with, under it, what that means in cores or gigabytes.
 const usageCell = (usage: Usage | null): ReactNode =>
@@ -184,12 +161,14 @@ export function ServersPage() {
 	const columnDefs: DataColumn<ServerOut>[] = [
 		{
 			id: "name",
+			priority: "high",
 			header: head(t.servers.name, "name", "asc"),
 			isRowHeader: true,
 			cell: (server) => <ServerNameCell server={server} />,
 		},
 		{
 			id: "status",
+			priority: "high",
 			header: head(t.servers.status, "status", "asc"),
 			cell: (server) => (
 				<div className="flex flex-col items-center gap-1">
@@ -204,36 +183,43 @@ export function ServersPage() {
 		},
 		{
 			id: "cpu",
+			priority: "high",
 			header: head(t.servers.cpu, "cpu"),
 			cell: (s) => usageCell(cpuUsage(s.latest)),
 		},
 		{
 			id: "ram",
+			priority: "high",
 			header: head(t.servers.ram, "ram"),
 			cell: (s) => usageCell(ramUsage(s.latest)),
 		},
 		{
 			id: "disk",
+			priority: "high",
 			header: head(t.servers.disk, "disk"),
 			cell: (s) => usageCell(diskUsage(s.latest)),
 		},
 		{
 			id: "steal",
+			priority: "low",
 			header: head(t.servers.steal, "steal"),
 			cell: (s) => percent(s.latest.steal_pct),
 		},
 		{
 			id: "uptime",
+			priority: "medium",
 			header: <PlainHeader label={t.uptime.list} help={t.uptime.fleetHint} />,
 			cell: (s) => <FleetBars row={uptime.get(s.id)} name={displayName(s)} />,
 		},
 		{
 			id: "traffic",
+			priority: "high",
 			header: head(t.servers.bandwidth, "bandwidth", "desc", t.servers.mbps),
 			cell: (s) => <TrafficCell rx={s.latest.rx_bps} tx={s.latest.tx_bps} />,
 		},
 		{
 			id: "retrans",
+			priority: "low",
 			header: head(t.servers.retrans, "retrans"),
 			cell: (s) => percent(s.latest.tcp_retrans_pct),
 		},
@@ -249,7 +235,7 @@ export function ServersPage() {
 			: []),
 	];
 	// every title and cell reads from the middle
-	const columns = columnDefs.map((column) => ({ ...column, className: "text-center" }));
+	const columns = columnDefs.map((column) => ({ ...column, className: "px-2 text-center" }));
 	return (
 		<div className="flex flex-col gap-6">
 			<PageHeader
@@ -324,61 +310,19 @@ export function ServersPage() {
 			{mobile && rows.length > 0 && !servers.isError ? (
 				<ul aria-label={t.servers.tableLabel} className="grid gap-3 sm:grid-cols-2">
 					{rows.map((server) => (
-						<li key={server.id} className="min-w-0 rounded-xl border border-border bg-surface p-3">
-							<div className="flex items-start justify-between gap-2">
-								<ServerNameCell server={server} />
-								<ServerStatusChip status={server.status} />
-							</div>
-							<dl className="my-3 grid grid-cols-3 gap-1 rounded-lg bg-surface-secondary py-2 text-center text-sm">
-								{[
-									[t.servers.cpu, server.latest.cpu_pct],
-									[t.servers.ram, server.latest.ram_pct],
-									[t.servers.disk, server.latest.disk_pct],
-								].map(([name, value]) => (
-									<div key={name}>
-										<dt className="text-muted">{name}</dt>
-										<dd className="font-semibold">
-											{typeof value === "number" && server.status === "online"
-												? formatPercent(value)
-												: t.common.none}
-										</dd>
-									</div>
-								))}
-							</dl>
-							<FleetBars row={uptime.get(server.id)} name={displayName(server)} />
-							<details>
-								<summary className="cursor-pointer py-2 text-sm text-accent-soft-foreground">
-									{t.servers.expand}
-								</summary>
-								<p className="text-sm">
-									{[roleLabel(server.role), names.get(server.category_id ?? -1)]
-										.filter(Boolean)
-										.join(" · ")}
-								</p>
-								{[cpuUsage(server.latest), ramUsage(server.latest), diskUsage(server.latest)].map(
-									(usage, i) =>
-										usage?.detail ? (
-											<p className="text-sm" key={i}>
-												{[t.servers.cpu, t.servers.ram, t.servers.disk][i]} · {usage.detail}
-											</p>
-										) : null,
-								)}
-								<p className="my-2 text-sm">
-									{t.servers.bandwidth} · {t.servers.mbps}
-								</p>
-								<TrafficCell rx={server.latest.rx_bps} tx={server.latest.tx_bps} />
-								<p className="my-2 text-sm">
-									{t.servers.steal} {percent(server.latest.steal_pct)} · {t.servers.retrans}{" "}
-									{percent(server.latest.tcp_retrans_pct)}
-								</p>
-								{canManage ? <ServerRowActions server={server} /> : null}
-							</details>
-						</li>
+						<ServerCard
+							key={server.id}
+							server={server}
+							uptime={uptime.get(server.id)}
+							category={names.get(server.category_id ?? -1)}
+							canManage={canManage}
+						/>
 					))}
 				</ul>
 			) : (
 				<DataTable
 					cards="md"
+					fit="drop"
 					ariaLabel={t.servers.tableLabel}
 					columns={columns}
 					rows={rows}
