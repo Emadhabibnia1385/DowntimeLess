@@ -11,7 +11,7 @@ NOT_FOUND = {"server.not_found", "category.not_found", "key.not_found", "channel
              "member.not_found", "issue.not_found", "ack.not_found", "member.invite_not_found", "credential.not_found",
              "rule.not_found", "group.not_found", "approval.not_found", "bgp.ip_not_found", "bgp.line_not_found",
              "ai.conversation_not_found", "ai.action_not_found",
-             "cloudflare.log_not_found"}
+             "cloudflare.log_not_found", "datapath.not_found"}
 
 
 @pytest.fixture
@@ -58,6 +58,11 @@ def requests_into_b(w):
         ("POST", "/api/v1/automation/rules/{rid}/release"): ("POST", "/api/v1/automation/rules/%d/release" % b["rule"], None, "nf"),
         ("POST", "/api/v1/automation/rules/{rid}/ack"): ("POST", "/api/v1/automation/rules/%d/ack" % b["rule"], None, "nf"),
         ("GET", "/api/v1/automation/groups"): ("GET", "/api/v1/automation/groups", None, "list"),
+        ("GET", "/api/v1/automation/datapath"): ("GET", "/api/v1/automation/datapath", None, "list"),
+        ("POST", "/api/v1/automation/datapath/sources"): ("POST", "/api/v1/automation/datapath/sources",
+                                                          {"label": "x", "secret": "not a link"}, (422, "datapath.invalid")),
+        ("DELETE", "/api/v1/automation/datapath/sources/{sid}"): ("DELETE", "/api/v1/automation/datapath/sources/%d" % b["dp_source"],
+                                                                  None, "nf"),
         ("GET", "/api/v1/automation/groups/routes"): ("GET", "/api/v1/automation/groups/routes", None, "list"),
         ("POST", "/api/v1/automation/groups/preview"): ("POST", "/api/v1/automation/groups/preview", group_body, "nf"),
         ("POST", "/api/v1/automation/groups"): ("POST", "/api/v1/automation/groups", group_body, "nf"),

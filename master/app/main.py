@@ -23,6 +23,8 @@ from .features.categories.router import router as categories_router
 from .features.checks.router import router as checks_router
 from .features.cloudflare.router import router as cloudflare_router
 from .features.credentials.router import router as credentials_router
+from .features.datapath import service as datapath_service
+from .features.datapath.router import router as datapath_router
 from .features.failover_groups.router import router as groups_router
 from .features.keys.router import router as keys_router
 from .features.members.router import router as members_router
@@ -88,6 +90,7 @@ async def lifespan(app: FastAPI):
     threading.Thread(target=ai_runner.run_forever, args=(app, stop), daemon=True).start()
     threading.Thread(target=ssh_service.run_forever, args=(app, stop), daemon=True).start()
     threading.Thread(target=fleet_table.run, args=(app, stop), daemon=True).start()
+    threading.Thread(target=datapath_service.run, args=(app, stop), daemon=True).start()
     yield
     stop.set()
 
@@ -98,6 +101,7 @@ def create_app() -> FastAPI:
     app.add_exception_handler(DLError, dl_error_handler)
     app.include_router(assistant_router, prefix="/api/v1")
     app.include_router(groups_router, prefix="/api/v1")
+    app.include_router(datapath_router, prefix="/api/v1")
     app.include_router(automation.router, prefix="/api/v1")
     app.include_router(credentials_router, prefix="/api/v1")
     app.include_router(ai_router, prefix="/api/v1")

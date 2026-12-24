@@ -112,6 +112,7 @@ def server_out(row: sqlite3.Row) -> Dict[str, Any]:
         "quota_gb": row["quota_gb"], "quota_reset_day": row["quota_reset_day"],
         "count_upload": bool(row["count_upload"]),
         "agent_managed": bool(row["agent_managed"]) if "agent_managed" in row.keys() else True,
+        "datapath_on": bool(row["datapath_on"]) if "datapath_on" in row.keys() else False,
         "ports": row["ports"], "note": row["note"],
         "latest": latest_of(row),
         "system": system_of(row),

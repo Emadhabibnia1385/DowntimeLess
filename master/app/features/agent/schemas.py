@@ -61,5 +61,6 @@ class ReportResult(BaseModel):
     permission: str
     ping_targets: List[PingTarget]
     probe_targets: List[ProbeTarget] = []  # agent 0.3.2+; older agents ignore it
+    datapath: Dict[str, Any] = {}  # agent 0.3.8+: the relay's data-path test plan; older agents ignore it
     peers: List[str] = []  # agent 0.3.3+: the workspace's other servers, named in path quality rows
     jobs: List[JobToRun]

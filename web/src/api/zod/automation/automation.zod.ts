@@ -212,11 +212,102 @@ export const AutomationDecideResponse = zod.object({
 });
 
 /**
+ * @summary Datapath Status
+ */
+export const AutomationDatapathStatusHeader = zod.object({
+	authorization: zod.union([zod.string(), zod.null()]).optional(),
+});
+
+export const AutomationDatapathStatusResponse = zod.object({
+	groups: zod.int(),
+	matched_groups: zod.int(),
+	members: zod.array(
+		zod.object({
+			errors: zod.array(zod.string()),
+			group: zod.string(),
+			group_id: zod.int(),
+			mbps: zod.union([zod.number(), zod.null()]).optional(),
+			name: zod.string(),
+			position: zod.int(),
+			relays: zod.int(),
+			server_id: zod.int(),
+			state: zod.string(),
+			tests: zod.int(),
+		}),
+	),
+	sources: zod.array(
+		zod.object({
+			configs: zod.int(),
+			created: zod.int(),
+			error: zod.string(),
+			fetched: zod.int(),
+			hint: zod.string(),
+			id: zod.int(),
+			label: zod.string(),
+			updated: zod.int(),
+		}),
+	),
+	testers: zod.array(
+		zod.object({
+			name: zod.string(),
+			online: zod.boolean(),
+			server_id: zod.int(),
+		}),
+	),
+});
+
+/**
+ * @summary Datapath Source Add
+ */
+export const AutomationDatapathSourceAddHeader = zod.object({
+	authorization: zod.union([zod.string(), zod.null()]).optional(),
+});
+
+export const automationDatapathSourceAddBodyLabelMax = 64;
+
+export const automationDatapathSourceAddBodySecretMin = 8;
+export const automationDatapathSourceAddBodySecretMax = 2048;
+
+export const AutomationDatapathSourceAddBody = zod.object({
+	label: zod.string().min(1).max(automationDatapathSourceAddBodyLabelMax),
+	secret: zod
+		.string()
+		.min(automationDatapathSourceAddBodySecretMin)
+		.max(automationDatapathSourceAddBodySecretMax),
+});
+
+export const AutomationDatapathSourceAddResponse = zod.object({
+	configs: zod.int(),
+	created: zod.int(),
+	error: zod.string(),
+	fetched: zod.int(),
+	hint: zod.string(),
+	id: zod.int(),
+	label: zod.string(),
+	updated: zod.int(),
+});
+
+/**
+ * @summary Datapath Source Delete
+ */
+export const AutomationDatapathSourceDeleteParams = zod.object({
+	sid: zod.int(),
+});
+
+export const AutomationDatapathSourceDeleteHeader = zod.object({
+	authorization: zod.union([zod.string(), zod.null()]).optional(),
+});
+
+export const AutomationDatapathSourceDeleteResponse = zod.void();
+
+/**
  * @summary Groups List
  */
 export const AutomationGroupsListHeader = zod.object({
 	authorization: zod.union([zod.string(), zod.null()]).optional(),
 });
+
+export const automationGroupsListResponseGroupsItemMembersItemDataDefault = `unknown`;
 
 export const AutomationGroupsListResponse = zod.object({
 	back_choices: zod.array(zod.int()),
@@ -249,6 +340,7 @@ export const AutomationGroupsListResponse = zod.object({
 			members: zod.array(
 				zod.object({
 					address: zod.string(),
+					data: zod.string().default(automationGroupsListResponseGroupsItemMembersItemDataDefault),
 					health: zod.string(),
 					name: zod.string(),
 					position: zod.int(),
@@ -313,6 +405,8 @@ export const AutomationGroupsCreateBody = zod.object({
 	zone_id: zod.string().max(automationGroupsCreateBodyZoneIdMax),
 });
 
+export const automationGroupsCreateResponseMembersItemDataDefault = `unknown`;
+
 export const AutomationGroupsCreateResponse = zod.object({
 	back_after_s: zod.int(),
 	backup_server_ids: zod.array(zod.int()),
@@ -340,6 +434,7 @@ export const AutomationGroupsCreateResponse = zod.object({
 	members: zod.array(
 		zod.object({
 			address: zod.string(),
+			data: zod.string().default(automationGroupsCreateResponseMembersItemDataDefault),
 			health: zod.string(),
 			name: zod.string(),
 			position: zod.int(),
@@ -404,11 +499,14 @@ export const AutomationGroupsPreviewBody = zod.object({
 	zone_id: zod.string().max(automationGroupsPreviewBodyZoneIdMax),
 });
 
+export const automationGroupsPreviewResponseMembersItemDataDefault = `unknown`;
+
 export const AutomationGroupsPreviewResponse = zod.object({
 	current_server_id: zod.union([zod.int(), zod.null()]).optional(),
 	members: zod.array(
 		zod.object({
 			address: zod.string(),
+			data: zod.string().default(automationGroupsPreviewResponseMembersItemDataDefault),
 			health: zod.string(),
 			name: zod.string(),
 			position: zod.int(),
@@ -544,6 +642,8 @@ export const AutomationGroupsUpdateBody = zod.object({
 	zone_id: zod.string().max(automationGroupsUpdateBodyZoneIdMax),
 });
 
+export const automationGroupsUpdateResponseMembersItemDataDefault = `unknown`;
+
 export const AutomationGroupsUpdateResponse = zod.object({
 	back_after_s: zod.int(),
 	backup_server_ids: zod.array(zod.int()),
@@ -571,6 +671,7 @@ export const AutomationGroupsUpdateResponse = zod.object({
 	members: zod.array(
 		zod.object({
 			address: zod.string(),
+			data: zod.string().default(automationGroupsUpdateResponseMembersItemDataDefault),
 			health: zod.string(),
 			name: zod.string(),
 			position: zod.int(),

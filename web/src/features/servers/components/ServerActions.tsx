@@ -47,6 +47,7 @@ export function ServerActions({ server }: { server: ServerOut }) {
 		quota_reset_day: server.quota_reset_day ?? undefined,
 		count_upload: server.count_upload !== false,
 		agent_managed: server.agent_managed !== false,
+		datapath_on: server.datapath_on === true,
 		ports: (server.ports ?? "").split(",").filter(Boolean).join(", "),
 		note: server.note ?? "",
 		role: (ROLES.includes(server.role) ? server.role : "other") as ServerFormValues["role"],

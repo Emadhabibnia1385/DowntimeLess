@@ -24,6 +24,8 @@ from ...automation import name_lock, recipients
 from ...errors import DLError
 from ...workspaces import member_role, server_row
 from ..credentials import service as credentials
+from ..datapath import service as datapath
+from ..settings.router import thresholds
 
 log = logging.getLogger("dl.groups")
 MAX_GROUPS = 20
@@ -121,7 +123,8 @@ def _members(db: sqlite3.Connection, ws: int, ids: List[int], record_type: str, 
         s = server_row(db, ws, sid)
         out.append({"server_id": sid, "name": s["alias"] or s["name"], "position": pos, "role": s["role"],
                     "address": address_of(db, ws, s, record_type) or "",
-                    "health": state.get("health", {}).get(str(sid), "unknown")})
+                    "health": state.get("health", {}).get(str(sid), "unknown"),
+                    "data": state.get("data", {}).get(str(sid), "unknown")})
     return out
 
 
@@ -338,13 +341,26 @@ def evaluate(db: sqlite3.Connection, ws: int, g: sqlite3.Row, token: str, now: i
             state.pop("intent")
     if content != state.get("current") or content not in by_addr:
         return done("conflict")  # someone else changed the record: never fight a person
+    th = thresholds(db, ws)
+    data = state.setdefault("data", {})
     for m in members:
-        _track(state, m["server_id"], failover.verdict(db, ws, m["address"], g["port"], now, spacing(g["down_after_s"])), now)
+        tcp = failover.verdict(db, ws, m["address"], g["port"], now, spacing(g["down_after_s"]))
+        h = datapath.health(db, g["id"], m["server_id"], now, th["dp_min_mbps"])
+        data[str(m["server_id"])] = h["state"]
+        if th["dp_switch"] and tcp == "up" and h["state"] == "bad" and h["relays"] >= 2:
+            tcp = "down"  # the owner chose it: a server two relays see carrying no data is down for its record
+        _track(state, m["server_id"], tcp, now)
     main, active = members[0], by_addr[content]
+
+    def best(pool: List[Dict[str, Any]]) -> Optional[Dict[str, Any]]:
+        """The first healthy server by data path (working, untested, slow, dead), then by its place in the group."""
+        up = [m for m in pool if state["health"].get(str(m["server_id"])) == "up"]
+        return min(up, key=lambda m: (datapath.RANK.get(data.get(str(m["server_id"]), "unknown"), 1), m["position"]), default=None)
+
     target, why = None, ""
     if active is main:
         if _held(state, main["server_id"], "down", g["down_after_s"], now):
-            target = next((m for m in members[1:] if state["health"].get(str(m["server_id"])) == "up"), None)
+            target = best(members[1:])
             why = "main_down"
             if not target:
                 return done("no_backup")
@@ -356,7 +372,7 @@ def evaluate(db: sqlite3.Connection, ws: int, g: sqlite3.Row, token: str, now: i
         if g["switch_back"] and _held(state, main["server_id"], "up", g["back_after_s"], now):
             target, why = main, "main_back"
         elif _held(state, active["server_id"], "down", g["down_after_s"], now):
-            target = next((m for m in members if m is not active and state["health"].get(str(m["server_id"])) == "up"), None)
+            target = best([m for m in members if m is not active])
             why = "active_down"
             if not target:
                 return done("no_backup")

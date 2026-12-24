@@ -28,3 +28,12 @@ export const edgeTone = (state: string): Tone =>
 			: state === "broken" || state === "down"
 				? "danger"
 				: "neutral";
+
+export const dataTone = (state: string): Tone =>
+	state === "good"
+		? "success"
+		: state === "weak"
+			? "warning"
+			: state === "bad"
+				? "danger"
+				: "neutral";

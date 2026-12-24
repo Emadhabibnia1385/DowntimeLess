@@ -2917,6 +2917,118 @@
         "title": "DailyOut",
         "type": "object"
       },
+      "DatapathOut": {
+        "properties": {
+          "groups": {
+            "title": "Groups",
+            "type": "integer"
+          },
+          "matched_groups": {
+            "title": "Matched Groups",
+            "type": "integer"
+          },
+          "members": {
+            "items": {
+              "$ref": "#/components/schemas/MemberHealth"
+            },
+            "title": "Members",
+            "type": "array"
+          },
+          "sources": {
+            "items": {
+              "$ref": "#/components/schemas/DatapathSourceOut"
+            },
+            "title": "Sources",
+            "type": "array"
+          },
+          "testers": {
+            "items": {
+              "$ref": "#/components/schemas/Tester"
+            },
+            "title": "Testers",
+            "type": "array"
+          }
+        },
+        "required": [
+          "sources",
+          "testers",
+          "members",
+          "matched_groups",
+          "groups"
+        ],
+        "title": "DatapathOut",
+        "type": "object"
+      },
+      "DatapathSourceIn": {
+        "properties": {
+          "label": {
+            "maxLength": 64,
+            "minLength": 1,
+            "title": "Label",
+            "type": "string"
+          },
+          "secret": {
+            "maxLength": 2048,
+            "minLength": 8,
+            "title": "Secret",
+            "type": "string"
+          }
+        },
+        "required": [
+          "label",
+          "secret"
+        ],
+        "title": "DatapathSourceIn",
+        "type": "object"
+      },
+      "DatapathSourceOut": {
+        "properties": {
+          "configs": {
+            "title": "Configs",
+            "type": "integer"
+          },
+          "created": {
+            "title": "Created",
+            "type": "integer"
+          },
+          "error": {
+            "title": "Error",
+            "type": "string"
+          },
+          "fetched": {
+            "title": "Fetched",
+            "type": "integer"
+          },
+          "hint": {
+            "title": "Hint",
+            "type": "string"
+          },
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "label": {
+            "title": "Label",
+            "type": "string"
+          },
+          "updated": {
+            "title": "Updated",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "id",
+          "label",
+          "hint",
+          "created",
+          "updated",
+          "configs",
+          "fetched",
+          "error"
+        ],
+        "title": "DatapathSourceOut",
+        "type": "object"
+      },
       "Decision": {
         "properties": {
           "decision": {
@@ -3722,6 +3834,11 @@
         "properties": {
           "address": {
             "title": "Address",
+            "type": "string"
+          },
+          "data": {
+            "default": "unknown",
+            "title": "Data",
             "type": "string"
           },
           "health": {
@@ -6771,6 +6888,73 @@
         "title": "MemberCreate",
         "type": "object"
       },
+      "MemberHealth": {
+        "properties": {
+          "errors": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Errors",
+            "type": "array"
+          },
+          "group": {
+            "title": "Group",
+            "type": "string"
+          },
+          "group_id": {
+            "title": "Group Id",
+            "type": "integer"
+          },
+          "mbps": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Mbps"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "position": {
+            "title": "Position",
+            "type": "integer"
+          },
+          "relays": {
+            "title": "Relays",
+            "type": "integer"
+          },
+          "server_id": {
+            "title": "Server Id",
+            "type": "integer"
+          },
+          "state": {
+            "title": "State",
+            "type": "string"
+          },
+          "tests": {
+            "title": "Tests",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "group_id",
+          "group",
+          "server_id",
+          "name",
+          "position",
+          "state",
+          "relays",
+          "tests",
+          "errors"
+        ],
+        "title": "MemberHealth",
+        "type": "object"
+      },
       "MemberOut": {
         "properties": {
           "added_at": {
@@ -8604,6 +8788,12 @@
       },
       "ReportResult": {
         "properties": {
+          "datapath": {
+            "additionalProperties": true,
+            "default": {},
+            "title": "Datapath",
+            "type": "object"
+          },
           "interval_s": {
             "title": "Interval S",
             "type": "integer"
@@ -9333,6 +9523,11 @@
             ],
             "title": "Country"
           },
+          "datapath_on": {
+            "default": false,
+            "title": "Datapath On",
+            "type": "boolean"
+          },
           "hostname": {
             "anyOf": [
               {
@@ -9502,6 +9697,17 @@
               }
             ],
             "title": "Count Upload"
+          },
+          "datapath_on": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Datapath On"
           },
           "name": {
             "anyOf": [
@@ -10066,6 +10272,29 @@
         "title": "SystemInfo",
         "type": "object"
       },
+      "Tester": {
+        "properties": {
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "online": {
+            "title": "Online",
+            "type": "boolean"
+          },
+          "server_id": {
+            "title": "Server Id",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "server_id",
+          "name",
+          "online"
+        ],
+        "title": "Tester",
+        "type": "object"
+      },
       "TopIssue": {
         "properties": {
           "active_now": {
@@ -10496,6 +10725,48 @@
           }
         },
         "summary": "Report",
+        "tags": [
+          "agent"
+        ]
+      }
+    },
+    "/api/agent/v1/xray": {
+      "get": {
+        "description": "The pinned test client for relays that run data-path tests; the agent checks the same hash.",
+        "operationId": "agent_xray",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "x-agent-key",
+            "required": false,
+            "schema": {
+              "default": "",
+              "title": "X-Agent-Key",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Xray",
         "tags": [
           "agent"
         ]
@@ -12150,6 +12421,165 @@
           }
         },
         "summary": "Decide Route",
+        "tags": [
+          "automation"
+        ]
+      }
+    },
+    "/api/v1/automation/datapath": {
+      "get": {
+        "operationId": "automation_datapath_status",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "authorization",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DatapathOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Datapath Status",
+        "tags": [
+          "automation"
+        ]
+      }
+    },
+    "/api/v1/automation/datapath/sources": {
+      "post": {
+        "operationId": "automation_datapath_source_add",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "authorization",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DatapathSourceIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DatapathSourceOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Datapath Source Add",
+        "tags": [
+          "automation"
+        ]
+      }
+    },
+    "/api/v1/automation/datapath/sources/{sid}": {
+      "delete": {
+        "operationId": "automation_datapath_source_delete",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "sid",
+            "required": true,
+            "schema": {
+              "title": "Sid",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "header",
+            "name": "authorization",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Datapath Source Delete",
         "tags": [
           "automation"
         ]

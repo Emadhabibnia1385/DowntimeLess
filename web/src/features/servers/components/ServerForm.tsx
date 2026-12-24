@@ -10,7 +10,7 @@ import {
 	TextAreaField,
 	TextField,
 } from "@nyxon/nasim";
-import { type UseFormReturn, useForm } from "react-hook-form";
+import { type UseFormReturn, useForm, useWatch } from "react-hook-form";
 import { z } from "zod";
 import { useBgpMap } from "@/api/generated/bgp/bgp";
 import { errorMessage } from "@/api/transport";
@@ -42,6 +42,7 @@ const schema = z.object({
 		.optional(),
 	count_upload: z.boolean().optional(),
 	agent_managed: z.boolean().optional(),
+	datapath_on: z.boolean().optional(),
 	ssh_access: z.boolean().optional(),
 	ports: z
 		.string()
@@ -86,6 +87,7 @@ export function ServerForm({
 		resolver: zodResolver(schema),
 		defaultValues: defaults,
 	});
+	const role = useWatch({ control: form.control, name: "role" });
 	return (
 		<FormRoot form={form} onSubmit={onSubmit} className="flex flex-col gap-4">
 			<TextField name="name" label={t.servers.name} isRequired maxLength={64} />
@@ -138,6 +140,13 @@ export function ServerForm({
 						label={t.servers.agentManaged}
 						description={t.servers.agentManagedHint}
 					/>
+					{role === "relay" ? (
+						<SwitchField
+							name="datapath_on"
+							label={t.servers.datapathOn}
+							description={t.servers.datapathOnHint}
+						/>
+					) : null}
 				</>
 			) : null}
 			{withSsh ? (

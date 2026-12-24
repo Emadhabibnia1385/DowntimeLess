@@ -17,6 +17,9 @@ DEFAULTS: Dict[str, float] = {
     "ct_max_relay": 65536, "ct_max_exit": 262144, "ct_timeout_max": 43200,
     "inode_warn": 85, "journal_warn_mb": 1024, "ntp_unsynced_min": 10,
     # real-user path quality per relay and exit (agent 0.3.3 ss -Htin), and tunnel health
+    # real data-path tests through the failover-group servers: below this median download a path is weak; dp_switch 1 lets a
+    # main server whose data path is dead from two relays count as down for its groups (off: only TCP decides)
+    "dp_min_mbps": 5, "dp_switch": 0,
     "quality_min_conns": 10, "quality_mb_min": 0.1, "quality_retrans_max": 40, "tunnel_flat_min": 15, "tunnel_log_fails": 5,
 }
 
@@ -28,7 +31,7 @@ RULES = (
     "container_revived", "dnat_missing", "ip_forward_off", "conntrack_limits_reset", "conntrack_drops", "oom_kill", "inode_high",
     "journal_big", "time_unsynced", "reboot_pending_pkgs", "dnat_dead_target", "dnat_unknown_target", "relay_forward_broken",
     "drift_ipset", "drift_dnat", "drift_sysctl", "path_quality_low", "tunnel_unhealthy", "relay_path_matrix", "tunnel_network_event",
-    "reboot_preflight",
+    "reboot_preflight", "datapath_bad", "datapath_weak",
 )
 DEFAULTS.update({"on_" + r: 1 for r in RULES})
 

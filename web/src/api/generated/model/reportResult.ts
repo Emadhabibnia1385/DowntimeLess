@@ -7,8 +7,10 @@
 import type { JobToRun } from "./jobToRun";
 import type { PingTarget } from "./pingTarget";
 import type { ProbeTarget } from "./probeTarget";
+import type { ReportResultDatapath } from "./reportResultDatapath";
 
 export interface ReportResult {
+	datapath?: ReportResultDatapath;
 	interval_s: number;
 	jobs: JobToRun[];
 	peers?: string[];

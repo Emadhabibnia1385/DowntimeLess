@@ -12,6 +12,7 @@ import { useDocumentTitle } from "@/shared/useDocumentTitle";
 import { formatNumber, t } from "@/strings";
 import { ApprovalsPanel } from "./ApprovalsPanel";
 import { CredentialsPanel } from "./CredentialsPanel";
+import { DatapathPanel } from "./DatapathPanel";
 import { GroupsPanel } from "./GroupsPanel";
 import { LogPanel } from "./LogPanel";
 import { RoutesPanel } from "./RoutesPanel";
@@ -19,7 +20,7 @@ import { RulesPanel } from "./RulesPanel";
 
 const c = t.automation;
 const g = t.failoverGroups;
-const TABS = ["rules", "groups", "routes", "approvals", "credentials", "log"] as const;
+const TABS = ["rules", "groups", "datapath", "routes", "approvals", "credentials", "log"] as const;
 type Tab = (typeof TABS)[number];
 const isTab = (id: string): id is Tab => (TABS as readonly string[]).includes(id);
 
@@ -61,6 +62,7 @@ function Shell() {
 						label: g.tab,
 						content: <Loadable query={groups}>{(data) => <GroupsPanel data={data} />}</Loadable>,
 					},
+					{ id: "datapath", label: t.datapath.tab, content: <DatapathPanel /> },
 					{
 						id: "routes",
 						label: g.routesTab,

@@ -70,7 +70,7 @@ def patch_server(server_id: int, body: ServerPatch, _: Actor = Depends(require("
                  db: sqlite3.Connection = Depends(get_db)):
     before = server_row(db, ws, server_id)
     changes = body.model_dump(exclude_none=True)
-    for flag in ("count_upload", "agent_managed"):
+    for flag in ("count_upload", "agent_managed", "datapath_on"):
         if flag in changes:
             changes[flag] = 1 if changes[flag] else 0
     for nullable in ("quota_gb", "quota_reset_day"):  # null clears these; leaving them out keeps them

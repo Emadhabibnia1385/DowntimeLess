@@ -1,0 +1,1 @@
+import{Eo as e,Ra as t,_t as n,tt as r}from"./auth-Bkf-tlAH.js";var i=e();function a({query:e,children:a,skeleton:o=(0,i.jsx)(r,{})}){return e.isPending?o:e.isError?(0,i.jsx)(n,{message:t(e.error),onRetry:()=>void e.refetch()}):a(e.data)}export{a as t};

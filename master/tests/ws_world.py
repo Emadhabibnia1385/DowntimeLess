@@ -152,10 +152,14 @@ def _fill(client, ws, prefix, ips, chat):
     db.execute("INSERT INTO flapping (workspace_id, key, since) VALUES (?,?,?)", (ws, prefix + "-flap", now))
     db.execute("INSERT INTO issue_acks (workspace_id, key, mode, severity, note, created_at) VALUES (?,?,'always','warning',?,?)",
                (ws, "server:%d:disk" % ids[exit_], prefix + "-incident", now))
+    source = db.execute(  # a data-path test source; its sealed blob is never read in these tests
+        "INSERT INTO datapath_sources (workspace_id, label, secret, hint, created) VALUES (?,?,?,?,?)",
+        (ws, prefix + "-dp-source", b"sealed", "tail", now)).lastrowid
+    db.execute("INSERT INTO datapath_results (server_id, ts, group_id, member_id, ok) VALUES (?,?,?,?,1)", (ids[relay], now, group, ids[exit_]))
     db.close()
     return {"servers": ids, "agent_keys": keys, "category": cat, "key": key["id"], "key_token": key["token"], "channel": chan,
             "job": job, "invite": inv, "credential": cred.json()["id"], "ip_id": nic.json()["id"], "line": line,
-            "rule": rule.json()["id"], "group": group, "approval": approval, "conversation": conv, "action": action, "cf_log": cf_log}
+            "rule": rule.json()["id"], "group": group, "approval": approval, "conversation": conv, "action": action, "cf_log": cf_log, "dp_source": source}
 
 
 def build(owner, tg):
@@ -188,11 +192,11 @@ def dump(ws):
         for table in ("servers", "categories", "settings", "api_keys", "telegram_channels", "rule_routes",
                       "incidents", "events", "alert_state", "flapping", "issue_acks", "workspace_invites", "probe_ports",
                       "credentials", "automation_rules", "approvals", "automation_log", "server_ips", "dns_source", "dns_records",
-                      "ai_settings", "ai_conversations", "ai_messages", "ai_actions", "failover_groups", "failover_group_servers"):
+                      "ai_settings", "ai_conversations", "ai_messages", "ai_actions", "failover_groups", "failover_group_servers", "datapath_sources"):
             out[table] = sorted(tuple(r) for r in db.execute("SELECT * FROM %s WHERE workspace_id=?" % table, (ws,)))
         for table in CHECK_TABLES:
             out[table] = sorted(tuple(r) for r in db.execute("SELECT * FROM %s WHERE workspace_id=?" % table, (ws,)))
-        for table in ("jobs", "metrics", "pings", "probes"):
+        for table in ("jobs", "metrics", "pings", "probes", "datapath_results"):
             out[table] = sorted(tuple(r) for r in db.execute(
                 "SELECT t.* FROM %s t JOIN servers s ON s.id=t.server_id WHERE s.workspace_id=?" % table, (ws,)))
         out["members"] = sorted(tuple(r) for r in db.execute("SELECT * FROM workspace_members WHERE workspace_id=?", (ws,)))

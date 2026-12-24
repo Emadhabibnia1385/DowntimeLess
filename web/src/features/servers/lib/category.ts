@@ -28,5 +28,6 @@ export function toServerPatch(values: ServerFormValues) {
 		quota_reset_day: values.quota_reset_day ?? null,
 		count_upload: values.count_upload ?? true,
 		agent_managed: values.agent_managed ?? true,
+		datapath_on: values.datapath_on ?? false,
 	};
 }

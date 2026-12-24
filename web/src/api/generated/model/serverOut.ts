@@ -16,6 +16,7 @@ export interface ServerOut {
 	city: string | null;
 	count_upload?: boolean;
 	country: string | null;
+	datapath_on?: boolean;
 	hostname: string | null;
 	id: number;
 	last_seen: number | null;

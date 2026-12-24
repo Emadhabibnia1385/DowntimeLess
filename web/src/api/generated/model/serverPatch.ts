@@ -10,6 +10,7 @@ export interface ServerPatch {
 	alias?: string | null;
 	category_id?: number | null;
 	count_upload?: boolean | null;
+	datapath_on?: boolean | null;
 	name?: string | null;
 	note?: string | null;
 	permission?: string | null;

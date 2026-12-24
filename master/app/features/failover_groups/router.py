@@ -22,6 +22,7 @@ class GroupMember(BaseModel):
     role: str
     address: str
     health: str
+    data: str = "unknown"  # real data-path test: good, weak, bad or unknown
 
 
 class GroupSwitch(BaseModel):

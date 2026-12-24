@@ -8,7 +8,7 @@ import { IpText } from "@/shared/IpText";
 import { useRefreshAll } from "@/shared/useRefreshAll";
 import { formatDateTime, formatDuration, formatNumber, t } from "@/strings";
 import { GroupDialog } from "./GroupDialog";
-import { healthTone, stateTone } from "./groupLib";
+import { dataTone, healthTone, stateTone } from "./groupLib";
 
 const c = t.failoverGroups;
 type Open = { group?: GroupOut } | null;
@@ -98,6 +98,13 @@ function GroupCard({ group, onEdit }: { group: GroupOut; onEdit: () => void }) {
 									label={c.health[m.health] ?? c.health.unknown}
 									size="sm"
 								/>
+								{m.data && m.data !== "unknown" ? (
+									<StatusChip
+										tone={dataTone(m.data)}
+										label={c.data[m.data] ?? c.data.unknown}
+										size="sm"
+									/>
+								) : null}
 							</div>
 						</li>
 					))}

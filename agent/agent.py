@@ -26,7 +26,7 @@ import urllib.error
 import urllib.parse
 import urllib.request
 
-VERSION = "0.3.7"
+VERSION = "0.3.8"
 UA = "DowntimeLess-Agent/" + VERSION
 SELF_PATH = os.path.realpath(__file__)
 # With no address they describe the caller's outbound address; with one, that address itself.
@@ -556,6 +556,7 @@ def build_report(state):
         "ping": run_pings(state["ping_targets"]),
         "probes": _joined(prober, probes),
         "jobs_done": list(state["jobs_done"]),
+        "datapath": list(state.get("dp_results") or []),
         **checks_fields(state, checks_at),
     }
 
@@ -2217,6 +2218,228 @@ def run_job(job, state):
     return res
 
 
+# ---- data-path tests (0.3.8): a test client through every failover-group server; reads only, changes nothing ----
+# The master sends complete Xray outbounds (the owner's test configs, pointed at each server). The client is the pinned Xray
+# release served by the master; its hash must be one this agent knows. Config files carry secrets: 0600, deleted after use.
+
+DP_DIR = os.path.join(os.path.dirname(SELF_PATH), "dl-xray")
+DP_PROTOCOLS = ("vless", "vmess", "trojan", "shadowsocks", "wireguard")
+DP_ITEMS_MAX = 40
+DP_ID_RE = re.compile(r"^g\d{1,9}s\d{1,9}$")
+DP_HOST_RE = re.compile(r"^[a-z0-9.-]{1,100}$")
+DP_TIMEOUT_S = 10
+DP_WORKERS = 6
+DP_RESULTS_MAX = 200
+XRAY_KNOWN = {"26.11.9": "b651f7e1d9966ee2c1b1ee1bf8b52c72771824d3065dce96bbc8bcc19ed95f82"}
+
+
+def dp_plan(value):
+    """The master's plan, checked: at most DP_ITEMS_MAX items with an id and an outbound of a known protocol."""
+    if not isinstance(value, dict):
+        return {"items": []}
+    items = []
+    for it in value.get("items") or []:
+        if (isinstance(it, dict) and isinstance(it.get("id"), str) and DP_ID_RE.match(it["id"])
+                and isinstance(it.get("outbound"), dict) and it["outbound"].get("protocol") in DP_PROTOCOLS):
+            items.append({"id": it["id"], "outbound": it["outbound"]})
+    xr = value.get("xray") if isinstance(value.get("xray"), dict) else {}
+    num = lambda k, lo, hi, d: min(max(int(value.get(k) or d), lo), hi) if isinstance(value.get(k, d), int) else d  # noqa: E731
+    host = value.get("check_host") if isinstance(value.get("check_host"), str) and DP_HOST_RE.match(value.get("check_host")) else ""
+    ip = value.get("check_ip") if isinstance(value.get("check_ip"), str) and valid_host(value.get("check_ip")) else ""
+    return {"items": items[:DP_ITEMS_MAX], "interval_s": num("interval_s", 60, 3600, 300), "speed_every_s": num("speed_every_s", 300, 86400, 1800),
+            "speed_bytes": num("speed_bytes", 0, 20_000_000, 1_000_000), "check_host": host, "check_ip": ip,
+            "xray": {"version": str(xr.get("version") or ""), "sha256": str(xr.get("sha256") or "")}}
+
+
+def xray_binary(state, xr):
+    """The path of the pinned client, fetched from the master once; None when it cannot run here."""
+    version = xr.get("version")
+    if XRAY_KNOWN.get(version) != xr.get("sha256") or platform.machine().lower() not in ("x86_64", "amd64"):
+        return None
+    path = os.path.join(DP_DIR, "xray-" + version)
+    if os.path.exists(path):
+        return path
+    import io
+    import zipfile
+    blob = http_call(state["master"] + "/api/agent/v1/xray", key=state["key"], max_bytes=64 << 20)
+    if hashlib.sha256(blob).hexdigest() != XRAY_KNOWN[version]:
+        raise RuntimeError("test client hash mismatch")
+    os.makedirs(DP_DIR, mode=0o700, exist_ok=True)
+    fd, tmp = tempfile.mkstemp(dir=DP_DIR, prefix=".xray-")
+    with os.fdopen(fd, "wb") as f:
+        f.write(zipfile.ZipFile(io.BytesIO(blob)).read("xray"))
+    os.chmod(tmp, 0o755)
+    os.replace(tmp, path)
+    for old in glob.glob(os.path.join(DP_DIR, "xray-*")):
+        if old != path:
+            os.unlink(old)
+    return path
+
+
+def free_ports(n):
+    socks, ports = [], []
+    try:
+        for _ in range(n):
+            s = socket.socket()
+            s.bind(("127.0.0.1", 0))
+            socks.append(s)
+            ports.append(s.getsockname()[1])
+    finally:
+        for s in socks:
+            s.close()
+    return ports
+
+
+def socks_https(port, host, path, max_bytes, ip="", timeout=DP_TIMEOUT_S):
+    """One HTTPS GET through the local SOCKS5 port: (status, ttfb_ms, mbps or None). Raises with a short error word."""
+    start = time.monotonic()
+    try:
+        s = socket.create_connection(("127.0.0.1", port), timeout=timeout)
+    except OSError:
+        raise RuntimeError("client")
+    try:
+        s.sendall(b"\x05\x01\x00")
+        if s.recv(2) != b"\x05\x00":
+            raise RuntimeError("proxy")
+        if ip:
+            dest = b"\x01" + socket.inet_aton(ip)
+        else:
+            dest = b"\x03" + bytes([len(host)]) + host.encode()
+        s.sendall(b"\x05\x01\x00" + dest + (443).to_bytes(2, "big"))
+        head = s.recv(10)
+        if len(head) < 2 or head[1] != 0:
+            raise RuntimeError("refused" if len(head) >= 2 and head[1] == 5 else "proxy")
+        try:
+            t = ssl.create_default_context().wrap_socket(s, server_hostname=host)
+        except (ssl.SSLError, OSError):
+            raise RuntimeError("tls")
+        t.sendall(("GET %s HTTP/1.1\r\nHost: %s\r\nUser-Agent: %s\r\nConnection: close\r\n\r\n" % (path, host, UA)).encode())
+        first = t.recv(16384)
+        ttfb = (time.monotonic() - start) * 1000
+        m = re.match(rb"HTTP/1\.[01] (\d{3})", first or b"")
+        if not m:
+            raise RuntimeError("http")
+        status, mbps = int(m.group(1)), None
+        if max_bytes:
+            body = len(first.split(b"\r\n\r\n", 1)[1]) if b"\r\n\r\n" in first else 0
+            t0 = time.monotonic()
+            while body < max_bytes and time.monotonic() - t0 < timeout:
+                chunk = t.recv(65536)
+                if not chunk:
+                    break
+                body += len(chunk)
+            mbps = round(body * 8 / 1e6 / max(time.monotonic() - t0, 0.001), 1)
+        return status, round(ttfb, 1), mbps
+    except socket.timeout:
+        raise RuntimeError("timeout")
+    except ConnectionRefusedError:
+        raise RuntimeError("refused")
+    except OSError:
+        raise RuntimeError("error")
+    finally:
+        s.close()
+
+
+def xray_config(items, ports):
+    inbounds, outbounds, rules = [], [], []
+    for n, (it, port) in enumerate(zip(items, ports)):
+        inbounds.append({"tag": "i%d" % n, "listen": "127.0.0.1", "port": port, "protocol": "socks",
+                         "settings": {"auth": "noauth", "udp": False}})
+        outbounds.append({**it["outbound"], "tag": "o%d" % n})
+        rules.append({"type": "field", "inboundTag": ["i%d" % n], "outboundTag": "o%d" % n})
+    outbounds.append({"protocol": "blackhole", "tag": "none"})
+    return {"log": {"loglevel": "none"}, "inbounds": inbounds, "outbounds": outbounds, "routing": {"rules": rules}}
+
+
+def wait_ports(ports, deadline):
+    pending = set(ports)
+    while pending and time.monotonic() < deadline:
+        for p in list(pending):
+            with contextlib.suppress(OSError):
+                socket.create_connection(("127.0.0.1", p), timeout=0.5).close()
+                pending.discard(p)
+        time.sleep(0.2)
+
+
+def dp_round(state, plan, speed):
+    """Every item once; on speed rounds one download each, one at a time so they do not share the line."""
+    items, now = plan["items"], int(time.time())
+    if not items:
+        return []
+    try:
+        binary = xray_binary(state, plan["xray"])
+    except Exception as e:
+        log("data-path client unavailable: %s" % short_error(e))
+        binary = None
+    if not binary:
+        return [{"id": it["id"], "ok": False, "error": "arch", "ts": now} for it in items]
+    ports = free_ports(len(items))
+    fd, cfg = tempfile.mkstemp(dir=DP_DIR, prefix=".dp-", suffix=".json")
+    proc = None
+    try:
+        with os.fdopen(fd, "w") as f:
+            json.dump(xray_config(items, ports), f)
+        proc = subprocess.Popen([binary, "run", "-c", cfg], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        wait_ports(ports, time.monotonic() + 8)
+        host, ip = plan["check_host"] or "speed.cloudflare.com", plan["check_ip"]
+
+        def check(pair):
+            it, port = pair
+            res = {"id": it["id"], "ok": False, "ts": int(time.time())}
+            try:
+                status, ttfb, _ = socks_https(port, host, "/__down?bytes=0", 0, ip)
+                res.update(ok=True, status=status, ttfb_ms=ttfb)
+            except RuntimeError as e:
+                res["error"] = str(e)
+            return res
+
+        with concurrent.futures.ThreadPoolExecutor(max_workers=DP_WORKERS) as pool:
+            out = list(pool.map(check, zip(items, ports)))
+        if speed and plan["speed_bytes"]:
+            for res, port in zip(out, ports):
+                if not res["ok"]:
+                    continue
+                with contextlib.suppress(RuntimeError):
+                    status, _, mbps = socks_https(port, host, "/__down?bytes=%d" % plan["speed_bytes"], plan["speed_bytes"], ip)
+                    if status == 200:
+                        res["mbps"] = mbps
+        return out
+    finally:
+        if proc:
+            proc.kill()
+            with contextlib.suppress(Exception):
+                proc.wait(timeout=5)
+        with contextlib.suppress(OSError):
+            os.unlink(cfg)
+
+
+def dp_schedule(state, clock=time.time):
+    """Start a round in the background when one is due and none runs; results wait for the next report."""
+    plan = state.get("dp_plan") or {"items": []}
+    now = clock()
+    running = state.get("dp_thread")
+    if not plan["items"] or (running and running.is_alive()) or now < state.get("dp_next", 0):
+        return False
+    speed = now >= state.get("dp_speed_next", 0)
+    state["dp_next"] = now + plan["interval_s"]
+    if speed:
+        state["dp_speed_next"] = now + plan["speed_every_s"]
+
+    def work():
+        try:
+            res = dp_round(state, plan, speed)
+        except Exception as e:
+            log("data-path round failed: %s" % short_error(e))
+            res = []
+        box = state.setdefault("dp_results", [])
+        box.extend(res)
+        del box[:-DP_RESULTS_MAX]
+
+    state["dp_thread"] = threading.Thread(target=work, daemon=True)
+    state["dp_thread"].start()
+    return True
+
+
 # ---- main loop ----
 
 def new_state(cfg):
@@ -2228,11 +2451,14 @@ def run_cycle(state):
     body = build_report(state)
     resp = http_json(state["master"] + "/api/agent/v1/report", body, state["key"])
     del state["jobs_done"][:len(body["jobs_done"])]
+    del state.setdefault("dp_results", [])[:len(body.get("datapath") or [])]
     if isinstance(resp.get("permission"), str):
         state["permission"] = resp["permission"]
     state["ping_targets"] = [t for t in resp.get("ping_targets") or [] if isinstance(t, dict)]
     state["probe_targets"] = probe_targets(resp.get("probe_targets"))
     state["peers"] = peer_ips(resp.get("peers"))
+    state["dp_plan"] = dp_plan(resp.get("datapath"))
+    dp_schedule(state)
     for job in resp.get("jobs") or []:
         if state["restart"]:  # the master marked it sent: say so instead of dropping it
             state["jobs_done"].append({"id": job.get("id"), "status": "rejected", "result": {}, "error": "agent restarting"})

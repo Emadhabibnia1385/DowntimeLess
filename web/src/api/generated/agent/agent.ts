@@ -4,12 +4,20 @@
  * DowntimeLess
  * OpenAPI spec version: 0.1.0
  */
-import { useMutation } from "@tanstack/react-query";
+import { useMutation, useQuery } from "@tanstack/react-query";
 import type {
+	DataTag,
+	DefinedInitialDataOptions,
+	DefinedUseQueryResult,
 	MutationFunction,
 	QueryClient,
+	QueryFunction,
+	QueryKey,
+	UndefinedInitialDataOptions,
 	UseMutationOptions,
 	UseMutationResult,
+	UseQueryOptions,
+	UseQueryResult,
 } from "@tanstack/react-query";
 
 import type {
@@ -22,8 +30,24 @@ import type {
 
 import { apiFetch } from "../../transport";
 import type { ErrorType } from "../../transport";
+import { queryDefaults } from "../../queryDefaults";
 
 type SecondParameter<T extends (...args: never) => unknown> = Parameters<T>[1];
+
+const withQueryKey = <T extends object, K>(query: T, queryKey: K): T & { queryKey: K } => {
+	const result = { queryKey } as T & { queryKey: K };
+	for (const key of Object.keys(query)) {
+		// The explicit queryKey always wins, matching the previous
+		// `{ ...query, queryKey }` spread where it was set last.
+		if (key === "queryKey") continue;
+		Object.defineProperty(result, key, {
+			enumerable: true,
+			configurable: true,
+			get: () => (query as Record<string, unknown>)[key],
+		});
+	}
+	return result;
+};
 
 export const getAgentEnrollUrl = () => {
 	return `/api/agent/v1/enroll`;
@@ -231,3 +255,114 @@ export const useAgentReport = <TError = ErrorType<HTTPValidationError>, TContext
 > => {
 	return useMutation(getAgentReportMutationOptions(options), queryClient);
 };
+export const getAgentXrayUrl = () => {
+	return `/api/agent/v1/xray`;
+};
+
+/**
+ * The pinned test client for relays that run data-path tests; the agent checks the same hash.
+ * @summary Xray
+ */
+export const agentXray = async (options?: Parameters<typeof apiFetch>[1]): Promise<unknown> => {
+	return apiFetch<unknown>(getAgentXrayUrl(), {
+		...options,
+		method: "GET",
+	});
+};
+
+export const getAgentXrayQueryKey = () => {
+	return [`/api/agent/v1/xray`] as const;
+};
+
+export const useAgentXrayQueryOptions = <
+	TData = Awaited<ReturnType<typeof agentXray>>,
+	TError = ErrorType<HTTPValidationError>,
+>(options?: {
+	query?: Partial<UseQueryOptions<Awaited<ReturnType<typeof agentXray>>, TError, TData>>;
+	request?: SecondParameter<typeof apiFetch>;
+}) => {
+	const { query: queryOptions, request: requestOptions } = options ?? {};
+
+	const queryKey = queryOptions?.queryKey ?? getAgentXrayQueryKey();
+
+	const queryFn: QueryFunction<Awaited<ReturnType<typeof agentXray>>> = ({ signal }) =>
+		agentXray({ signal, ...requestOptions });
+
+	const customOptions = queryDefaults({ queryKey, queryFn, ...queryOptions });
+
+	return customOptions as UseQueryOptions<Awaited<ReturnType<typeof agentXray>>, TError, TData> & {
+		queryKey: DataTag<QueryKey, TData, TError>;
+	};
+};
+
+export type AgentXrayQueryResult = NonNullable<Awaited<ReturnType<typeof agentXray>>>;
+export type AgentXrayQueryError = ErrorType<HTTPValidationError>;
+
+export function useAgentXray<
+	TData = Awaited<ReturnType<typeof agentXray>>,
+	TError = ErrorType<HTTPValidationError>,
+>(
+	options: {
+		query: Partial<UseQueryOptions<Awaited<ReturnType<typeof agentXray>>, TError, TData>> &
+			Pick<
+				DefinedInitialDataOptions<
+					Awaited<ReturnType<typeof agentXray>>,
+					TError,
+					Awaited<ReturnType<typeof agentXray>>
+				>,
+				"initialData"
+			>;
+		request?: SecondParameter<typeof apiFetch>;
+	},
+	queryClient?: QueryClient,
+): DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+export function useAgentXray<
+	TData = Awaited<ReturnType<typeof agentXray>>,
+	TError = ErrorType<HTTPValidationError>,
+>(
+	options?: {
+		query?: Partial<UseQueryOptions<Awaited<ReturnType<typeof agentXray>>, TError, TData>> &
+			Pick<
+				UndefinedInitialDataOptions<
+					Awaited<ReturnType<typeof agentXray>>,
+					TError,
+					Awaited<ReturnType<typeof agentXray>>
+				>,
+				"initialData"
+			>;
+		request?: SecondParameter<typeof apiFetch>;
+	},
+	queryClient?: QueryClient,
+): UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+export function useAgentXray<
+	TData = Awaited<ReturnType<typeof agentXray>>,
+	TError = ErrorType<HTTPValidationError>,
+>(
+	options?: {
+		query?: Partial<UseQueryOptions<Awaited<ReturnType<typeof agentXray>>, TError, TData>>;
+		request?: SecondParameter<typeof apiFetch>;
+	},
+	queryClient?: QueryClient,
+): UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+/**
+ * @summary Xray
+ */
+
+export function useAgentXray<
+	TData = Awaited<ReturnType<typeof agentXray>>,
+	TError = ErrorType<HTTPValidationError>,
+>(
+	options?: {
+		query?: Partial<UseQueryOptions<Awaited<ReturnType<typeof agentXray>>, TError, TData>>;
+		request?: SecondParameter<typeof apiFetch>;
+	},
+	queryClient?: QueryClient,
+): UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+	const queryOptions = useAgentXrayQueryOptions(options);
+
+	const query = useQuery(queryOptions, queryClient) as UseQueryResult<TData, TError> & {
+		queryKey: DataTag<QueryKey, TData, TError>;
+	};
+
+	return withQueryKey(query, queryOptions.queryKey);
+}

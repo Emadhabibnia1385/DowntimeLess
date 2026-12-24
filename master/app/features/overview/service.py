@@ -3,6 +3,7 @@ import time
 from typing import Any, Dict, List, Tuple
 
 from ..checks import service as checks_svc
+from ..datapath import service as datapath
 from ..issues import acks
 from ..servers.service import latest_of, status_of
 from ..settings.router import thresholds
@@ -117,6 +118,7 @@ def issues(db: sqlite3.Connection, ws: int) -> List[Dict[str, Any]]:
     out.extend(i for i in forwards.issues(db, ws, th, servers, now, PING_MIN_SAMPLES)
                if not (i["code"].startswith("relay_forward_broken") and all((i["server_id"], p) in covered for p in i["evidence"]["ports"])))
     out.extend(grid)
+    out.extend(datapath.issues(db, ws, th, servers, now))
     if th["on_quota_pair"]:
         out.extend(detectors.quota_pairs(forecasts))
     if th["on_ping"]:

@@ -7,6 +7,7 @@
 
 export interface GroupMember {
 	address: string;
+	data?: string;
 	health: string;
 	name: string;
 	position: number;

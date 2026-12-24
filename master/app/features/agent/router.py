@@ -4,12 +4,14 @@ import sqlite3
 import time
 
 from fastapi import APIRouter, Depends, Header
+from fastapi.responses import FileResponse
 
 from ...db import get_db
 from ...errors import DLError
 from ...security import digest, new_token
 from ...settings import get_settings
 from ..checks import memory as checks_memory
+from ..datapath import service as datapath
 from ..servers import events
 from ..servers.service import swap_pct
 from ..overview import probes as probes_svc
@@ -83,6 +85,10 @@ def report(body: Report, x_agent_key: str = Header(default=""), db: sqlite3.Conn
         probes_svc.record(db, server, extra.get("probes"), now, dumped)
     except Exception:  # a malformed probe list must never cost the whole report
         log.exception("probes of server %d failed", sid)
+    try:
+        datapath.record(db, server, extra.get("datapath"), now)
+    except Exception:  # a malformed result list must never cost the whole report
+        log.exception("data-path results of server %d failed", sid)
     for j in body.jobs_done:
         changelog.job_done(db, server, j.id, j.status)
         kind = db.execute("SELECT kind FROM jobs WHERE id=? AND server_id=? AND status='sent'", (j.id, sid)).fetchone()  # ws: agent_server - only its own jobs
@@ -106,5 +112,21 @@ def report(body: Report, x_agent_key: str = Header(default=""), db: sqlite3.Conn
     if jobs:
         db.execute("UPDATE jobs SET status='sent' WHERE server_id=? AND status='queued'", (sid,))  # ws: agent_server - its own jobs
     probe_targets = probes_svc.targets_for_relay(db, ws, now, sid) if server["role"] == "relay" else []
+    try:
+        plan = datapath.plan_for(db, ws, server, now)
+    except Exception:
+        log.exception("data-path plan of server %d failed", sid)
+        plan = {"items": []}
     return {"interval_s": get_settings().interval_s, "permission": server["permission"], "ping_targets": targets, "probe_targets": probe_targets, "jobs": jobs,
-            "peers": workspace_peers(db, server)}
+            "peers": workspace_peers(db, server), "datapath": plan}
+
+
+@router.get("/xray", operation_id="agent_xray")
+def xray(x_agent_key: str = Header(default=""), db: sqlite3.Connection = Depends(get_db)):
+    """The pinned test client for relays that run data-path tests; the agent checks the same hash."""
+    server = db.execute(  # ws: token_lookup - the agent key names exactly one server
+        "SELECT role, datapath_on FROM servers WHERE agent_hash=?", (digest(x_agent_key),)
+    ).fetchone() if x_agent_key else None
+    if not server or server["role"] != "relay" or not server["datapath_on"]:
+        raise DLError("agent.invalid")
+    return FileResponse(datapath.xray_file(), media_type="application/zip")

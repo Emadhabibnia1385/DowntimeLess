@@ -25,6 +25,9 @@ import type {
 	AutomationGroupsPreviewParams,
 	AutomationLogParams,
 	AutomationOut,
+	DatapathOut,
+	DatapathSourceIn,
+	DatapathSourceOut,
 	Decision,
 	DnsCfg,
 	GroupIn,
@@ -406,6 +409,331 @@ export const useAutomationDecide = <TError = ErrorType<HTTPValidationError>, TCo
 	TContext
 > => {
 	return useMutation(getAutomationDecideMutationOptions(options), queryClient);
+};
+export const getAutomationDatapathStatusUrl = () => {
+	return `/api/v1/automation/datapath`;
+};
+
+/**
+ * @summary Datapath Status
+ */
+export const automationDatapathStatus = async (
+	options?: Parameters<typeof apiFetch>[1],
+): Promise<DatapathOut> => {
+	return apiFetch<DatapathOut>(getAutomationDatapathStatusUrl(), {
+		...options,
+		method: "GET",
+	});
+};
+
+export const getAutomationDatapathStatusQueryKey = () => {
+	return [`/api/v1/automation/datapath`] as const;
+};
+
+export const useAutomationDatapathStatusQueryOptions = <
+	TData = Awaited<ReturnType<typeof automationDatapathStatus>>,
+	TError = ErrorType<HTTPValidationError>,
+>(options?: {
+	query?: Partial<
+		UseQueryOptions<Awaited<ReturnType<typeof automationDatapathStatus>>, TError, TData>
+	>;
+	request?: SecondParameter<typeof apiFetch>;
+}) => {
+	const { query: queryOptions, request: requestOptions } = options ?? {};
+
+	const queryKey = queryOptions?.queryKey ?? getAutomationDatapathStatusQueryKey();
+
+	const queryFn: QueryFunction<Awaited<ReturnType<typeof automationDatapathStatus>>> = ({
+		signal,
+	}) => automationDatapathStatus({ signal, ...requestOptions });
+
+	const customOptions = queryDefaults({ queryKey, queryFn, ...queryOptions });
+
+	return customOptions as UseQueryOptions<
+		Awaited<ReturnType<typeof automationDatapathStatus>>,
+		TError,
+		TData
+	> & { queryKey: DataTag<QueryKey, TData, TError> };
+};
+
+export type AutomationDatapathStatusQueryResult = NonNullable<
+	Awaited<ReturnType<typeof automationDatapathStatus>>
+>;
+export type AutomationDatapathStatusQueryError = ErrorType<HTTPValidationError>;
+
+export function useAutomationDatapathStatus<
+	TData = Awaited<ReturnType<typeof automationDatapathStatus>>,
+	TError = ErrorType<HTTPValidationError>,
+>(
+	options: {
+		query: Partial<
+			UseQueryOptions<Awaited<ReturnType<typeof automationDatapathStatus>>, TError, TData>
+		> &
+			Pick<
+				DefinedInitialDataOptions<
+					Awaited<ReturnType<typeof automationDatapathStatus>>,
+					TError,
+					Awaited<ReturnType<typeof automationDatapathStatus>>
+				>,
+				"initialData"
+			>;
+		request?: SecondParameter<typeof apiFetch>;
+	},
+	queryClient?: QueryClient,
+): DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+export function useAutomationDatapathStatus<
+	TData = Awaited<ReturnType<typeof automationDatapathStatus>>,
+	TError = ErrorType<HTTPValidationError>,
+>(
+	options?: {
+		query?: Partial<
+			UseQueryOptions<Awaited<ReturnType<typeof automationDatapathStatus>>, TError, TData>
+		> &
+			Pick<
+				UndefinedInitialDataOptions<
+					Awaited<ReturnType<typeof automationDatapathStatus>>,
+					TError,
+					Awaited<ReturnType<typeof automationDatapathStatus>>
+				>,
+				"initialData"
+			>;
+		request?: SecondParameter<typeof apiFetch>;
+	},
+	queryClient?: QueryClient,
+): UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+export function useAutomationDatapathStatus<
+	TData = Awaited<ReturnType<typeof automationDatapathStatus>>,
+	TError = ErrorType<HTTPValidationError>,
+>(
+	options?: {
+		query?: Partial<
+			UseQueryOptions<Awaited<ReturnType<typeof automationDatapathStatus>>, TError, TData>
+		>;
+		request?: SecondParameter<typeof apiFetch>;
+	},
+	queryClient?: QueryClient,
+): UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+/**
+ * @summary Datapath Status
+ */
+
+export function useAutomationDatapathStatus<
+	TData = Awaited<ReturnType<typeof automationDatapathStatus>>,
+	TError = ErrorType<HTTPValidationError>,
+>(
+	options?: {
+		query?: Partial<
+			UseQueryOptions<Awaited<ReturnType<typeof automationDatapathStatus>>, TError, TData>
+		>;
+		request?: SecondParameter<typeof apiFetch>;
+	},
+	queryClient?: QueryClient,
+): UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+	const queryOptions = useAutomationDatapathStatusQueryOptions(options);
+
+	const query = useQuery(queryOptions, queryClient) as UseQueryResult<TData, TError> & {
+		queryKey: DataTag<QueryKey, TData, TError>;
+	};
+
+	return withQueryKey(query, queryOptions.queryKey);
+}
+
+export const getAutomationDatapathSourceAddUrl = () => {
+	return `/api/v1/automation/datapath/sources`;
+};
+
+/**
+ * @summary Datapath Source Add
+ */
+export const automationDatapathSourceAdd = async (
+	datapathSourceIn: DatapathSourceIn,
+	options?: Parameters<typeof apiFetch>[1],
+): Promise<DatapathSourceOut> => {
+	const getHeaders = (
+		h?: NonNullable<RequestInit["headers"]>,
+	): Record<string, string | readonly string[]> => {
+		if (!h) return {};
+		if (h instanceof Headers) return Object.fromEntries(h.entries());
+		if (Symbol.iterator in h) {
+			return Object.fromEntries(
+				Array.from(
+					h as Iterable<Iterable<string>>,
+					(entry) => Array.from(entry) as [string, string],
+				),
+			);
+		}
+		const headers: Record<string, string | readonly string[]> = {};
+		for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+			if (value !== undefined) headers[name] = value;
+		}
+		return headers;
+	};
+	return apiFetch<DatapathSourceOut>(getAutomationDatapathSourceAddUrl(), {
+		...options,
+		method: "POST",
+		headers: { "Content-Type": "application/json", ...getHeaders(options?.headers) },
+		body: JSON.stringify(datapathSourceIn),
+	});
+};
+
+export const getAutomationDatapathSourceAddMutationKey = () =>
+	["automationDatapathSourceAdd"] as const;
+
+export const getAutomationDatapathSourceAddMutationOptions = <
+	TError = ErrorType<HTTPValidationError>,
+	TContext = unknown,
+>(options?: {
+	mutation?: UseMutationOptions<
+		Awaited<ReturnType<typeof automationDatapathSourceAdd>>,
+		TError,
+		AutomationDatapathSourceAddMutationVariables,
+		TContext
+	>;
+	request?: SecondParameter<typeof apiFetch>;
+}): UseMutationOptions<
+	Awaited<ReturnType<typeof automationDatapathSourceAdd>>,
+	TError,
+	AutomationDatapathSourceAddMutationVariables,
+	TContext
+> => {
+	const mutationKey = getAutomationDatapathSourceAddMutationKey();
+	const { mutation: mutationOptions, request: requestOptions } = options
+		? options.mutation && "mutationKey" in options.mutation && options.mutation.mutationKey
+			? options
+			: { ...options, mutation: { ...options.mutation, mutationKey } }
+		: { mutation: { mutationKey }, request: undefined };
+
+	const mutationFn: MutationFunction<
+		Awaited<ReturnType<typeof automationDatapathSourceAdd>>,
+		AutomationDatapathSourceAddMutationVariables
+	> = (props) => {
+		const { data } = props ?? {};
+
+		return automationDatapathSourceAdd(data, requestOptions);
+	};
+
+	return { mutationFn, ...mutationOptions };
+};
+
+export type AutomationDatapathSourceAddMutationResult = NonNullable<
+	Awaited<ReturnType<typeof automationDatapathSourceAdd>>
+>;
+export type AutomationDatapathSourceAddMutationBody = DatapathSourceIn;
+export type AutomationDatapathSourceAddMutationError = ErrorType<HTTPValidationError>;
+export type AutomationDatapathSourceAddMutationVariables = { data: DatapathSourceIn };
+
+/**
+ * @summary Datapath Source Add
+ */
+export const useAutomationDatapathSourceAdd = <
+	TError = ErrorType<HTTPValidationError>,
+	TContext = unknown,
+>(
+	options?: {
+		mutation?: UseMutationOptions<
+			Awaited<ReturnType<typeof automationDatapathSourceAdd>>,
+			TError,
+			AutomationDatapathSourceAddMutationVariables,
+			TContext
+		>;
+		request?: SecondParameter<typeof apiFetch>;
+	},
+	queryClient?: QueryClient,
+): UseMutationResult<
+	Awaited<ReturnType<typeof automationDatapathSourceAdd>>,
+	TError,
+	AutomationDatapathSourceAddMutationVariables,
+	TContext
+> => {
+	return useMutation(getAutomationDatapathSourceAddMutationOptions(options), queryClient);
+};
+export const getAutomationDatapathSourceDeleteUrl = (sid: number) => {
+	return `/api/v1/automation/datapath/sources/${sid}`;
+};
+
+/**
+ * @summary Datapath Source Delete
+ */
+export const automationDatapathSourceDelete = async (
+	sid: number,
+	options?: Parameters<typeof apiFetch>[1],
+): Promise<void> => {
+	return apiFetch<void>(getAutomationDatapathSourceDeleteUrl(sid), {
+		...options,
+		method: "DELETE",
+	});
+};
+
+export const getAutomationDatapathSourceDeleteMutationKey = () =>
+	["automationDatapathSourceDelete"] as const;
+
+export const getAutomationDatapathSourceDeleteMutationOptions = <
+	TError = ErrorType<HTTPValidationError>,
+	TContext = unknown,
+>(options?: {
+	mutation?: UseMutationOptions<
+		Awaited<ReturnType<typeof automationDatapathSourceDelete>>,
+		TError,
+		AutomationDatapathSourceDeleteMutationVariables,
+		TContext
+	>;
+	request?: SecondParameter<typeof apiFetch>;
+}): UseMutationOptions<
+	Awaited<ReturnType<typeof automationDatapathSourceDelete>>,
+	TError,
+	AutomationDatapathSourceDeleteMutationVariables,
+	TContext
+> => {
+	const mutationKey = getAutomationDatapathSourceDeleteMutationKey();
+	const { mutation: mutationOptions, request: requestOptions } = options
+		? options.mutation && "mutationKey" in options.mutation && options.mutation.mutationKey
+			? options
+			: { ...options, mutation: { ...options.mutation, mutationKey } }
+		: { mutation: { mutationKey }, request: undefined };
+
+	const mutationFn: MutationFunction<
+		Awaited<ReturnType<typeof automationDatapathSourceDelete>>,
+		AutomationDatapathSourceDeleteMutationVariables
+	> = (props) => {
+		const { sid } = props ?? {};
+
+		return automationDatapathSourceDelete(sid, requestOptions);
+	};
+
+	return { mutationFn, ...mutationOptions };
+};
+
+export type AutomationDatapathSourceDeleteMutationResult = NonNullable<
+	Awaited<ReturnType<typeof automationDatapathSourceDelete>>
+>;
+
+export type AutomationDatapathSourceDeleteMutationError = ErrorType<HTTPValidationError>;
+export type AutomationDatapathSourceDeleteMutationVariables = { sid: number };
+
+/**
+ * @summary Datapath Source Delete
+ */
+export const useAutomationDatapathSourceDelete = <
+	TError = ErrorType<HTTPValidationError>,
+	TContext = unknown,
+>(
+	options?: {
+		mutation?: UseMutationOptions<
+			Awaited<ReturnType<typeof automationDatapathSourceDelete>>,
+			TError,
+			AutomationDatapathSourceDeleteMutationVariables,
+			TContext
+		>;
+		request?: SecondParameter<typeof apiFetch>;
+	},
+	queryClient?: QueryClient,
+): UseMutationResult<
+	Awaited<ReturnType<typeof automationDatapathSourceDelete>>,
+	TError,
+	AutomationDatapathSourceDeleteMutationVariables,
+	TContext
+> => {
+	return useMutation(getAutomationDatapathSourceDeleteMutationOptions(options), queryClient);
 };
 export const getAutomationGroupsListUrl = () => {
 	return `/api/v1/automation/groups`;

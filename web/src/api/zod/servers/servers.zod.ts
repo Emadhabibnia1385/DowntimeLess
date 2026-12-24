@@ -16,6 +16,7 @@ export const ServersListHeader = zod.object({
 export const serversListResponseAgentManagedDefault = true;
 export const serversListResponseAgentOutdatedDefault = false;
 export const serversListResponseCountUploadDefault = true;
+export const serversListResponseDatapathOnDefault = false;
 export const serversListResponseLatestFailedUnitsDefault = [];
 export const serversListResponseLatestRebootRequiredDefault = false;
 export const serversListResponseNoteDefault = ``;
@@ -31,6 +32,7 @@ export const ServersListResponseItem = zod.object({
 	city: zod.union([zod.string(), zod.null()]),
 	count_upload: zod.boolean().default(serversListResponseCountUploadDefault),
 	country: zod.union([zod.string(), zod.null()]),
+	datapath_on: zod.boolean().default(serversListResponseDatapathOnDefault),
 	hostname: zod.union([zod.string(), zod.null()]),
 	id: zod.int(),
 	last_seen: zod.union([zod.int(), zod.null()]),
@@ -117,6 +119,7 @@ export const ServersCreateBody = zod.object({
 export const serversCreateResponseServerAgentManagedDefault = true;
 export const serversCreateResponseServerAgentOutdatedDefault = false;
 export const serversCreateResponseServerCountUploadDefault = true;
+export const serversCreateResponseServerDatapathOnDefault = false;
 export const serversCreateResponseServerLatestFailedUnitsDefault = [];
 export const serversCreateResponseServerLatestRebootRequiredDefault = false;
 export const serversCreateResponseServerNoteDefault = ``;
@@ -134,6 +137,7 @@ export const ServersCreateResponse = zod.object({
 		city: zod.union([zod.string(), zod.null()]),
 		count_upload: zod.boolean().default(serversCreateResponseServerCountUploadDefault),
 		country: zod.union([zod.string(), zod.null()]),
+		datapath_on: zod.boolean().default(serversCreateResponseServerDatapathOnDefault),
 		hostname: zod.union([zod.string(), zod.null()]),
 		id: zod.int(),
 		last_seen: zod.union([zod.int(), zod.null()]),
@@ -216,6 +220,7 @@ export const ServersGetHeader = zod.object({
 export const serversGetResponseAgentManagedDefault = true;
 export const serversGetResponseAgentOutdatedDefault = false;
 export const serversGetResponseCountUploadDefault = true;
+export const serversGetResponseDatapathOnDefault = false;
 export const serversGetResponseLatestFailedUnitsDefault = [];
 export const serversGetResponseLatestRebootRequiredDefault = false;
 export const serversGetResponseNoteDefault = ``;
@@ -231,6 +236,7 @@ export const ServersGetResponse = zod.object({
 	city: zod.union([zod.string(), zod.null()]),
 	count_upload: zod.boolean().default(serversGetResponseCountUploadDefault),
 	country: zod.union([zod.string(), zod.null()]),
+	datapath_on: zod.boolean().default(serversGetResponseDatapathOnDefault),
 	hostname: zod.union([zod.string(), zod.null()]),
 	id: zod.int(),
 	last_seen: zod.union([zod.int(), zod.null()]),
@@ -313,6 +319,7 @@ export const ServersUpdateBody = zod.object({
 	alias: zod.union([zod.string().max(serversUpdateBodyAliasOneMax), zod.null()]).optional(),
 	category_id: zod.union([zod.int(), zod.null()]).optional(),
 	count_upload: zod.union([zod.boolean(), zod.null()]).optional(),
+	datapath_on: zod.union([zod.boolean(), zod.null()]).optional(),
 	name: zod.union([zod.string().min(1).max(serversUpdateBodyNameOneMax), zod.null()]).optional(),
 	note: zod.union([zod.string().max(serversUpdateBodyNoteOneMax), zod.null()]).optional(),
 	permission: zod
@@ -334,6 +341,7 @@ export const ServersUpdateBody = zod.object({
 export const serversUpdateResponseAgentManagedDefault = true;
 export const serversUpdateResponseAgentOutdatedDefault = false;
 export const serversUpdateResponseCountUploadDefault = true;
+export const serversUpdateResponseDatapathOnDefault = false;
 export const serversUpdateResponseLatestFailedUnitsDefault = [];
 export const serversUpdateResponseLatestRebootRequiredDefault = false;
 export const serversUpdateResponseNoteDefault = ``;
@@ -349,6 +357,7 @@ export const ServersUpdateResponse = zod.object({
 	city: zod.union([zod.string(), zod.null()]),
 	count_upload: zod.boolean().default(serversUpdateResponseCountUploadDefault),
 	country: zod.union([zod.string(), zod.null()]),
+	datapath_on: zod.boolean().default(serversUpdateResponseDatapathOnDefault),
 	hostname: zod.union([zod.string(), zod.null()]),
 	id: zod.int(),
 	last_seen: zod.union([zod.int(), zod.null()]),
@@ -413,6 +422,7 @@ export const ServersNewEnrollTokenHeader = zod.object({
 export const serversNewEnrollTokenResponseServerAgentManagedDefault = true;
 export const serversNewEnrollTokenResponseServerAgentOutdatedDefault = false;
 export const serversNewEnrollTokenResponseServerCountUploadDefault = true;
+export const serversNewEnrollTokenResponseServerDatapathOnDefault = false;
 export const serversNewEnrollTokenResponseServerLatestFailedUnitsDefault = [];
 export const serversNewEnrollTokenResponseServerLatestRebootRequiredDefault = false;
 export const serversNewEnrollTokenResponseServerNoteDefault = ``;
@@ -430,6 +440,7 @@ export const ServersNewEnrollTokenResponse = zod.object({
 		city: zod.union([zod.string(), zod.null()]),
 		count_upload: zod.boolean().default(serversNewEnrollTokenResponseServerCountUploadDefault),
 		country: zod.union([zod.string(), zod.null()]),
+		datapath_on: zod.boolean().default(serversNewEnrollTokenResponseServerDatapathOnDefault),
 		hostname: zod.union([zod.string(), zod.null()]),
 		id: zod.int(),
 		last_seen: zod.union([zod.int(), zod.null()]),

@@ -66,11 +66,13 @@ export const AgentReportBody = zod.object({
 	tcp_retrans_pct: zod.union([zod.number(), zod.null()]).optional(),
 });
 
+export const agentReportResponseDatapathDefault = {};
 export const agentReportResponsePeersDefault = [];
 export const agentReportResponseProbeTargetsItemTlsDefault = false;
 export const agentReportResponseProbeTargetsDefault = [];
 
 export const AgentReportResponse = zod.object({
+	datapath: zod.record(zod.string(), zod.unknown()).default(agentReportResponseDatapathDefault),
 	interval_s: zod.int(),
 	jobs: zod.array(
 		zod.object({
@@ -97,3 +99,15 @@ export const AgentReportResponse = zod.object({
 		)
 		.default(agentReportResponseProbeTargetsDefault),
 });
+
+/**
+ * The pinned test client for relays that run data-path tests; the agent checks the same hash.
+ * @summary Xray
+ */
+export const agentXrayHeaderXAgentKeyDefault = ``;
+
+export const AgentXrayHeader = zod.object({
+	"x-agent-key": zod.string().default(agentXrayHeaderXAgentKeyDefault),
+});
+
+export const AgentXrayResponse = zod.unknown();
