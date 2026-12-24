@@ -52,13 +52,13 @@ def test_schedule_runs_one_round_at_a_time_and_keeps_results(monkeypatch):
 
     monkeypatch.setattr(agent, "dp_round", fake_round)
     state = {"dp_plan": agent.dp_plan(plan())}
-    assert agent.dp_schedule(state, clock=lambda: 1000) is True
-    assert agent.dp_schedule(state, clock=lambda: 5000) is False  # the first one still runs
+    assert agent.dp_schedule(state, clock=lambda: 900) is True  # the start of the slot (phase 0, every 300 s)
+    assert agent.dp_schedule(state, clock=lambda: 905) is False  # the first one still runs
     gate.set()
     state["dp_thread"].join(2)
     assert state["dp_results"] == [{"id": "g1s2", "ok": True, "ts": 1}]
-    assert agent.dp_schedule(state, clock=lambda: 1100) is False  # not due yet
-    assert agent.dp_schedule(state, clock=lambda: 1300) is True
+    assert agent.dp_schedule(state, clock=lambda: 1000) is False  # not due yet
+    assert agent.dp_schedule(state, clock=lambda: 1210) is True
     state["dp_thread"].join(2)
     assert rounds == [True, False]  # the first round measures speed, the next one only checks
 
@@ -132,3 +132,13 @@ def test_wireguard_items_run_one_at_a_time(monkeypatch, tmp_path):
     out = agent.dp_round({}, p, False)
     assert [r["id"] for r in out] == ["g1s0", "g1s1", "g1s2", "g1s3"] and all(r["ok"] for r in out)
     assert max(peak) == 1
+
+
+def test_each_relay_starts_only_in_its_own_slot(monkeypatch):
+    monkeypatch.setattr(agent, "dp_round", lambda state, p, speed: [])
+    state = {"dp_plan": agent.dp_plan(plan(phase_s=75))}
+    assert agent.dp_schedule(state, clock=lambda: 900) is False  # 225 s into its slot: another relay's turn
+    assert state["dp_next"] == 975
+    assert agent.dp_schedule(state, clock=lambda: 980) is True
+    state["dp_thread"].join(2)
+    assert state["dp_next"] == 1275

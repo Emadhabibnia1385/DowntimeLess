@@ -26,7 +26,7 @@ import urllib.error
 import urllib.parse
 import urllib.request
 
-VERSION = "0.3.8"
+VERSION = "0.3.9"
 UA = "DowntimeLess-Agent/" + VERSION
 SELF_PATH = os.path.realpath(__file__)
 # With no address they describe the caller's outbound address; with one, that address itself.
@@ -2246,7 +2246,9 @@ def dp_plan(value):
     num = lambda k, lo, hi, d: min(max(int(value.get(k) or d), lo), hi) if isinstance(value.get(k, d), int) else d  # noqa: E731
     host = value.get("check_host") if isinstance(value.get("check_host"), str) and DP_HOST_RE.match(value.get("check_host")) else ""
     ip = value.get("check_ip") if isinstance(value.get("check_ip"), str) and valid_host(value.get("check_ip")) else ""
-    return {"items": items[:DP_ITEMS_MAX], "interval_s": num("interval_s", 60, 3600, 300), "speed_every_s": num("speed_every_s", 300, 86400, 1800),
+    interval = num("interval_s", 60, 3600, 300)
+    return {"items": items[:DP_ITEMS_MAX], "interval_s": interval, "phase_s": num("phase_s", 0, interval - 1, 0),
+            "speed_every_s": num("speed_every_s", 300, 86400, 1800),
             "speed_bytes": num("speed_bytes", 0, 20_000_000, 1_000_000), "check_host": host, "check_ip": ip,
             "xray": {"version": str(xr.get("version") or ""), "sha256": str(xr.get("sha256") or "")}}
 
@@ -2395,21 +2397,23 @@ def dp_round(state, plan, speed):
 
         # one WireGuard key serves every WireGuard item: tested together, the exit's peer address would jump between
         # relays and answers go astray, so those run one after another; the rest run side by side
-        pairs = list(zip(items, ports))
-        solo = [p for p in pairs if p[0]["outbound"].get("protocol") == "wireguard"]
-        with concurrent.futures.ThreadPoolExecutor(max_workers=DP_WORKERS) as pool:
-            side = dict(zip([p[0]["id"] for p in pairs if p not in solo], pool.map(check, [p for p in pairs if p not in solo])))
-        side.update({p[0]["id"]: check(p) for p in solo})
-        out = [side[it["id"]] for it in items]
-        if speed and plan["speed_bytes"]:
-            for res, port in zip(out, ports):
-                if not res["ok"]:
-                    continue
+        def measure(res, port):
+            if speed and plan["speed_bytes"] and res["ok"]:
                 with contextlib.suppress(RuntimeError):
                     status, _, mbps = socks_https(port, host, "/__down?bytes=%d" % plan["speed_bytes"], plan["speed_bytes"], ip)
                     if status == 200:
                         res["mbps"] = mbps
-        return out
+            return res
+
+        pairs = list(zip(items, ports))
+        solo = [p for p in pairs if p[0]["outbound"].get("protocol") == "wireguard"]
+        rest = [p for p in pairs if p not in solo]
+        done = {p[0]["id"]: measure(check(p), p[1]) for p in solo}  # first in the slot, each with its download
+        with concurrent.futures.ThreadPoolExecutor(max_workers=DP_WORKERS) as pool:
+            done.update(zip([p[0]["id"] for p in rest], pool.map(check, rest)))
+        for it, port in rest:
+            measure(done[it["id"]], port)  # downloads one at a time, so they do not share the line
+        return [done[it["id"]] for it in items]
     finally:
         if proc:
             proc.kill()
@@ -2426,8 +2430,13 @@ def dp_schedule(state, clock=time.time):
     running = state.get("dp_thread")
     if not plan["items"] or (running and running.is_alive()) or now < state.get("dp_next", 0):
         return False
+    every, phase = plan["interval_s"], plan.get("phase_s", 0)
+    slot = now - (now - phase) % every  # the start of this relay's current slot
+    if now - slot > max(45, every // 6):
+        state["dp_next"] = slot + every  # past the slot's start: wait for the next one rather than overlap another relay
+        return False
     speed = now >= state.get("dp_speed_next", 0)
-    state["dp_next"] = now + plan["interval_s"]
+    state["dp_next"] = slot + every
     if speed:
         state["dp_speed_next"] = now + plan["speed_every_s"]
 

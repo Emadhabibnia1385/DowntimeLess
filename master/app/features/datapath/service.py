@@ -221,8 +221,12 @@ def plan_for(db: sqlite3.Connection, ws: int, server: sqlite3.Row, now: int) -> 
                 continue
             items.append({"id": item_id(g["id"], sid), "label": "%s via %s" % (g["name"], ip),
                           "outbound": links.retarget(cfg["outbound"], ip, cfg["port"])})
-    return {"items": items[:MAX_ITEMS], "interval_s": INTERVAL_S, "speed_every_s": SPEED_EVERY_S, "speed_bytes": SPEED_BYTES,
-            "check_host": CHECK_HOST, "check_ip": check_ip(now), "xray": {"version": XRAY_VERSION, "sha256": XRAY_SHA256}}
+    # each relay its own slot in the interval: the test user's one WireGuard key, used by two relays at once, would make
+    # the exit's peer address jump between them
+    order = sorted(own)
+    phase = order.index(server["id"]) * INTERVAL_S // len(order)
+    return {"items": items[:MAX_ITEMS], "interval_s": INTERVAL_S, "phase_s": phase, "speed_every_s": SPEED_EVERY_S,
+            "speed_bytes": SPEED_BYTES, "check_host": CHECK_HOST, "check_ip": check_ip(now), "xray": {"version": XRAY_VERSION, "sha256": XRAY_SHA256}}
 
 
 # ---- results -----------------------------------------------------------------------------------------------------

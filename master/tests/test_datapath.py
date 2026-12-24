@@ -74,6 +74,7 @@ def test_plan_goes_only_to_enabled_relays_and_each_server_gets_two_testers(w):
         addresses = {i["outbound"]["settings"]["vnext"][0]["address"] for i in p["items"]}
         assert addresses == {MAIN, B1, B2}
         assert p["xray"]["sha256"] == service.XRAY_SHA256
+    assert sorted(p["phase_s"] for p in plans) == [0, 150]  # two testers, two slots
 
 
 def test_agent_report_carries_the_plan_and_stores_results(w):
