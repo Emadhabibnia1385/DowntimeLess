@@ -177,3 +177,12 @@ def test_failed_fetch_keeps_the_last_good_configs(monkeypatch):
     service.refresh_source(7, 1, "https://sub.example.com/x")
     assert len(service.configs(7)) == 1 and service._cache[(7, 1)]["error"] == "fetch"
     service._cache.clear()
+
+
+def test_match_prefers_name_and_port_then_a_port_of_its_own():
+    G = lambda i, name, port: {"id": i, "name": name, "port": port}  # noqa: E731
+    groups = [G(1, "de.example.com", 19446), G(8, "de.other.example", 19447), G(9, "wg-de.example.com", 19446)]
+    c = lambda proto, host, port: {"proto": proto, "host": host, "port": port}  # noqa: E731
+    found = [c("vless", "de.example.com", 19447), c("vless", "de.example.com", 19446), c("wireguard", "wg-de.example.com", 51444)]
+    got = {g: (x["host"], x["port"]) for g, x in service.match(groups, found).items()}
+    assert got == {1: ("de.example.com", 19446), 8: ("de.example.com", 19447), 9: ("wg-de.example.com", 51444)}

@@ -166,15 +166,18 @@ def _groups(db: sqlite3.Connection, ws: int) -> List[sqlite3.Row]:
 
 
 def match(groups: List[sqlite3.Row], found: List[Dict[str, Any]]) -> Dict[int, Dict[str, Any]]:
-    """group id -> the config that tests it: a link whose host is the record's name, else the only group on its port."""
+    """group id -> the config that tests it: a link with the record's name and port, else with its name (WireGuard has its
+    own port), else a link on the group's port when no other group uses that port and the link is not another group's."""
     out: Dict[int, Dict[str, Any]] = {}
     by_port: Dict[int, List[int]] = {}
     for g in groups:
         by_port.setdefault(g["port"], []).append(g["id"])
+    exact = {(g["name"], g["port"]) for g in groups}
     for g in groups:
-        hit = next((c for c in found if c["host"] == g["name"]), None)
+        hit = (next((c for c in found if c["host"] == g["name"] and c["port"] == g["port"]), None)
+               or next((c for c in found if c["host"] == g["name"]), None))
         if not hit and len(by_port[g["port"]]) == 1:
-            hit = next((c for c in found if c["port"] == g["port"] and not any(c["host"] == x["name"] for x in groups)), None)
+            hit = next((c for c in found if c["port"] == g["port"] and (c["host"], c["port"]) not in exact), None)
         if hit:
             out[g["id"]] = hit
     return out
