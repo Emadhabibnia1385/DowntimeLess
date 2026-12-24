@@ -5,6 +5,7 @@ guessed. The address of an outbound is replaced later by the address of the serv
 """
 import base64
 import binascii
+import copy
 import json
 import re
 from typing import Any, Dict, List, Optional
@@ -58,7 +59,7 @@ def _stream(q: Dict[str, List[str]]) -> Optional[Dict[str, Any]]:
     if network == "tcp" and _q(q, "headerType") == "http":
         out["tcpSettings"] = {"header": {"type": "http", "request": {"path": [path or "/"], "headers": {"Host": [host]} if host else {}}}}
     elif network == "ws":
-        out["wsSettings"] = {"path": path or "/", **({"headers": {"Host": host}} if host else {})}
+        out["wsSettings"] = {"path": path or "/", **({"host": host} if host else {})}
     elif network == "grpc":
         out["grpcSettings"] = {"serviceName": unquote(_q(q, "serviceName"))}
     elif network == "xhttp":
@@ -84,6 +85,23 @@ def _wireguard(u, q) -> Optional[Dict[str, Any]]:
     if reserved and re.fullmatch(r"\d{1,3},\d{1,3},\d{1,3}", reserved):
         settings["reserved"] = [int(x) for x in reserved.split(",")]
     return {"protocol": "wireguard", "settings": settings}
+
+
+def rename(outbound: Dict[str, Any], old: str, new: str) -> Dict[str, Any]:
+    """A copy whose TLS name and HTTP Host say `new` where they said the link's address `old`: the users of a record connect
+    with its own name, and the server's certificate is issued for that name. Reality names are camouflage and stay."""
+    ob = copy.deepcopy(outbound)
+    st = ob.get("streamSettings") or {}
+    tls = st.get("tlsSettings")
+    if tls and tls.get("serverName") == old:
+        tls["serverName"] = new
+    for key in ("wsSettings", "httpupgradeSettings", "xhttpSettings"):
+        if (st.get(key) or {}).get("host") == old:
+            st[key]["host"] = new
+    req = ((st.get("tcpSettings") or {}).get("header") or {}).get("request") or {}
+    if (req.get("headers") or {}).get("Host") == [old]:
+        req["headers"]["Host"] = [new]
+    return ob
 
 
 def parse(link: str) -> Optional[Dict[str, Any]]:

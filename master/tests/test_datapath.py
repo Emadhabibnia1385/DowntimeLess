@@ -186,3 +186,15 @@ def test_match_prefers_name_and_port_then_a_port_of_its_own():
     found = [c("vless", "de.example.com", 19447), c("vless", "de.example.com", 19446), c("wireguard", "wg-de.example.com", 51444)]
     got = {g: (x["host"], x["port"]) for g, x in service.match(groups, found).items()}
     assert got == {1: ("de.example.com", 19446), 8: ("de.example.com", 19447), 9: ("wg-de.example.com", 51444)}
+
+
+def test_a_config_borrowed_by_another_record_speaks_that_record_s_name():
+    ws_link = "vless://u@de.example.com:19447?type=ws&security=tls&sni=de.example.com&host=de.example.com&path=%2Fx&alpn=http%2F1.1#HA"
+    ob = links.parse(ws_link)["outbound"]
+    assert ob["streamSettings"]["wsSettings"] == {"path": "/x", "host": "de.example.com"}
+    moved = links.rename(ob, "de.example.com", "de.reseller.example")
+    assert moved["streamSettings"]["tlsSettings"]["serverName"] == "de.reseller.example"
+    assert moved["streamSettings"]["wsSettings"]["host"] == "de.reseller.example"
+    assert ob["streamSettings"]["tlsSettings"]["serverName"] == "de.example.com"  # the original is left alone
+    reality = links.parse(VLESS)["outbound"]
+    assert links.rename(reality, "grp.example.com", "x.example")["streamSettings"]["realitySettings"]["serverName"] == "www.example.org"

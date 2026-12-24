@@ -222,8 +222,10 @@ def plan_for(db: sqlite3.Connection, ws: int, server: sqlite3.Row, now: int) -> 
             able = sorted((r for r, ips in own.items() if ip not in ips), key=lambda r: zlib.crc32(("%d %s %d" % (r, ip, g["id"])).encode()))
             if server["id"] not in able[:VOTERS]:
                 continue
-            items.append({"id": item_id(g["id"], sid), "label": "%s via %s" % (g["name"], ip),
-                          "outbound": links.retarget(cfg["outbound"], ip, cfg["port"])})
+            ob = links.retarget(cfg["outbound"], ip, cfg["port"])
+            if cfg["host"] != g["name"]:
+                ob = links.rename(ob, cfg["host"], g["name"])  # tested as its users reach it: by the record's name
+            items.append({"id": item_id(g["id"], sid), "label": "%s via %s" % (g["name"], ip), "outbound": ob})
     # each relay its own slot in the interval: the test user's one WireGuard key, used by two relays at once, would make
     # the exit's peer address jump between them
     order = sorted(own)
