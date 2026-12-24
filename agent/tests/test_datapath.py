@@ -100,3 +100,35 @@ def test_results_go_out_once_with_the_report(monkeypatch):
     state["dp_results"] = [{"id": "g1s2", "ok": True}]
     agent.run_cycle(state)
     assert sent[0]["datapath"] == [{"id": "g1s2", "ok": True}] and state["dp_results"] == []
+
+
+def test_wireguard_items_run_one_at_a_time(monkeypatch, tmp_path):
+    active, peak = [], []
+    lock = threading.Lock()
+
+    def fake_https(port, host, path, max_bytes, ip="", timeout=10):
+        with lock:
+            active.append(port)
+            peak.append(len(active))
+        time.sleep(0.05)
+        with lock:
+            active.remove(port)
+        return 200, 1.0, None
+
+    class Proc:
+        def kill(self):
+            pass
+
+        def wait(self, timeout=None):
+            pass
+
+    wg = {"protocol": "wireguard", "settings": {}}
+    p = agent.dp_plan(plan(items=[{"id": "g1s%d" % n, "outbound": wg} for n in range(4)], speed_bytes=0))
+    monkeypatch.setattr(agent, "DP_DIR", str(tmp_path))
+    monkeypatch.setattr(agent, "xray_binary", lambda state, xr: "/bin/true")
+    monkeypatch.setattr(agent.subprocess, "Popen", lambda *a, **k: Proc())
+    monkeypatch.setattr(agent, "wait_ports", lambda ports, deadline: None)
+    monkeypatch.setattr(agent, "socks_https", fake_https)
+    out = agent.dp_round({}, p, False)
+    assert [r["id"] for r in out] == ["g1s0", "g1s1", "g1s2", "g1s3"] and all(r["ok"] for r in out)
+    assert max(peak) == 1

@@ -2393,8 +2393,14 @@ def dp_round(state, plan, speed):
                 res["error"] = str(e)
             return res
 
+        # one WireGuard key serves every WireGuard item: tested together, the exit's peer address would jump between
+        # relays and answers go astray, so those run one after another; the rest run side by side
+        pairs = list(zip(items, ports))
+        solo = [p for p in pairs if p[0]["outbound"].get("protocol") == "wireguard"]
         with concurrent.futures.ThreadPoolExecutor(max_workers=DP_WORKERS) as pool:
-            out = list(pool.map(check, zip(items, ports)))
+            side = dict(zip([p[0]["id"] for p in pairs if p not in solo], pool.map(check, [p for p in pairs if p not in solo])))
+        side.update({p[0]["id"]: check(p) for p in solo})
+        out = [side[it["id"]] for it in items]
         if speed and plan["speed_bytes"]:
             for res, port in zip(out, ports):
                 if not res["ok"]:
