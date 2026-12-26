@@ -23,6 +23,7 @@ def w(owner, tg, cf):
     world.db.execute("INSERT INTO probe_ports VALUES(1,?,?,?)", (EXTRA, 443, now - 600))
     world.db.execute("UPDATE servers SET ipcheck_on=1 WHERE id=?", (world.ids[MAIN],))
     world.create()
+    assert (EXTRA, 443) in set(service.probe_targets(world.db, 1))  # a name may move there: the relays watch it too
     world.probe({MAIN: 1, EXTRA: 1, B1: 1, B2: 1})
     assert world.tick(now) == "ready"
     yield world

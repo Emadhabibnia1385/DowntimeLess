@@ -311,9 +311,14 @@ def member_addresses(db: sqlite3.Connection, ws: int, gid: int) -> List[Tuple[in
 
 
 def probe_targets(db: sqlite3.Connection, ws: int):
-    """(address, port) of every server of an enabled group, so the relays probe them."""
-    for g in db.execute("SELECT id, port FROM failover_groups WHERE workspace_id=? AND enabled=1", (ws,)).fetchall():
+    """(address, port) of every server of an enabled group, so the relays probe them. A main server with the IP check on is
+    probed on all its addresses: the IP check moves a name only to an address the relays see up."""
+    for g in db.execute("SELECT id, port, record_type FROM failover_groups WHERE workspace_id=? AND enabled=1", (ws,)).fetchall():
         for _, ip in member_addresses(db, ws, g["id"]):
+            yield ip, g["port"]
+        main = db.execute("SELECT s.* FROM servers s JOIN failover_group_servers f ON f.server_id=s.id AND f.workspace_id=s.workspace_id "
+                          "WHERE f.workspace_id=? AND f.group_id=? AND f.position=0 AND s.ipcheck_on=1", (ws, g["id"])).fetchone()
+        for ip in addresses_of(db, ws, main, g["record_type"]) if main else []:
             yield ip, g["port"]
 
 
