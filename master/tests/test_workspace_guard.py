@@ -21,7 +21,7 @@ DIRECT = ("channel_fleet_tables", "server_ips", "dns_source", "dns_records", "se
           "probe_ports", "credentials", "automation_rules", "approvals", "automation_log",
           "ai_settings", "ai_conversations", "ai_messages", "ai_actions", "ai_telegram_chats",
           "failover_groups", "failover_group_servers", "ssh_keys")
-CHILD = ("metrics", "pings", "probes", "jobs")
+CHILD = ("metrics", "pings", "probes", "jobs", "ip_samples")
 SCOPED = re.compile(r"\b(%s)\b" % "|".join(DIRECT + CHILD))
 REF = re.compile(r"\b(FROM|JOIN|INTO|UPDATE)\s+(%s)\b(?:\s+(?:AS\s+)?(\w+))?" % "|".join(DIRECT + CHILD), re.I)
 NOT_ALIAS = {"where", "on", "join", "left", "inner", "set", "values", "group", "order", "limit", "as", "using", "natural", "cross"}

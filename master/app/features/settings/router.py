@@ -20,6 +20,9 @@ DEFAULTS: Dict[str, float] = {
     # real data-path tests through the failover-group servers: below this median download a path is weak; dp_switch 1 lets a
     # main server whose data path is dead from two relays count as down for its groups (off: only TCP decides)
     "dp_min_mbps": 5, "dp_switch": 0,
+    # ip_switch 1 lets a group served by its main server move to another address of it when an operator drops packets
+    # toward the address it serves from (servers with ipcheck_on; off: only a Telegram message)
+    "ip_switch": 0,
     "quality_min_conns": 10, "quality_mb_min": 0.1, "quality_retrans_max": 40, "tunnel_flat_min": 15, "tunnel_log_fails": 5,
 }
 

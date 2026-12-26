@@ -342,6 +342,7 @@ WORDS = {
     "main_down": "سرور اصلی از دسترس خارج شد",
     "active_down": "سرور فعلی از دسترس خارج شد",
     "main_back": "سرور اصلی دوباره پایدار شد",
+    "ip_bad": "یک اپراتور روی این IP بسته‌ها را دور می‌ریزد",
 }
 
 
@@ -373,6 +374,8 @@ def evaluate(db: sqlite3.Connection, ws: int, g: sqlite3.Row, token: str, now: i
             state["current"] = content
         elif content == intent["from"] and now - intent["at"] <= failover.INTENT_FRESH_S:
             state.pop("intent")  # the write did not take effect: nothing changed, try again later
+            if intent.get("op") == "move":
+                state["home"] = intent["from"]  # the main still serves from the address the record kept
             state["retry_after"] = now + RETRY_S
             audit.record(db, ws, LOG_KIND, "switch did not apply: %s" % g["name"], intent.get("to_id"), None,
                          {"group": g["id"], "record": state["record"], "content": content})
@@ -437,6 +440,42 @@ def evaluate(db: sqlite3.Connection, ws: int, g: sqlite3.Row, token: str, now: i
     notify("🔀 <b>%s</b> · %s\n%s؛ رکورد از <b>%s</b> (<code>%s</code>) به <b>%s</b> (<code>%s</code>) منتقل شد." % (
         escape(g["name"]), g["record_type"], WORDS[why], escape(active["name"]), content, escape(target["name"]), target["address"]))
     return "verifying"
+
+
+def move_home(db: sqlite3.Connection, ws: int, gid: int, token: str, to: str, now: int, why: str,
+              notify: Callable[[str], None] = lambda text: None) -> bool:
+    """Moves a calm group, served by its main server, to another address of that same server. Returns whether it wrote.
+
+    Only from `ready` and only while the record still holds what the group last wrote; the switch cap applies, and the next
+    evaluate reads the record back exactly as after a switch."""
+    g = _row(db, ws, gid)
+    state = json.loads(g["state"])
+    members = _members(db, ws, _member_ids(db, ws, gid), g["record_type"], state)
+    main, current = members[0], state.get("current")
+    if not g["enabled"] or state.get("status") != "ready" or state.get("intent") or current != main["address"]:
+        return False
+    if to == current or to not in main["addresses"] or now < state.get("retry_after", 0) or not _spare(state, now):
+        return False
+    rows = [r for r in failover.inventory(g["zone_id"], token).get(g["name"], [])
+            if r["id"] == state.get("record") and r["type"] == g["record_type"]]
+    if len(rows) != 1 or rows[0]["content"] != current:
+        return False
+    state["changes"].append(now)
+    state["retry_after"] = now + RETRY_S
+    state["intent"] = {"op": "move", "from": current, "to": to, "to_id": main["server_id"], "at": now}
+    state["home"] = to
+    state["last_switch"] = {"at": now, "from_server_id": main["server_id"], "to_server_id": main["server_id"],
+                            "from_address": current, "to_address": to, "reason": "ip_bad"}
+    state["status"] = "verifying"
+    db.execute("UPDATE failover_groups SET state=?, updated=? WHERE id=? AND workspace_id=?", (json.dumps(state), now, gid, ws))
+    audit.record(db, ws, LOG_KIND, "moving %s to another address of %s" % (g["name"], main["name"]), main["server_id"], None, {
+        "group": gid, "record_id": state["record"], "zone_id": g["zone_id"], "reason": "ip_bad", "why": why,
+        "before": {**state["original"], "content": current}, "after": {**state["original"], "content": to},
+        "rollback": {"op": "PATCH", "record_id": state["record"], "content": current}})
+    failover.cloud(token, g["zone_id"], "PATCH", "/" + state["record"], json={"content": to})
+    notify("🔀 <b>%s</b> · %s\n%s (%s)؛ رکورد روی <b>%s</b> از <code>%s</code> به <code>%s</code> منتقل شد." % (
+        escape(g["name"]), g["record_type"], WORDS["ip_bad"], escape(why), escape(main["name"]), current, to))
+    return True
 
 
 def tick(db: sqlite3.Connection, tg: Any, now: Optional[int] = None) -> Dict[int, str]:

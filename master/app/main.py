@@ -24,6 +24,7 @@ from .features.checks.router import router as checks_router
 from .features.cloudflare.router import router as cloudflare_router
 from .features.credentials.router import router as credentials_router
 from .features.datapath import service as datapath_service
+from .features.failover_groups import ip_health
 from .features.datapath.router import router as datapath_router
 from .features.failover_groups.router import router as groups_router
 from .features.keys.router import router as keys_router
@@ -91,6 +92,7 @@ async def lifespan(app: FastAPI):
     threading.Thread(target=ssh_service.run_forever, args=(app, stop), daemon=True).start()
     threading.Thread(target=fleet_table.run, args=(app, stop), daemon=True).start()
     threading.Thread(target=datapath_service.run, args=(app, stop), daemon=True).start()
+    threading.Thread(target=ip_health.run, args=(app, stop), daemon=True).start()
     yield
     stop.set()
 
