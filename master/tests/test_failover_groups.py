@@ -288,3 +288,24 @@ def test_many_groups_share_the_probes_and_leave_room_for_the_exits(owner, monkey
     monkeypatch.setattr(probe_plan, "automation_targets", lambda db, ws: iter(()))
     assert len(probe_plan.targets_for_relay(db, 1, now, away)) == 24  # without groups both ports of every exit, as before
     db.close()
+
+
+def test_a_record_on_the_mains_added_ip_stays_there_and_comes_back_there(w):
+    """Names spread over a server's addresses: the group serves the main from the added IP its record points at."""
+    extra = "1.0.0.1"
+    now = int(time.time())
+    w.db.execute("INSERT INTO server_ips(workspace_id,server_id,ip,created) VALUES(1,?,?,?)", (w.ids[MAIN], extra, now))
+    w.db.execute("INSERT INTO probe_ports VALUES(1,?,?,?)", (extra, 443, now - 600))
+    w.cf.find(NAME, "A")[0]["content"] = extra
+    g = w.create()
+    assert g["current_server_id"] == w.ids[MAIN] and g["members"][0]["address"] == extra
+    assert (extra, 443) in set(service.probe_targets(w.db, 1)) and (MAIN, 443) not in set(service.probe_targets(w.db, 1))
+    # the main's own first IP is healthy, its added IP is not: the group judges the address it serves from
+    w.probe({MAIN: 1, extra: 0, B1: 1, B2: 1})
+    assert w.tick(now) == "main_down"
+    assert w.tick(now + 61) == "verifying" and w.content() == B1
+    w.probe({MAIN: 1, extra: 1, B1: 1, B2: 1})
+    assert w.tick(now + 62) == "returning"
+    assert w.tick(now + 183) == "verifying"
+    assert w.content() == extra  # back to the added IP, not to the server's first address
+    assert w.tick(now + 184) == "ready"

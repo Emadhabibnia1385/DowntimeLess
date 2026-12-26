@@ -14,7 +14,7 @@ import re
 import sqlite3
 import time
 from html import escape
-from typing import Any, Callable, Dict, List, Optional
+from typing import Any, Callable, Dict, List, Optional, Tuple
 
 import httpx
 from pydantic import BaseModel, Field, ValidationError, field_validator
@@ -90,19 +90,34 @@ def spacing(down_after_s: int) -> int:
 
 # ---- reading -----------------------------------------------------------------------------------------------------
 
-def address_of(db: sqlite3.Connection, ws: int, server: sqlite3.Row, record_type: str) -> Optional[str]:
-    """The public address of the record's family: the main IP first, then the server's added addresses."""
+def addresses_of(db: sqlite3.Connection, ws: int, server: sqlite3.Row, record_type: str) -> List[str]:
+    """Every public address of the record's family: the main IP first, then the server's added addresses."""
     family = 6 if record_type == "AAAA" else 4
     extra = [r["ip"] for r in db.execute("SELECT ip FROM server_ips WHERE workspace_id=? AND server_id=? ORDER BY id",
                                          (ws, server["id"]))]
+    out: List[str] = []
     for raw in [server["public_ip"], *extra]:
         try:
             ip = ipaddress.ip_address((raw or "").strip())
         except ValueError:
             continue
-        if ip.version == family and ip.is_global and not ip.is_multicast:
-            return str(ip)
-    return None
+        if ip.version == family and ip.is_global and not ip.is_multicast and str(ip) not in out:
+            out.append(str(ip))
+    return out
+
+
+def address_of(db: sqlite3.Connection, ws: int, server: sqlite3.Row, record_type: str) -> Optional[str]:
+    """The first public address of the record's family."""
+    found = addresses_of(db, ws, server, record_type)
+    return found[0] if found else None
+
+
+def _pick(addresses: List[str], home: str, main: bool) -> str:
+    """The address a member serves this group from: the main server keeps the address its record had when the group was
+    saved (one of its added IPs, to spread names over a server's addresses), every other server its first address."""
+    if main and home in addresses:
+        return home
+    return addresses[0] if addresses else ""
 
 
 def _row(db: sqlite3.Connection, ws: int, gid: int) -> sqlite3.Row:
@@ -121,10 +136,21 @@ def _members(db: sqlite3.Connection, ws: int, ids: List[int], record_type: str, 
     out = []
     for pos, sid in enumerate(ids):
         s = server_row(db, ws, sid)
+        addresses = addresses_of(db, ws, s, record_type)
         out.append({"server_id": sid, "name": s["alias"] or s["name"], "position": pos, "role": s["role"],
-                    "address": address_of(db, ws, s, record_type) or "",
+                    "address": _pick(addresses, state.get("home", ""), pos == 0), "addresses": addresses,
                     "health": state.get("health", {}).get(str(sid), "unknown"),
                     "data": state.get("data", {}).get(str(sid), "unknown")})
+    return out
+
+
+def _by_address(members: List[Dict[str, Any]]) -> Dict[str, Dict[str, Any]]:
+    """Any address of a member names that member, so a record on a server's added IP is still that server's."""
+    out: Dict[str, Dict[str, Any]] = {}
+    for m in members:
+        for a in m.get("addresses") or [m["address"]]:
+            if a:
+                out.setdefault(a, m)
     return out
 
 
@@ -133,7 +159,7 @@ def group_out(db: sqlite3.Connection, ws: int, row: sqlite3.Row) -> Dict[str, An
     ids = _member_ids(db, ws, row["id"])
     members = _members(db, ws, ids, row["record_type"], state)
     current = state.get("current", "")
-    by_addr = {m["address"]: m["server_id"] for m in members if m["address"]}
+    by_addr = {a: m["server_id"] for a, m in _by_address(members).items()}
     return {
         "id": row["id"], "credential_id": row["credential_id"], "zone_id": row["zone_id"], "name": row["name"],
         "record_type": row["record_type"], "port": row["port"], "main_server_id": ids[0] if ids else 0,
@@ -157,11 +183,11 @@ def _servers(db: sqlite3.Connection, ws: int, g: GroupIn) -> List[Dict[str, Any]
     out = []
     for sid in [g.main_server_id, *g.backup_server_ids]:
         s = server_row(db, ws, sid)
-        address = address_of(db, ws, s, g.record_type)
-        if not address:
+        addresses = addresses_of(db, ws, s, g.record_type)
+        if not addresses:
             raise DLError("group.no_ip")
-        out.append({"server_id": sid, "name": s["alias"] or s["name"], "address": address})
-    if len({m["address"] for m in out}) != len(out):
+        out.append({"server_id": sid, "name": s["alias"] or s["name"], "address": addresses[0], "addresses": addresses})
+    if len({m["server_id"] for m in out}) != len(out):
         raise DLError("group.invalid")
     return out
 
@@ -193,8 +219,10 @@ def _prepare(db: sqlite3.Connection, ws: int, data: Dict[str, Any], exclude: int
     g = parse(data)
     members = _servers(db, ws, g)
     _, token = credentials.secret(db, ws, g.credential_id, ("cloudflare",))
-    rec = _record(g, token, [m["address"] for m in members])
+    rec = _record(g, token, [a for m in members for a in m["addresses"]])
     _check_free(db, ws, rec["id"], exclude)
+    if rec["content"] in members[0]["addresses"]:
+        members[0]["address"] = rec["content"]  # the main serves this name from the address its record has now
     return g, members, rec
 
 
@@ -232,7 +260,7 @@ def save_group(db: sqlite3.Connection, ws: int, actor: Any, data: Dict[str, Any]
     keep = json.loads(old["state"]) if old else {}
     if keep.get("intent"):
         raise DLError("group.busy")
-    state = {"record": rec["id"], "original": failover.payload(rec), "current": rec["content"],
+    state = {"record": rec["id"], "original": failover.payload(rec), "current": rec["content"], "home": members[0]["address"],
              "changes": keep.get("changes", []), "last_switch": keep.get("last_switch"), "status": "ready"}
     values = (actor.user_id, g.credential_id, g.zone_id, g.name, g.record_type, rec["id"], g.port, g.down_after_s, g.back_after_s,
               int(g.switch_back), int(g.enabled), json.dumps(state))
@@ -267,14 +295,26 @@ def delete_group(db: sqlite3.Connection, ws: int, actor: Any, gid: int) -> None:
                  {"group": gid, "record_left_at": state.get("current", "")})
 
 
+def member_addresses(db: sqlite3.Connection, ws: int, gid: int) -> List[Tuple[int, str]]:
+    """(server id, address) of every server of the group, in order, each at the address it serves the group from."""
+    g = db.execute("SELECT record_type, state FROM failover_groups WHERE id=? AND workspace_id=?", (gid, ws)).fetchone()
+    if not g:
+        return []
+    home = json.loads(g["state"] or "{}").get("home", "")
+    out = []
+    for pos, sid in enumerate(_member_ids(db, ws, gid)):
+        s = db.execute("SELECT * FROM servers WHERE id=? AND workspace_id=?", (sid, ws)).fetchone()
+        ip = _pick(addresses_of(db, ws, s, g["record_type"]), home, pos == 0) if s else ""
+        if ip:
+            out.append((sid, ip))
+    return out
+
+
 def probe_targets(db: sqlite3.Connection, ws: int):
     """(address, port) of every server of an enabled group, so the relays probe them."""
-    for g in db.execute("SELECT id, record_type, port FROM failover_groups WHERE workspace_id=? AND enabled=1", (ws,)).fetchall():
-        for sid in _member_ids(db, ws, g["id"]):
-            s = db.execute("SELECT * FROM servers WHERE id=? AND workspace_id=?", (sid, ws)).fetchone()
-            ip = address_of(db, ws, s, g["record_type"]) if s else None
-            if ip:
-                yield ip, g["port"]
+    for g in db.execute("SELECT id, port FROM failover_groups WHERE workspace_id=? AND enabled=1", (ws,)).fetchall():
+        for _, ip in member_addresses(db, ws, g["id"]):
+            yield ip, g["port"]
 
 
 # ---- the engine --------------------------------------------------------------------------------------------------
@@ -320,7 +360,7 @@ def evaluate(db: sqlite3.Connection, ws: int, g: sqlite3.Row, token: str, now: i
 
     ids = _member_ids(db, ws, g["id"])
     members = _members(db, ws, ids, g["record_type"], state)
-    by_addr = {m["address"]: m for m in members if m["address"]}
+    by_addr = _by_address(members)
     names = failover.inventory(g["zone_id"], token)
     rows = [r for r in names.get(g["name"], []) if r["id"] == state.get("record") and r["type"] == g["record_type"]]
     if len(rows) != 1 or {**failover.payload(rows[0]), "content": state["original"]["content"]} != state["original"]:

@@ -202,7 +202,7 @@ def plan_for(db: sqlite3.Connection, ws: int, server: sqlite3.Row, now: int) -> 
     empty = {"items": []}
     if server["role"] != "relay" or not server["datapath_on"]:
         return empty
-    from ..failover_groups.service import _member_ids, address_of  # late: failover_groups imports this module
+    from ..failover_groups.service import member_addresses  # late: failover_groups imports this module
 
     found = configs(ws)
     groups = _groups(db, ws)
@@ -214,11 +214,7 @@ def plan_for(db: sqlite3.Connection, ws: int, server: sqlite3.Row, now: int) -> 
         cfg = chosen.get(g["id"])
         if not cfg:
             continue
-        for sid in _member_ids(db, ws, g["id"]):
-            s = db.execute("SELECT * FROM servers WHERE id=? AND workspace_id=?", (sid, ws)).fetchone()
-            ip = address_of(db, ws, s, g["record_type"]) if s else None
-            if not ip:
-                continue
+        for sid, ip in member_addresses(db, ws, g["id"]):
             able = sorted((r for r, ips in own.items() if ip not in ips), key=lambda r: zlib.crc32(("%d %s %d" % (r, ip, g["id"])).encode()))
             if server["id"] not in able[:VOTERS]:
                 continue
