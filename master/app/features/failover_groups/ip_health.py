@@ -40,6 +40,7 @@ BAD_RATIO = 0.30  # resent first SYNs on the address
 CLEAN_RATIO = 0.15  # ... while the other address stays under this
 ROUNDS = 2  # rounds in a row an address must look bad before anything moves
 COOLDOWN_S = 1800  # after a move the server's names stay put this long, so load that follows a name cannot ping-pong it
+FOLLOW_S = 6 * 3600  # a name we moved whose new address turns bad within this time carries the problem with it: it stays
 TELL_EVERY_S = 3600
 KEEP_S = 3 * 86400
 LINE = re.compile(r"^(\d{1,3}(?:\.\d{1,3}){3}) (\d{1,3}\.\d{1,3}) (\d+) (\d+) (\d+)$")
@@ -164,6 +165,13 @@ def _moved_lately(db: sqlite3.Connection, ws: int, sid: int, now: int) -> bool:
     return False
 
 
+def follows(g: sqlite3.Row, address: str, now: int) -> bool:
+    """The group was moved to this address for a bad address lately and this one went bad too: the loss follows its users
+    (an operator limiting by volume per address, or the users' own side), so another move only shuffles it."""
+    last = json.loads(g["state"] or "{}").get("last_switch") or {}
+    return last.get("reason") == "ip_bad" and last.get("to_address") == address and now - last.get("at", 0) < FOLLOW_S
+
+
 def decide(db: sqlite3.Connection, tg: Any, now: int) -> List[str]:
     """Acts on every checked server's last rounds; returns what it did, for the log and the tests."""
     done = []
@@ -190,10 +198,13 @@ def decide(db: sqlite3.Connection, tg: Any, now: int) -> List[str]:
         for address in bad:
             nets = latest[address]["bad"]
             why = "، ".join("%s.x.x %d٪" % (b["prefix"], round(100 * b["ratio"])) for b in nets[:3])
-            moved = False
+            moved, followed = False, []
             if th["ip_switch"]:
                 for g in _groups_on(db, ws, sid, address):
                     if member_role(db, ws, g["owner_id"]) != "owner":
+                        continue
+                    if follows(g, address, now):
+                        followed.append(g["name"])
                         continue
                     target = next((a for a in clean if failover.verdict(db, ws, a, g["port"], now, groups.spacing(g["down_after_s"])) == "up"), None)
                     if not target:
@@ -211,10 +222,12 @@ def decide(db: sqlite3.Connection, tg: Any, now: int) -> List[str]:
                 break
             if now - _told.get((sid, address), 0) >= TELL_EVERY_S:
                 _told[(sid, address)] = now
-                notify("⚠️ <b>%s</b> · <code>%s</code>\n%s: %s%s" % (
-                    escape(name), address, groups.WORDS["ip_bad"], escape(why),
-                    "" if th["ip_switch"] else "\nجابه‌جایی خودکار خاموش است."))
-                done.append("told %s %s" % (name, address))
+                if followed:
+                    tail = "\n%s پیش‌تر به همین IP منتقل شده بود و مشکل با کاربرهایش آمد؛ دوباره منتقل نمی‌شود." % escape("، ".join(followed))
+                else:
+                    tail = "" if th["ip_switch"] else "\nجابه‌جایی خودکار خاموش است."
+                notify("⚠️ <b>%s</b> · <code>%s</code>\n%s: %s%s" % (escape(name), address, groups.WORDS["ip_bad"], escape(why), tail))
+                done.append("told %s %s%s" % (name, address, " (follows %s)" % ",".join(followed) if followed else ""))
     return done
 
 

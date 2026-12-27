@@ -76,6 +76,28 @@ def test_two_bad_rounds_move_the_name_to_the_clean_address_and_it_stays(w):
     assert w.content() == EXTRA
 
 
+def test_a_problem_that_follows_the_name_stops_the_moves(w):
+    """Seen live: the loss went with the name to its new address and back; after the cooldown the name stays and the owner hears why."""
+    now = int(time.time()) + 10
+    switch(w, 1)
+    rounds(w, now)
+    assert ip_health.decide(w.db, w.tg, now)[0].startswith("moved")
+    w.tick(now + 1)
+    later = now + ip_health.COOLDOWN_S + 60
+    w.probe({MAIN: 1, EXTRA: 1, B1: 1, B2: 1})
+    w.tick(later)
+    rounds(w, later, bad_on=EXTRA, clean_on=MAIN)
+    ip_health._told.clear()
+    w.tg.sent.clear()
+    assert ip_health.decide(w.db, w.tg, later) == ["told fanava %s (follows %s)" % (EXTRA, NAME)]
+    assert w.content() == EXTRA and "دوباره منتقل نمی‌شود" in w.tg.sent[-1][1]
+    # after FOLLOW_S the name may move once more
+    much_later = now + ip_health.FOLLOW_S + 60
+    w.tick(much_later)
+    rounds(w, much_later, bad_on=EXTRA, clean_on=MAIN)
+    assert ip_health.decide(w.db, w.tg, much_later) == ["moved %s %s->%s" % (NAME, EXTRA, MAIN)]
+
+
 def test_one_bad_round_or_a_switch_that_is_off_moves_nothing(w):
     now = int(time.time()) + 10
     ip_health.store(w.db, w.ids[MAIN], now, [(MAIN, "5.125", 400, 220, 90), (EXTRA, "5.125", 60, 2, 20)])
