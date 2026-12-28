@@ -26,7 +26,7 @@ import urllib.error
 import urllib.parse
 import urllib.request
 
-VERSION = "0.3.9"
+VERSION = "0.3.10"
 UA = "DowntimeLess-Agent/" + VERSION
 SELF_PATH = os.path.realpath(__file__)
 # With no address they describe the caller's outbound address; with one, that address itself.
@@ -2227,6 +2227,8 @@ DP_PROTOCOLS = ("vless", "vmess", "trojan", "shadowsocks", "wireguard")
 DP_ITEMS_MAX = 40
 DP_ID_RE = re.compile(r"^g\d{1,9}s\d{1,9}$")
 DP_HOST_RE = re.compile(r"^[a-z0-9.-]{1,100}$")
+DP_PATH_RE = re.compile(r"^/[A-Za-z0-9._~/?=&%-]{0,200}$")
+DP_ALT_MAX = 3
 DP_TIMEOUT_S = 10
 DP_WORKERS = 6
 DP_RESULTS_MAX = 200
@@ -2247,9 +2249,12 @@ def dp_plan(value):
     host = value.get("check_host") if isinstance(value.get("check_host"), str) and DP_HOST_RE.match(value.get("check_host")) else ""
     ip = value.get("check_ip") if isinstance(value.get("check_ip"), str) and valid_host(value.get("check_ip")) else ""
     interval = num("interval_s", 60, 3600, 300)
+    alt = [{"host": a["host"], "path": a["path"]} for a in (value.get("speed_alt") if isinstance(value.get("speed_alt"), list) else [])
+           if isinstance(a, dict) and isinstance(a.get("host"), str) and DP_HOST_RE.match(a["host"])
+           and isinstance(a.get("path"), str) and DP_PATH_RE.match(a["path"])][:DP_ALT_MAX]
     return {"items": items[:DP_ITEMS_MAX], "interval_s": interval, "phase_s": num("phase_s", 0, interval - 1, 0),
             "speed_every_s": num("speed_every_s", 300, 86400, 1800),
-            "speed_bytes": num("speed_bytes", 0, 20_000_000, 1_000_000), "check_host": host, "check_ip": ip,
+            "speed_bytes": num("speed_bytes", 0, 20_000_000, 1_000_000), "speed_alt": alt, "check_host": host, "check_ip": ip,
             "xray": {"version": str(xr.get("version") or ""), "sha256": str(xr.get("sha256") or "")}}
 
 
@@ -2324,13 +2329,16 @@ def socks_https(port, host, path, max_bytes, ip="", timeout=DP_TIMEOUT_S):
         status, mbps = int(m.group(1)), None
         if max_bytes:
             body = len(first.split(b"\r\n\r\n", 1)[1]) if b"\r\n\r\n" in first else 0
-            t0 = time.monotonic()
+            t0, closed = time.monotonic(), False
             while body < max_bytes and time.monotonic() - t0 < timeout:
                 chunk = t.recv(65536)
                 if not chunk:
+                    closed = True
                     break
                 body += len(chunk)
-            mbps = round(body * 8 / 1e6 / max(time.monotonic() - t0, 0.001), 1)
+            # a short body the server ended itself is a block or error page, not a speed; a slow one that ran out of time is
+            if not (closed and body < max_bytes // 2):
+                mbps = round(body * 8 / 1e6 / max(time.monotonic() - t0, 0.001), 1)
         return status, round(ttfb, 1), mbps
     except socket.timeout:
         raise RuntimeError("timeout")
@@ -2397,12 +2405,17 @@ def dp_round(state, plan, speed):
 
         # one WireGuard key serves every WireGuard item: tested together, the exit's peer address would jump between
         # relays and answers go astray, so those run one after another; the rest run side by side
+        # Cloudflare answers some exits with a bot challenge or a rate limit: then the next source, until one sends the body
+        sources = [(host, "/__down?bytes=%d" % plan["speed_bytes"], ip)] + [(a["host"], a["path"], "") for a in plan.get("speed_alt", [])]
+
         def measure(res, port):
             if speed and plan["speed_bytes"] and res["ok"]:
-                with contextlib.suppress(RuntimeError):
-                    status, _, mbps = socks_https(port, host, "/__down?bytes=%d" % plan["speed_bytes"], plan["speed_bytes"], ip)
-                    if status == 200:
-                        res["mbps"] = mbps
+                for src_host, path, src_ip in sources:
+                    with contextlib.suppress(RuntimeError):
+                        status, _, mbps = socks_https(port, src_host, path, plan["speed_bytes"], src_ip)
+                        if status in (200, 206) and mbps is not None:
+                            res["mbps"] = mbps
+                            break
             return res
 
         pairs = list(zip(items, ports))

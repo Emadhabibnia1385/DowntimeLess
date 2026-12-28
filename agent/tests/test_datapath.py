@@ -142,3 +142,47 @@ def test_each_relay_starts_only_in_its_own_slot(monkeypatch):
     assert agent.dp_schedule(state, clock=lambda: 980) is True
     state["dp_thread"].join(2)
     assert state["dp_next"] == 1275
+
+
+def test_plan_keeps_only_clean_speed_sources():
+    alt = [{"host": "cachefly.cachefly.net", "path": "/100mb.test"}, {"host": "bad host", "path": "/x"},
+           {"host": "a.example", "path": "x\r\nHost: y"}, "junk", {"host": "b.example", "path": "/f?bytes=1"}]
+    p = agent.dp_plan(plan(speed_alt=alt))
+    assert p["speed_alt"] == [{"host": "cachefly.cachefly.net", "path": "/100mb.test"}, {"host": "b.example", "path": "/f?bytes=1"}]
+    assert agent.dp_plan(plan())["speed_alt"] == []
+
+
+def _round_with(monkeypatch, tmp_path, answers, alt):
+    calls = []
+
+    def fake_https(port, host, path, max_bytes, ip="", timeout=None):
+        calls.append(host)
+        if not max_bytes:
+            return 200, 5.0, None
+        status, mbps = answers[host]
+        return status, 50.0, mbps
+
+    class Proc:
+        def kill(self):
+            pass
+
+        def wait(self, timeout=None):
+            pass
+
+    monkeypatch.setattr(agent, "DP_DIR", str(tmp_path))
+    monkeypatch.setattr(agent, "xray_binary", lambda state, xr: "/bin/true")
+    monkeypatch.setattr(agent.subprocess, "Popen", lambda *a, **k: Proc())
+    monkeypatch.setattr(agent, "wait_ports", lambda ports, deadline: None)
+    monkeypatch.setattr(agent, "socks_https", fake_https)
+    out = agent.dp_round({}, agent.dp_plan(plan(speed_alt=alt)), True)
+    return out[0], calls
+
+
+def test_a_challenged_download_moves_to_the_next_source(monkeypatch, tmp_path):
+    alt = [{"host": "a.example", "path": "/f"}, {"host": "b.example", "path": "/f"}]
+    res, calls = _round_with(monkeypatch, tmp_path, {"speed.cloudflare.com": (403, 0.1), "a.example": (200, None), "b.example": (206, 42.0)}, alt)
+    assert res["ok"] and res["mbps"] == 42.0
+    assert calls == ["speed.cloudflare.com", "speed.cloudflare.com", "a.example", "b.example"]  # a.example sent a short page
+    res, calls = _round_with(monkeypatch, tmp_path, {"speed.cloudflare.com": (200, 77.0)}, alt)
+    assert res["mbps"] == 77.0 and calls == ["speed.cloudflare.com", "speed.cloudflare.com"]
+

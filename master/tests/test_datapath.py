@@ -188,6 +188,18 @@ def test_match_prefers_name_and_port_then_a_port_of_its_own():
     assert got == {1: ("de.example.com", 19446), 8: ("de.example.com", 19447), 9: ("wg-de.example.com", 51444)}
 
 
+def test_records_sharing_a_port_share_its_only_link():
+    G = lambda i, name, port: {"id": i, "name": name, "port": port}  # noqa: E731
+    c = lambda host, port: {"proto": "vless", "host": host, "port": port}  # noqa: E731
+    groups = [G(1, "de.example.com", 19446), G(8, "de.reseller.example", 19447), G(16, "de.backup.example", 19447)]
+    got = {g: (x["host"], x["port"]) for g, x in service.match(groups, [c("de.example.com", 19446), c("de.example.com", 19447)]).items()}
+    assert got == {1: ("de.example.com", 19446), 8: ("de.example.com", 19447), 16: ("de.example.com", 19447)}
+    two = service.match(groups, [c("de.example.com", 19446), c("a.example.com", 19447), c("b.example.com", 19447)])
+    assert set(two) == {1}  # two different links on the shared port: neither record can tell which one is its own
+    named = service.match(groups, [c("de.reseller.example", 19447), c("de.example.com", 19447)])
+    assert named[8]["host"] == "de.reseller.example" and named[16]["host"] == "de.example.com"
+
+
 def test_a_config_borrowed_by_another_record_speaks_that_record_s_name():
     ws_link = "vless://u@de.example.com:19447?type=ws&security=tls&sni=de.example.com&host=de.example.com&path=%2Fx&alpn=http%2F1.1#HA"
     ob = links.parse(ws_link)["outbound"]

@@ -46,6 +46,11 @@ SOURCES_MAX = 10
 SECRET_MAX = 2048
 ERRORS = ("timeout", "refused", "tls", "proxy", "http", "client", "arch", "error")
 CHECK_HOST = "speed.cloudflare.com"  # anycast: the exit reaches a near address, and every round trip is one HTTPS answer
+# Cloudflare at times answers some exits' downloads with a bot challenge (403) or a rate limit (429); the agent then
+# measures the download from these instead, in order, until one sends the whole body
+SPEED_ALT = ({"host": "cachefly.cachefly.net", "path": "/100mb.test"},
+             {"host": "proof.ovh.net", "path": "/files/100Mb.dat"},
+             {"host": "fsn1-speed.hetzner.com", "path": "/100MB.bin"})
 
 XRAY_VERSION = "26.11.9"
 XRAY_URL = "https://github.com/XTLS/Xray-core/releases/download/v%s/Xray-linux-64.zip" % XRAY_VERSION
@@ -167,7 +172,8 @@ def _groups(db: sqlite3.Connection, ws: int) -> List[sqlite3.Row]:
 
 def match(groups: List[sqlite3.Row], found: List[Dict[str, Any]]) -> Dict[int, Dict[str, Any]]:
     """group id -> the config that tests it: a link with the record's name and port, else with its name (WireGuard has its
-    own port), else a link on the group's port when no other group uses that port and the link is not another group's."""
+    own port), else a link on the group's port that is not another group's, when no other group uses that port or that
+    link is the port's only one (two records of one reseller port, such as a main name and a backup name, share it)."""
     out: Dict[int, Dict[str, Any]] = {}
     by_port: Dict[int, List[int]] = {}
     for g in groups:
@@ -176,8 +182,10 @@ def match(groups: List[sqlite3.Row], found: List[Dict[str, Any]]) -> Dict[int, D
     for g in groups:
         hit = (next((c for c in found if c["host"] == g["name"] and c["port"] == g["port"]), None)
                or next((c for c in found if c["host"] == g["name"]), None))
-        if not hit and len(by_port[g["port"]]) == 1:
-            hit = next((c for c in found if c["port"] == g["port"] and (c["host"], c["port"]) not in exact), None)
+        if not hit:
+            free = [c for c in found if c["port"] == g["port"] and (c["host"], c["port"]) not in exact]
+            if free and (len(by_port[g["port"]]) == 1 or len({c["host"] for c in free}) == 1):
+                hit = free[0]
         if hit:
             out[g["id"]] = hit
     return out
@@ -227,7 +235,7 @@ def plan_for(db: sqlite3.Connection, ws: int, server: sqlite3.Row, now: int) -> 
     order = sorted(own)
     phase = order.index(server["id"]) * INTERVAL_S // len(order)
     return {"items": items[:MAX_ITEMS], "interval_s": INTERVAL_S, "phase_s": phase, "speed_every_s": SPEED_EVERY_S,
-            "speed_bytes": SPEED_BYTES, "check_host": CHECK_HOST, "check_ip": check_ip(now), "xray": {"version": XRAY_VERSION, "sha256": XRAY_SHA256}}
+            "speed_bytes": SPEED_BYTES, "speed_alt": list(SPEED_ALT), "check_host": CHECK_HOST, "check_ip": check_ip(now), "xray": {"version": XRAY_VERSION, "sha256": XRAY_SHA256}}
 
 
 # ---- results -----------------------------------------------------------------------------------------------------
